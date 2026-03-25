@@ -220,6 +220,36 @@
       { threshold: 0.18 }
     );
     worksCards.forEach((card) => cardsObserver.observe(card));
+
+    const updateWorksCenterPop = () => {
+      const viewportCenter = window.innerHeight * 0.5;
+      const activeRange = window.innerHeight * 0.58;
+
+      worksCards.forEach((card, index) => {
+        if (card.style.display === 'none' || !card.classList.contains('is-visible')) return;
+        const rect = card.getBoundingClientRect();
+        const cardCenter = rect.top + rect.height * 0.5;
+        const distance = Math.abs(cardCenter - viewportCenter);
+        const t = Math.max(0, 1 - distance / activeRange);
+        const scale = 0.82 + t * 0.26; // 0.82 (far) -> 1.08 (near center)
+        const lift = -4 - t * 18; // near center floats up more
+        const side = index % 2 === 0 ? -1 : 1;
+        const rotate = side * (1 - t) * 2.8;
+        card.style.setProperty('--center-scale', scale.toFixed(3));
+        card.style.setProperty('--center-lift', lift.toFixed(2) + 'px');
+        card.style.setProperty('--center-rotate', rotate.toFixed(2) + 'deg');
+        card.style.setProperty('--center-glow', t.toFixed(3));
+      });
+    };
+
+    const bindWorksPopScroll = () => {
+      if (lenisInstance) lenisInstance.on('scroll', updateWorksCenterPop);
+      else window.addEventListener('scroll', updateWorksCenterPop, { passive: true });
+    };
+
+    bindWorksPopScroll();
+    window.addEventListener('resize', updateWorksCenterPop);
+    requestAnimationFrame(updateWorksCenterPop);
   }
 
   const worksFilter = document.getElementById('works-industry');
@@ -233,6 +263,8 @@
           requestAnimationFrame(() => {
             card.classList.remove('is-filtered-out');
             card.classList.add('is-visible');
+            const evt = new Event('resize');
+            window.dispatchEvent(evt);
           });
         } else {
           card.classList.add('is-filtered-out');
