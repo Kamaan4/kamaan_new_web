@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Dashboard — Kamaan</title>
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body class="admin-body">
+  <!-- Login (wire action to your login.php when deploying) -->
+  <section class="admin-login" id="admin-login" aria-labelledby="login-heading">
+    <h2 id="login-heading">Admin Login</h2>
+    <p class="admin-error is-hidden" id="login-error" role="alert"></p>
+    <form id="login-form" method="post" action="https://kamaansolutions.com/login.php" novalidate>
+      <label for="login-user">Username</label>
+      <input id="login-user" name="username" type="text" autocomplete="username" required />
+
+      <label for="login-pass">Password</label>
+      <input id="login-pass" name="password" type="password" autocomplete="current-password" required />
+
+      <button type="submit">Login</button>
+    </form>
+  </section>
+
+  <!-- Main dashboard -->
+  <div class="admin-app" id="admin-app" hidden>
+    <div class="admin-shell">
+      <header class="admin-header">
+        <h1>Dashboard</h1>
+        <div class="admin-user">
+          <span id="welcome-text">Welcome, <strong id="admin-username">Admin</strong></span>
+          <button type="button" class="admin-btn-logout" id="btn-logout">Logout</button>
+        </div>
+      </header>
+
+      <nav class="admin-tabs" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab="blogs">Blog Management</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="seo">SEO Management</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="reviews">Reviews</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="video">Video Reviews</button>
+      </nav>
+
+      <!-- Blog Management -->
+      <section class="admin-panel is-active" id="panel-blogs" role="tabpanel" aria-labelledby="tab-blogs">
+        <h2 class="admin-section-title">Blog Management</h2>
+
+        <!-- List view -->
+        <div id="blog-list-view">
+          <input type="search" class="admin-search" id="blog-search" placeholder="Search blogs..." autocomplete="off" />
+          <button type="button" class="admin-btn-primary" id="btn-new-blog">Create New Blog</button>
+
+          <div class="admin-blog-list" id="blog-list">
+            <article class="admin-blog-card">
+              <img src="https://via.placeholder.com/120x80/333/2867a4?text=Blog" alt="" width="120" height="80" />
+              <div class="admin-blog-card-body">
+                <h3>Sample blog title</h3>
+                <p class="admin-blog-meta">By Author Name · March 1, 2025</p>
+                <p class="admin-blog-meta">Categories: Design, Develop</p>
+                <p class="admin-blog-excerpt">Short excerpt appears here. Connect this list to your API in production.</p>
+              </div>
+              <div class="admin-blog-actions">
+                <button type="button" class="admin-btn-edit" data-action="edit-blog">Edit</button>
+                <button type="button" class="admin-btn-danger" data-action="delete-blog">Delete</button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Create / Edit form (hidden until “Create” or “Edit”) -->
+        <div id="blog-form-view" class="is-hidden">
+          <h3 class="admin-section-title" id="blog-form-title">Create New Blog</h3>
+          <form class="admin-form-stack" id="blog-form">
+            <label>
+              Featured image URL
+              <input type="url" name="image" placeholder="https://..." />
+            </label>
+            <label>
+              Title
+              <input type="text" name="title" required />
+            </label>
+            <label>
+              Meta title
+              <input type="text" name="meta_title" />
+            </label>
+            <label>
+              Meta keywords (comma-separated)
+              <input type="text" name="meta_keywords" />
+            </label>
+            <div>
+              <span style="display:block;margin-bottom:8px;color:#ccc;font-size:14px;">Categories</span>
+              <div class="admin-cat-row">
+                <label class="admin-check-row"><input type="checkbox" name="cat" value="Design" /> Design</label>
+                <label class="admin-check-row"><input type="checkbox" name="cat" value="Develop" /> Develop</label>
+                <label class="admin-check-row"><input type="checkbox" name="cat" value="Manage" /> Manage</label>
+                <label class="admin-check-row"><input type="checkbox" name="cat" value="Market" /> Market</label>
+                <label class="admin-check-row"><input type="checkbox" name="cat" value="Team" /> Team</label>
+              </div>
+            </div>
+            <label>
+              Author
+              <input type="text" name="author" />
+            </label>
+            <label>
+              Date
+              <input type="date" name="date" />
+            </label>
+            <label>
+              Slug
+              <input type="text" name="slug" placeholder="my-blog-post" />
+            </label>
+            <label>
+              Meta description
+              <textarea name="meta_description" rows="3"></textarea>
+            </label>
+            <label>
+              Content (HTML or plain text)
+              <small>Use a textarea here, or add TinyMCE via CDN if you need a visual editor.</small>
+              <textarea class="admin-content-html" name="content" placeholder="Write your post..."></textarea>
+            </label>
+            <div class="admin-form-actions">
+              <button type="submit" class="admin-btn-primary">Save</button>
+              <button type="button" class="admin-btn-secondary" id="blog-form-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- SEO -->
+      <section class="admin-panel" id="panel-seo" role="tabpanel" hidden>
+        <h2 class="admin-section-title">SEO Management</h2>
+        <p class="admin-hint">Static placeholder — connect fields to your backend or replace with your SEOManager logic.</p>
+        <form class="admin-seo-grid admin-form-stack" id="seo-form">
+          <label>
+            Site default title
+            <input type="text" name="site_title" placeholder="Kamaan Solutions" />
+          </label>
+          <label>
+            Default meta description
+            <textarea name="site_description" rows="4"></textarea>
+          </label>
+          <label>
+            Open Graph image URL
+            <input type="url" name="og_image" placeholder="https://..." />
+          </label>
+          <label>
+            Google Analytics / GTM ID (optional)
+            <input type="text" name="analytics_id" placeholder="G-XXXX or GTM-XXXX" />
+          </label>
+          <button type="submit" class="admin-btn-primary" style="max-width:200px;">Save SEO settings</button>
+        </form>
+      </section>
+
+      <!-- Reviews → Services page “Client confessions” (same browser / origin) -->
+      <section class="admin-panel" id="panel-reviews" role="tabpanel" hidden>
+        <h2 class="admin-section-title">Client confessions (Services)</h2>
+        <p class="admin-hint" style="margin:-12px 0 20px;">
+          Add or edit quotes here; they appear in the horizontal marquee on <strong>services.html</strong>. Saved in this browser (<code>localStorage</code>) — same site folder/origin required.
+        </p>
+
+        <div id="reviews-list-wrap">
+          <button type="button" class="admin-btn-primary" id="btn-new-review">Add confession</button>
+          <div class="admin-table-wrap" style="margin-top:24px;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Quote</th>
+                  <th>Attribution</th>
+                  <th>Card</th>
+                  <th class="admin-table-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="reviews-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="review-form-wrap" class="admin-form-card is-hidden" style="margin-top:24px;">
+          <h3 id="review-form-heading">New confession</h3>
+          <form class="admin-form-stack" id="review-form">
+            <input type="hidden" name="edit_id" id="review-edit-id" value="" />
+            <label>
+              Quote
+              <textarea name="text" rows="5" required placeholder="What the client said…"></textarea>
+            </label>
+            <label>
+              Attribution (name &amp; role — shown under the quote)
+              <input type="text" name="cite" required placeholder="e.g. Alex Kim — VP Marketing, Acme" />
+            </label>
+            <label>
+              Card style
+              <select name="variant" id="review-variant">
+                <option value="cream">Cream</option>
+                <option value="red">Red</option>
+              </select>
+            </label>
+            <div class="admin-form-actions">
+              <button type="submit" class="admin-btn-primary">Save</button>
+              <button type="button" class="admin-btn-secondary" id="review-form-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Video reviews -->
+      <section class="admin-panel" id="panel-video" role="tabpanel" hidden>
+        <h2 class="admin-section-title">Video Reviews</h2>
+
+        <div class="admin-form-card" style="max-width:640px;margin-bottom:32px;">
+          <h3>Upload video review</h3>
+          <form class="admin-form-stack" id="video-upload-form">
+            <label>
+              Title
+              <input type="text" name="title" required />
+            </label>
+            <label>
+              Description
+              <textarea name="description" rows="3"></textarea>
+            </label>
+            <label>
+              Display order
+              <input type="number" name="order" min="0" value="0" />
+            </label>
+            <label>
+              Video file
+              <input type="file" name="video" accept="video/*" />
+            </label>
+            <label>
+              Thumbnail image
+              <input type="file" name="thumbnail" accept="image/*" />
+            </label>
+            <button type="submit" class="admin-btn-primary" style="max-width:220px;">Upload</button>
+          </form>
+          <div class="admin-progress is-hidden" id="video-progress" aria-live="polite">
+            <div class="admin-progress-label">
+              <span>Uploading…</span>
+              <span id="video-progress-pct">0%</span>
+            </div>
+            <div class="admin-progress-bar">
+              <div class="admin-progress-fill" id="video-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Thumb</th>
+                <th>Title</th>
+                <th>Order</th>
+                <th class="admin-table-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><img src="https://via.placeholder.com/64x36/333/2867a4?text=V" alt="" width="64" height="36" style="border-radius:4px;" /></td>
+                <td>Sample video</td>
+                <td><input type="number" value="0" min="0" style="width:64px;padding:6px;" aria-label="Order" /></td>
+                <td class="admin-table-actions">
+                  <button type="button" class="admin-btn-edit">Save order</button>
+                  <button type="button" class="admin-btn-danger" data-action="delete-video">Delete</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Delete confirmation modals -->
+  <div class="admin-modal" id="modal-delete-blog" role="dialog" aria-modal="true" aria-labelledby="modal-blog-title">
+    <div class="admin-modal-box">
+      <p id="modal-blog-title">Delete this blog post?</p>
+      <div class="admin-modal-actions">
+        <button type="button" class="admin-confirm" data-close="modal-delete-blog">Delete</button>
+        <button type="button" class="admin-cancel" data-close="modal-delete-blog">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="admin-modal" id="modal-delete-review" role="dialog" aria-modal="true" aria-labelledby="modal-review-title">
+    <div class="admin-modal-box">
+      <p id="modal-review-title">Delete this review?</p>
+      <div class="admin-modal-actions">
+        <button type="button" class="admin-confirm" id="confirm-delete-review">Delete</button>
+        <button type="button" class="admin-cancel" data-close="modal-delete-review">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/confession-reviews-store.js"></script>
+  <script src="js/admin.js" defer></script>
+</body>
+</html>
