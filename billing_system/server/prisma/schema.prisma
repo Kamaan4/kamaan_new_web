@@ -1,0 +1,807 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  logoUrl     String?
+  taxId       String?
+  address     String?
+  email       String?
+  phone       String?
+  currency    String   @default("USD")
+  timezone    String   @default("UTC")
+
+  // Person responsible (for invoice signature block)
+  contactPersonName     String?
+  contactPersonPosition String?
+  signatureUrl          String?
+
+  // SaaS plan this company is on (Free, Pro, etc.)
+  plan    Plan   @relation(fields: [planId], references: [id])
+  planId  String
+
+  users         User[]
+  clients       Client[]
+  invoices      Invoice[]
+  billingPlans  ClientBillingPlan[]
+  billableItems BillableItem[]
+  products      Product[]
+  bankAccounts      BankAccount[]
+  clientActivityLogs ClientActivityLog[]
+  quotes            Quote[]
+  teams             Team[]
+  groupMessages     GroupMessage[]
+  directMessages    DirectMessage[]
+  trackedDevices    TrackedDevice[]
+  pairingCodes      PairingCode[]
+  employeeActivities EmployeeActivity[]
+  crmContacts      CrmContact[]
+  emsEmployeeProfiles EmsEmployeeProfile[]
+  emsShiftAssignments EmsShiftAssignment[]
+  emsCalendarReminders EmsCalendarReminder[]
+  emsJobRequisitions  EmsJobRequisition[]
+  emsCandidates       EmsCandidate[]
+  agentScreenshots    AgentScreenshot[]
+  workspaceNotifications WorkspaceNotification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Company-level CRM contacts (optional link to a Client when qualified)
+model CrmContact {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  firstName String
+  lastName  String
+  email     String
+  phone     String?
+  mobile    String?
+  jobTitle  String?
+  notes     String?
+
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([companyId, email])
+}
+
+model Plan {
+  id                  String   @id
+  name                String
+  monthlyPriceCents   Int
+  maxInvoicesPerMonth Int?
+  maxClients          Int?
+  maxUsers            Int?
+  featuresJson        Json?
+
+  companies Company[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  /// Null when the account is Google-only (OAuth).
+  passwordHash String?
+  /// Stable Google subject (`sub` claim); unique when set.
+  googleSub    String?  @unique
+  name         String?
+  role         UserRole @default(USER)
+
+  company   Company @relation(fields: [companyId], references: [id])
+  companyId String
+  createdByUserId String?
+  createdByAdmin  User?  @relation("AdminCreatedUsers", fields: [createdByUserId], references: [id])
+  createdUsers    User[] @relation("AdminCreatedUsers")
+
+  clientActivityLogs ClientActivityLog[]
+  clientInternalNotesEdits Client[] @relation("ClientInternalNotesEditor")
+  teamMemberships TeamMember[]
+  createdTeams Team[] @relation("TeamCreatedBy")
+  groupMessages GroupMessage[]
+  directMessagesSent     DirectMessage[] @relation("DirectMessageSender")
+  directMessagesReceived DirectMessage[] @relation("DirectMessageRecipient")
+  createdPairingCodes PairingCode[] @relation("PairingCodeCreatedBy")
+  emsProfile            EmsEmployeeProfile? @relation("EmsEmployeeSubject")
+  emsShiftAssignments   EmsShiftAssignment[]
+  emsCalendarRemindersCreated EmsCalendarReminder[] @relation("EmsCalendarReminderCreatedBy")
+  managedEmsProfiles    EmsEmployeeProfile[] @relation("EmsProfileManager")
+  trackedDevices        TrackedDevice[]
+  workspaceNotificationsReceived WorkspaceNotification[] @relation("WorkspaceNotificationRecipient")
+  workspaceNotificationsSent     WorkspaceNotification[] @relation("WorkspaceNotificationActor")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// In-app alerts (e.g. task assigned by a teammate). Recipient is `userId`.
+model WorkspaceNotification {
+  id          String    @id @default(cuid())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  user        User      @relation("WorkspaceNotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  actor       User?     @relation("WorkspaceNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorUserId String?
+  type        String
+  title       String
+  body        String?
+  /// Optional client-side task id (localStorage board) for deep links.
+  taskLocalRef String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model PairingCode {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId  String
+  createdBy  User?    @relation("PairingCodeCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUserId String?
+  expiresAt  DateTime
+  usedAt     DateTime?
+  usedByDeviceId String?
+  usedByDevice TrackedDevice? @relation(fields: [usedByDeviceId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([companyId, expiresAt])
+}
+
+model TrackedDevice {
+  id          String   @id @default(cuid())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  /// Employee this device is registered to (after Google + pairing).
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId      String?
+  label       String?
+  machineName String?
+  platform    String?
+  appVersion  String?
+  externalDeviceId String?
+  authTokenHash String
+  lastSeenAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  employeeActivities EmployeeActivity[]
+  pairingCodesUsed PairingCode[]
+  agentScreenshots   AgentScreenshot[]
+
+  @@index([companyId, lastSeenAt])
+  @@index([externalDeviceId])
+  @@index([companyId, userId])
+}
+
+/// Screenshot captured by the desktop agent (binary on disk under server/uploads).
+model AgentScreenshot {
+  id         String   @id @default(cuid())
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId  String
+  device     TrackedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  deviceId   String
+  capturedAt DateTime
+  /// Path relative to uploads dir, e.g. `agent-screenshots/{id}.jpg`
+  filePath   String
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([deviceId, createdAt])
+}
+
+model EmployeeActivity {
+  id         String   @id @default(cuid())
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId  String
+  device     TrackedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  deviceId   String
+  type       String
+  startedAt  DateTime?
+  endedAt    DateTime?
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([deviceId, createdAt])
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  USER
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+
+  company   Company @relation(fields: [companyId], references: [id])
+  companyId String
+
+  createdBy   User @relation("TeamCreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId String
+
+  members TeamMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model TeamMember {
+  id String @id @default(cuid())
+
+  team   Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId String
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  role   String @default("USER")
+
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([teamId])
+  @@index([userId])
+}
+
+model GroupMessage {
+  id String @id @default(cuid())
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  text String
+  senderName String
+  senderDisplayId String
+
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([userId])
+}
+
+/// 1:1 chat between two users in the same company (not the company-wide #General channel).
+model DirectMessage {
+  id String @id @default(cuid())
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  sender   User @relation("DirectMessageSender", fields: [senderUserId], references: [id], onDelete: Cascade)
+  senderUserId String
+
+  recipient User @relation("DirectMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  recipientUserId String
+
+  text String
+  senderName String
+  senderDisplayId String
+
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([companyId, senderUserId, recipientUserId])
+}
+
+// === Clients & Billing Setup ===
+
+model Client {
+  id        String   @id @default(cuid())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  companyId String
+
+  /// Display name on invoices and quotes (company name or individual name)
+  displayName   String
+  clientType    ClientType   @default(COMPANY)
+  status        ClientStatus @default(ACTIVE)
+
+  billingStreet     String @default("")
+  billingCity       String @default("")
+  billingCountry    String @default("")
+  billingPostalCode String @default("")
+
+  /// If null, company.currency is used on new invoices
+  defaultCurrency String?
+  paymentTerms    PaymentTerms @default(NET_30)
+  chargeTax       Boolean      @default(true)
+
+  taxNumber      String?
+  defaultTaxRate Float?
+  website        String?
+  industry       String?
+  internalNotes  String?
+  internalNotesUpdatedAt DateTime?
+  internalNotesUpdatedByUserId String?
+  internalNotesUpdatedBy User? @relation("ClientInternalNotesEditor", fields: [internalNotesUpdatedByUserId], references: [id])
+  clientSince    DateTime?
+
+  tags String? // comma‑separated tags for filtering/organization
+
+  /// Deprecated: not updated; APIs compute balance from Invoice rows (see client-financials.ts).
+  outstandingBalanceCents Int @default(0)
+
+  contacts       Contact[]
+  invoices       Invoice[]
+  quotes         Quote[]
+  billingPlans   ClientBillingPlan[]
+  billableItems  BillableItem[]
+  activityLogs   ClientActivityLog[]
+  crmContacts    CrmContact[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Audit trail: status changes, notes, invoices, quotes (who / when; links for timeline)
+model ClientActivityLog {
+  id         String   @id @default(cuid())
+  client     Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String?
+  company    Company  @relation(fields: [companyId], references: [id])
+  companyId  String
+  user       User?    @relation(fields: [userId], references: [id])
+  userId     String?
+  userEmail  String?
+
+  kind       String        @default("CLIENT_STATUS_CHANGED")
+  fromStatus ClientStatus?
+  toStatus   ClientStatus?
+  summary    String?
+  /// Structured fields: sentTo, amountCents, paymentMethod, etc.
+  metadata   Json?
+  invoiceId  String?
+  invoice    Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  quoteId    String?
+  quote      Quote?   @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([invoiceId])
+  @@index([quoteId])
+}
+
+model Contact {
+  id       String @id @default(cuid())
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId String
+
+  firstName String
+  lastName  String
+  email     String
+  phone     String?
+  mobile    String?
+  jobTitle  String?
+
+  isPrimaryContact Boolean @default(false)
+  isBillingContact Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clientId])
+}
+
+enum PaymentTerms {
+  NET_7
+  NET_15
+  NET_30
+  NET_60
+  DUE_ON_RECEIPT
+}
+
+enum ClientType {
+  COMPANY
+  INDIVIDUAL
+}
+
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  INACTIVE
+}
+
+model Quote {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id])
+  companyId String
+  client    Client   @relation(fields: [clientId], references: [id])
+  clientId  String
+
+  quoteNumber String
+  title       String      @default("")
+  status      QuoteStatus @default(DRAFT)
+  totalCents  Int         @default(0)
+  currency    String
+  issueDate   DateTime    @default(now())
+
+  activityLogs ClientActivityLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, quoteNumber])
+  @@index([companyId, clientId])
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+// Per‑client billing arrangements: retainers, hourly, project, pass‑through rules
+model ClientBillingPlan {
+  id        String   @id @default(cuid())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  companyId String
+
+  client   Client @relation(fields: [clientId], references: [id])
+  clientId String
+
+  type BillingPlanType
+
+  // Money fields
+  amountCents Int? // for fixed monthly retainer, project milestones, etc.
+  rateCents   Int? // hourly / per‑unit rate
+
+  startDate  DateTime
+  frequency  BillingFrequency // monthly, one‑time, etc.
+  scopeText  String?
+  overageRules String? // free‑text description for now
+
+  isActive Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, clientId])
+}
+
+enum BillingPlanType {
+  RETAINER      // Monthly retainer
+  PROJECT       // Project / milestone
+  HOURLY        // Hourly / extra work
+  PASS_THROUGH  // Pass‑through costs (ads, tools)
+}
+
+enum BillingFrequency {
+  ONE_TIME
+  MONTHLY
+  WEEKLY
+  YEARLY
+}
+
+// Individual billable items that roll up into draft invoices
+model BillableItem {
+  id        String   @id @default(cuid())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  companyId String
+
+  client   Client @relation(fields: [clientId], references: [id])
+  clientId String
+
+  date        DateTime
+  description String
+  quantity    Float        @default(1) // hours or units
+  rateCents   Int
+
+  category BillableCategory
+  billable Boolean          @default(true)
+  status   BillableStatus   @default(UNBILLED)
+
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id])
+  invoiceId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, clientId, status, date])
+}
+
+enum BillableCategory {
+  RETAINER
+  EXTRA_WORK
+  EXPENSE
+}
+
+enum BillableStatus {
+  UNBILLED
+  ADDED_TO_INVOICE
+  BILLED
+}
+
+// Company-wide products/services that can be used across clients
+model Product {
+  id        String   @id @default(cuid())
+
+  company   Company  @relation(fields: [companyId], references: [id])
+  companyId String
+
+  name        String
+  description String?
+  rateCents   Int      // Price per unit/hour
+  category    BillableCategory
+  isActive    Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, isActive])
+}
+
+// === Bank accounts (for payment instructions on invoices) ===
+
+model BankAccount {
+  id        String  @id @default(cuid())
+
+  company   Company @relation(fields: [companyId], references: [id])
+  companyId String
+
+  name          String  // e.g. "Business Checking"
+  bankName      String?
+  accountNumber String?
+  sortCode      String?
+  iban          String?
+  isDefault     Boolean @default(false)
+
+  invoices Invoice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+// === Invoices & Payments ===
+
+model Invoice {
+  id          String   @id @default(cuid())
+
+  company   Company @relation(fields: [companyId], references: [id])
+  companyId String
+
+  client   Client? @relation(fields: [clientId], references: [id])
+  clientId String?
+
+  invoiceNumber String
+  issueDate     DateTime
+  dueDate       DateTime?
+
+  status InvoiceStatus @default(DRAFT)
+
+  currency       String
+  subtotalCents  Int
+  taxCents       Int
+  totalCents     Int
+  amountPaidCents Int @default(0)
+
+  // Internal notes (not shown on client-facing PDF)
+  internalNotes String?
+
+  // Which bank account the client should pay to
+  bankAccount   BankAccount? @relation(fields: [bankAccountId], references: [id])
+  bankAccountId String?
+
+  // Tags for filtering/organization (comma‑separated)
+  tags String?
+
+  // Lifecycle tracking
+  sentAt        DateTime?
+  viewedAt      DateTime?
+  lastReminderAt DateTime?
+
+  items        InvoiceItem[]
+  billableItems BillableItem[]
+  payments     Payment[]
+  activityLogs ClientActivityLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId, clientId, status])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+model InvoiceItem {
+  id        String   @id @default(cuid())
+
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+  invoiceId String
+
+  sortOrder Int     @default(0) // for rearranging line order (SR number)
+  description    String
+  quantity       Float  @default(1)
+  unitPriceCents Int
+  taxRate        Float  @default(0)
+  lineTotalCents Int
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+  invoiceId String
+
+  amountCents Int
+
+  method    PaymentMethod
+  reference String? // bank ref / Stripe charge id / PayPal id etc.
+
+  paidAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CASH
+  STRIPE
+  PAYPAL
+  OTHER
+}
+
+// === EMS (workforce: supervise, shifts, calendar, hiring) ===
+
+enum EmsEmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+enum EmsRequisitionStatus {
+  OPEN
+  ON_HOLD
+  CLOSED
+}
+
+enum EmsCandidateStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+model EmsEmployeeProfile {
+  id     String  @id @default(cuid())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  user   User @relation("EmsEmployeeSubject", fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique
+
+  jobTitle          String?
+  department        String?
+  employeeNumber    String?
+  employmentStatus  EmsEmploymentStatus @default(ACTIVE)
+  hireDate          DateTime?
+  managerUserId     String?
+  manager           User?   @relation("EmsProfileManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([managerUserId])
+}
+
+model EmsShiftAssignment {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  startsAt DateTime
+  endsAt   DateTime
+  notes    String?
+  status   String   @default("SCHEDULED")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, startsAt])
+  @@index([userId, startsAt])
+}
+
+/// Company calendar notes / reminders (strategic capacity view).
+model EmsCalendarReminder {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  /// Local calendar day as YYYY-MM-DD (client sends browser-local date).
+  dateYmd   String
+  title     String
+  note      String?
+
+  createdBy User?    @relation("EmsCalendarReminderCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUserId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, dateYmd])
+}
+
+model EmsJobRequisition {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  title                 String
+  department            String?
+  headcount             Int                  @default(1)
+  status                EmsRequisitionStatus @default(OPEN)
+  hiringManagerUserId   String?
+
+  candidates EmsCandidate[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, status])
+}
+
+model EmsCandidate {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  requisition   EmsJobRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  requisitionId String
+
+  firstName String
+  lastName  String
+  email     String
+  phone     String?
+  stage     EmsCandidateStage @default(APPLIED)
+  notes     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, requisitionId])
+  @@index([companyId, stage])
+}
+

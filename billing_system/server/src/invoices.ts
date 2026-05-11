@@ -1,0 +1,967 @@
+import { Router, Request, Response } from "express";
+import puppeteer from "puppeteer-core";
+import prisma from "./prisma";
+import { getPuppeteerLaunchOptions } from "./pdfChromium";
+import { requireAuth, authQueryToken } from "./auth";
+import { activityLogData } from "./client-activity";
+import type { Prisma } from "@prisma/client";
+
+const router = Router();
+
+/** Payments, line items; billable rows unlinked. Activity logs use onDelete SetNull on invoice. */
+async function deleteInvoiceInTx(tx: Prisma.TransactionClient, id: string, companyId: string): Promise<boolean> {
+  const inv = await tx.invoice.findFirst({ where: { id, companyId } });
+  if (!inv) return false;
+  await tx.payment.deleteMany({ where: { invoiceId: id } });
+  await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
+  await tx.billableItem.updateMany({
+    where: { invoiceId: id },
+    data: { invoiceId: null, status: "UNBILLED" },
+  });
+  await tx.invoice.delete({ where: { id } });
+  return true;
+}
+
+/** Two-digit year, e.g. 26 for 2026 */
+function yearSuffix2(): string {
+  return String(new Date().getFullYear() % 100).padStart(2, "0");
+}
+
+type DbClient = Prisma.TransactionClient | typeof prisma;
+
+async function nextDraftInvoiceNumber(companyId: string, db: DbClient = prisma): Promise<string> {
+  const yy = yearSuffix2();
+  const prefix = `D-${yy}-`;
+  const last = await db.invoice.findFirst({
+    where: { companyId, invoiceNumber: { startsWith: prefix } },
+    orderBy: { invoiceNumber: "desc" },
+  });
+  let seq = 1;
+  if (last) {
+    const match = last.invoiceNumber.match(new RegExp(`^D-${yy}-(\\d+)$`));
+    if (match?.[1]) seq = parseInt(match[1], 10) + 1;
+  }
+  return `${prefix}${String(seq).padStart(4, "0")}`;
+}
+
+/** Final / issued invoice numbers: KS-26-0001 */
+async function nextInvoiceNumber(companyId: string): Promise<string> {
+  const yy = yearSuffix2();
+  const prefix = `KS-${yy}-`;
+  const last = await prisma.invoice.findFirst({
+    where: { companyId, invoiceNumber: { startsWith: prefix } },
+    orderBy: { invoiceNumber: "desc" },
+  });
+  let seq = 1;
+  if (last) {
+    const match = last.invoiceNumber.match(new RegExp(`^KS-${yy}-(\\d+)$`));
+    if (match?.[1]) seq = parseInt(match[1], 10) + 1;
+  }
+  return `${prefix}${String(seq).padStart(4, "0")}`;
+}
+
+// List invoices for the company
+router.get("/invoices", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const { status } = req.query;
+    const where: any = { companyId: user.companyId };
+    if (status && status !== "ALL") {
+      where.status = status;
+    }
+    const invoices = await prisma.invoice.findMany({
+      where,
+      include: {
+        client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+        bankAccount: true,
+        items: { orderBy: { sortOrder: "asc" } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    res.json(invoices);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch invoices" });
+  }
+});
+
+router.post("/invoices/bulk-delete", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const raw = (req.body || {}).ids;
+    if (!Array.isArray(raw)) {
+      return res.status(400).json({ message: "ids array required" });
+    }
+    const ids = [...new Set(raw.filter((x): x is string => typeof x === "string" && x.length > 0))];
+    if (ids.length === 0) {
+      return res.status(400).json({ message: "No valid invoice ids" });
+    }
+    if (ids.length > 200) {
+      return res.status(400).json({ message: "Too many invoices at once" });
+    }
+    const result = await prisma.$transaction(async (tx) => {
+      let deleted = 0;
+      for (const id of ids) {
+        if (await deleteInvoiceInTx(tx, id, user.companyId)) deleted += 1;
+      }
+      return { deleted };
+    });
+    res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to delete invoices" });
+  }
+});
+
+// Get one invoice
+router.get("/invoices/:id", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: {
+        client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+        bankAccount: true,
+        company: true,
+        items: { orderBy: { sortOrder: "asc" } },
+      },
+    });
+    if (!invoice) {
+      return res.status(404).json({ message: "Invoice not found" });
+    }
+    res.json(invoice);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to fetch invoice" });
+  }
+});
+
+// Create draft invoice
+router.post("/invoices", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const company = await prisma.company.findUnique({
+      where: { id: user.companyId },
+    });
+    if (!company) {
+      return res.status(400).json({ message: "Company not found" });
+    }
+    const issueDate = new Date();
+    const dueDate = new Date(issueDate);
+    dueDate.setDate(dueDate.getDate() + 30);
+
+    const body = req.body || {};
+    const clientIdFromBody =
+      typeof (body as { clientId?: unknown }).clientId === "string"
+        ? String((body as { clientId: string }).clientId).trim()
+        : "";
+    if (clientIdFromBody) {
+      const c = await prisma.client.findFirst({
+        where: { id: clientIdFromBody, companyId: user.companyId },
+      });
+      if (!c) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+      if (c.status === "INACTIVE") {
+        return res.status(400).json({
+          message: "Cannot create an invoice for an inactive client. Reactivate the client first.",
+          code: "CLIENT_INACTIVE",
+        });
+      }
+      if (c.status === "PROSPECT") {
+        return res.status(400).json({
+          message: "Invoices cannot be created for a prospect. Activate the client first.",
+          code: "CLIENT_PROSPECT",
+        });
+      }
+    }
+
+    const invoice = await prisma.$transaction(async (tx) => {
+      const invoiceNumber = await nextDraftInvoiceNumber(user.companyId, tx);
+      const inv = await tx.invoice.create({
+        data: {
+          companyId: user.companyId,
+          clientId: clientIdFromBody || null,
+          invoiceNumber,
+          issueDate,
+          dueDate,
+          status: "DRAFT",
+          currency: company.currency,
+          subtotalCents: 0,
+          taxCents: 0,
+          totalCents: 0,
+        },
+      });
+      await tx.clientActivityLog.create({
+        data: activityLogData({
+          clientId: inv.clientId,
+          companyId: user.companyId,
+          userId: user.id,
+          userEmail: user.email ?? null,
+          kind: "INVOICE_CREATED",
+          summary: `Invoice draft ${inv.invoiceNumber} created`,
+          invoiceId: inv.id,
+        }),
+      });
+      return tx.invoice.findFirstOrThrow({
+        where: { id: inv.id },
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          items: { orderBy: { sortOrder: "asc" } },
+        },
+      });
+    });
+    res.status(201).json(invoice);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to create invoice" });
+  }
+});
+
+// Update draft (items, client, bank, notes, dueDate, reorder)
+router.put("/invoices/:id", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const {
+      clientId,
+      bankAccountId,
+      internalNotes,
+      dueDate,
+      items,
+      currency,
+      tags,
+    } = req.body;
+
+    const existing = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: { items: true },
+    });
+    if (!existing) {
+      return res.status(404).json({ message: "Invoice not found" });
+    }
+    if (existing.status !== "DRAFT") {
+      return res.status(400).json({ message: "Only draft invoices can be updated" });
+    }
+
+    if (clientId !== undefined && clientId) {
+      const c = await prisma.client.findFirst({
+        where: { id: clientId as string, companyId: user.companyId },
+      });
+      if (!c) {
+        return res.status(404).json({ message: "Client not found" });
+      }
+      if (c.status === "INACTIVE") {
+        return res.status(400).json({
+          message: "Cannot assign an inactive client to an invoice. Reactivate the client first.",
+          code: "CLIENT_INACTIVE",
+        });
+      }
+      if (c.status === "PROSPECT") {
+        return res.status(400).json({
+          message: "Invoices cannot be assigned to a prospect. Activate the client first.",
+          code: "CLIENT_PROSPECT",
+        });
+      }
+    }
+
+    const updates: any = {};
+    if (clientId !== undefined) updates.clientId = clientId || null;
+    if (bankAccountId !== undefined) updates.bankAccountId = bankAccountId || null;
+    if (internalNotes !== undefined) updates.internalNotes = internalNotes || null;
+    if (dueDate !== undefined) updates.dueDate = dueDate ? new Date(dueDate) : null;
+    if (currency !== undefined) updates.currency = currency;
+    if (tags !== undefined) updates.tags = typeof tags === "string" ? tags : Array.isArray(tags) ? tags.join(",") : tags;
+
+    if (Array.isArray(items) && items.length >= 0) {
+      await prisma.invoiceItem.deleteMany({ where: { invoiceId: id } });
+      let subtotalCents = 0;
+      const createMany = items.map((item: any, index: number) => {
+        const qty = parseFloat(item.quantity) || 1;
+        const unitCents = parseInt(item.unitPriceCents, 10) || 0;
+        const lineTotalCents = Math.round(qty * unitCents);
+        subtotalCents += lineTotalCents;
+        return {
+          invoiceId: id,
+          sortOrder: item.sortOrder ?? index,
+          description: item.description || "",
+          quantity: qty,
+          unitPriceCents: unitCents,
+          taxRate: parseFloat(item.taxRate) || 0,
+          lineTotalCents,
+        };
+      });
+      if (createMany.length) {
+        await prisma.invoiceItem.createMany({ data: createMany });
+      }
+      const taxCents = Math.round(subtotalCents * 0); // no default tax; could use client chargeTax
+      updates.subtotalCents = subtotalCents;
+      updates.taxCents = taxCents;
+      updates.totalCents = subtotalCents + taxCents;
+    }
+
+    const updated = await prisma.invoice.update({
+      where: { id },
+      data: updates,
+      include: {
+        client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+        bankAccount: true,
+        items: { orderBy: { sortOrder: "asc" } },
+      },
+    });
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update invoice" });
+  }
+});
+
+// Reorder line items (body: { itemIds: string[] })
+router.put("/invoices/:id/reorder", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const { itemIds } = req.body;
+    if (!Array.isArray(itemIds) || itemIds.length === 0) {
+      return res.status(400).json({ message: "itemIds array required" });
+    }
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status !== "DRAFT") {
+      return res.status(400).json({ message: "Only draft invoices can be reordered" });
+    }
+
+    await Promise.all(
+      itemIds.map((itemId: string, index: number) =>
+        prisma.invoiceItem.updateMany({
+          where: { id: itemId, invoiceId: id },
+          data: { sortOrder: index },
+        })
+      )
+    );
+    const updated = await prisma.invoice.findFirst({
+      where: { id },
+      include: {
+        client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+        bankAccount: true,
+        items: { orderBy: { sortOrder: "asc" } },
+      },
+    });
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to reorder items" });
+  }
+});
+
+// Finalize: assign real invoice number and set status to SENT
+router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const activateClient = Boolean((req.body as any)?.activateClient);
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: { client: true },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status !== "DRAFT") {
+      return res.status(400).json({ message: "Only draft invoices can be finalized" });
+    }
+
+    const companyId = user.companyId as string;
+    if (!companyId) return res.status(400).json({ message: "companyId is required" });
+
+    if (invoice.clientId && invoice.client) {
+      const st = invoice.client.status;
+      if (st === "INACTIVE") {
+        return res.status(400).json({
+          message: "Cannot finalize invoices for inactive clients. Reactivate the client first.",
+          code: "CLIENT_INACTIVE",
+        });
+      }
+      if (st === "PROSPECT" && !activateClient) {
+        return res.status(400).json({
+          message:
+            "This client is a prospect. Activate the client to Active to issue invoices, or confirm to activate now.",
+          code: "CLIENT_NEEDS_ACTIVATION",
+        });
+      }
+    }
+
+    const invoiceNumber = await nextInvoiceNumber(companyId);
+    const sentAt = new Date();
+
+    if (invoice.clientId && invoice.client?.status === "PROSPECT" && activateClient) {
+      const updated = await prisma.$transaction(async (tx) => {
+        await tx.client.update({
+          where: { id: invoice.clientId! },
+          data: { status: "ACTIVE" },
+        });
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId!,
+            companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: "CLIENT_STATUS_CHANGED",
+            fromStatus: "PROSPECT",
+            toStatus: "ACTIVE",
+            summary: "Status changed (PROSPECT → ACTIVE)",
+          }),
+        });
+        await tx.invoice.update({
+          where: { id },
+          data: {
+            invoiceNumber,
+            status: "SENT",
+            sentAt,
+          },
+        });
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId!,
+            companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: "INVOICE_SENT",
+            summary: `Invoice ${invoiceNumber} sent`,
+            invoiceId: id,
+          }),
+        });
+        return tx.invoice.findFirstOrThrow({
+          where: { id },
+          include: {
+            client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+            bankAccount: true,
+            company: true,
+            items: { orderBy: { sortOrder: "asc" } },
+          },
+        });
+      });
+      res.json(updated);
+      return;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.invoice.update({
+        where: { id },
+        data: {
+          invoiceNumber,
+          status: "SENT",
+          sentAt,
+        },
+      });
+      if (invoice.clientId) {
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId,
+            companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: "INVOICE_SENT",
+            summary: `Invoice ${invoiceNumber} sent`,
+            invoiceId: id,
+          }),
+        });
+      }
+      return tx.invoice.findFirstOrThrow({
+        where: { id },
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          company: true,
+          items: { orderBy: { sortOrder: "asc" } },
+        },
+      });
+    });
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to finalize invoice" });
+  }
+});
+
+// Mark as paid (if still DRAFT, assigns invoice number first then marks PAID)
+router.post("/invoices/:id/mark-paid", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const { amountCents, method, reference } = req.body;
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: { items: true, client: true },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status === "PAID") {
+      return res.status(400).json({ message: "Invoice is already paid" });
+    }
+
+    if (invoice.clientId && invoice.client) {
+      if (invoice.client.status === "INACTIVE") {
+        return res.status(400).json({
+          message: "Cannot complete billing for inactive clients. Reactivate the client first.",
+          code: "CLIENT_INACTIVE",
+        });
+      }
+      if (invoice.client.status === "PROSPECT") {
+        return res.status(400).json({
+          message: "Activate the client before recording payment on an invoice.",
+          code: "CLIENT_NEEDS_ACTIVATION",
+        });
+      }
+    }
+
+    const companyId = user.companyId as string;
+    if (!companyId) return res.status(400).json({ message: "companyId is required" });
+    let data: any = { status: "PAID" };
+    if (invoice.status === "DRAFT") {
+      data.invoiceNumber = await nextInvoiceNumber(companyId);
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const inv = await tx.invoice.update({
+        where: { id },
+        data,
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          company: true,
+          items: { orderBy: { sortOrder: "asc" } },
+        },
+      });
+      const payAmount = amountCents != null ? parseInt(amountCents, 10) : inv.totalCents;
+      if (payAmount > 0) {
+        await tx.payment.create({
+          data: {
+            invoiceId: id,
+            amountCents: payAmount,
+            method: method || "BANK_TRANSFER",
+            reference: reference || null,
+          },
+        });
+        await tx.invoice.update({
+          where: { id },
+          data: { amountPaidCents: { increment: payAmount } },
+        });
+      }
+      const finalInv = await tx.invoice.findUniqueOrThrow({ where: { id } });
+      if (invoice.clientId) {
+        const payMethod = String(method || "BANK_TRANSFER");
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId,
+            companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: "PAYMENT_RECORDED",
+            summary: `Payment recorded: ${finalInv.invoiceNumber}`,
+            invoiceId: id,
+            metadata: {
+              amountCents: payAmount,
+              paymentMethod: payMethod,
+            },
+          }),
+        });
+      }
+      return tx.invoice.findUnique({
+        where: { id },
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          company: true,
+          items: { orderBy: { sortOrder: "asc" } },
+          payments: true,
+        },
+      });
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to mark invoice as paid" });
+  }
+});
+
+// PDF: authQueryToken allows ?token= so frontend can use direct GET (no CORS preflight)
+router.get("/invoices/:id/pdf", authQueryToken, requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: {
+        client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+        bankAccount: true,
+        company: true,
+        items: { orderBy: { sortOrder: "asc" } },
+      },
+    });
+    if (!invoice) {
+      return res.status(404).json({ message: "Invoice not found" });
+    }
+
+    const draftPdf = invoice.status === "DRAFT";
+    if (!draftPdf && invoice.status !== "DRAFT" && invoice.clientId && !invoice.viewedAt) {
+      await prisma.$transaction(async (tx) => {
+        await tx.invoice.update({ where: { id }, data: { viewedAt: new Date() } });
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId,
+            companyId: user.companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: "INVOICE_VIEWED_BY_CLIENT",
+            summary: `Invoice ${invoice.invoiceNumber} viewed`,
+            invoiceId: id,
+          }),
+        });
+      });
+    }
+
+    const fmt = (cents: number) =>
+      (cents / 100).toLocaleString(invoice.currency === "USD" ? "en-US" : "en-GB", {
+        style: "currency",
+        currency: invoice.currency,
+      });
+    // Prisma include types may not narrow; use assertion for template
+    const escapeHtml = (s: string) =>
+      String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const inv = invoice as typeof invoice & {
+      company: { name: string; logoUrl?: string | null; address?: string | null; email?: string | null; phone?: string | null; taxId?: string | null; contactPersonName?: string | null; contactPersonPosition?: string | null; signatureUrl?: string | null };
+      client: any;
+      bankAccount: { name: string; bankName?: string | null; accountNumber?: string | null; sortCode?: string | null; iban?: string | null } | null;
+      items: Array<{ description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
+    };
+    const company = inv.company;
+    const client = inv.client;
+    const bank = inv.bankAccount;
+    const isDraft = invoice.status === "DRAFT";
+    const displayInvoiceNo = invoice.invoiceNumber;
+    const issueDateStr = new Date(invoice.issueDate).toLocaleDateString("en-GB", { day: "numeric", month: "numeric", year: "2-digit" });
+
+    const host = req.get("host") || "localhost:4000";
+    const absAsset = (u: string | null | undefined): string => {
+      if (!u) return "";
+      const s = String(u).trim();
+      if (!s) return "";
+      if (/^https?:\/\//i.test(s)) return s;
+      const path = s.startsWith("/") ? s : `/${s}`;
+      return `${req.protocol}//${host}${path}`;
+    };
+    const logoSrc = absAsset(company.logoUrl);
+    const signatureSrc = absAsset(company.signatureUrl);
+
+    const clientToHtml = () => {
+      if (!client) return "<p class=\"muted\">—</p>";
+      const contacts = (client.contacts || []) as Array<{
+        firstName: string;
+        lastName: string;
+        email: string;
+        phone?: string | null;
+        mobile?: string | null;
+        isPrimaryContact: boolean;
+        isBillingContact: boolean;
+      }>;
+      const primary = contacts.find((x) => x.isPrimaryContact) || contacts[0];
+      const billingEmails = contacts.filter((x) => x.isBillingContact).map((x) => x.email);
+      const emailLine =
+        billingEmails.length > 0 ? billingEmails.join(", ") : primary?.email || "—";
+      const addrParts = [client.billingStreet, client.billingCity, client.billingPostalCode, client.billingCountry].filter(
+        (x) => x && String(x).trim() !== ""
+      );
+      const addr = addrParts.join(", ");
+      const phone = primary?.phone || primary?.mobile || "";
+      return `
+      <p class="client-name">${escapeHtml(client.displayName || "")}</p>
+      ${phone ? `<p class="client-line">${escapeHtml(phone)}</p>` : ""}
+      ${emailLine && emailLine !== "—" ? `<p class="client-line">${escapeHtml(emailLine)}</p>` : ""}
+      ${addr ? `<p class="client-line">${escapeHtml(addr)}</p>` : ""}
+      `;
+    };
+
+    const itemsList = inv.items || [];
+    const rowCount = Math.max(7, itemsList.length);
+    const itemRows: string[] = [];
+    for (let i = 0; i < rowCount; i++) {
+      const item = itemsList[i] as { description: string; quantity: number; unitPriceCents: number; lineTotalCents: number } | undefined;
+      const rowClass = i % 2 === 0 ? "row-a" : "row-b";
+      if (item) {
+        itemRows.push(`<tr class="${rowClass}">
+          <td>${i + 1}</td>
+          <td>${escapeHtml(item.description)}</td>
+          <td class="num">${item.quantity}</td>
+          <td class="num">${fmt(item.unitPriceCents)}</td>
+          <td class="num">${fmt(item.lineTotalCents)}</td>
+        </tr>`);
+      } else {
+        itemRows.push(`<tr class="${rowClass} row-empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>`);
+      }
+    }
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Invoice ${escapeHtml(displayInvoiceNo)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --blue: #4A90E2;
+      --blue-dark: #3a7bc8;
+      --grey-bg: #e8ecef;
+      --row-a: #ffffff;
+      --row-b: #e8f4fc;
+      --text: #1a1a1a;
+      --muted: #5c6b7a;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      line-height: 1.35;
+      margin: 0;
+      padding: 14px 16px 40px;
+      color: var(--text);
+      background: var(--grey-bg);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .sheet { max-width: 210mm; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand .logo { max-height: 48px; max-width: 120px; object-fit: contain; }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; color: var(--blue); letter-spacing: 0.04em; }
+    .title-block { text-align: right; }
+    .title-block .inv-word { font-size: 22px; font-weight: 800; color: var(--blue); margin: 0; line-height: 1.1; }
+    .title-block .co-sub { margin: 4px 0 0; font-size: 11px; color: var(--text); font-weight: 600; }
+    .rule { height: 1px; background: #cfd8dc; margin: 12px 0 14px; }
+    .two-col { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
+    .invoice-to-side { flex: 1; }
+    .invoice-to-side .label { font-weight: 700; color: var(--text); margin-bottom: 6px; font-size: 11px; }
+    .client-name { font-weight: 700; font-size: 12px; margin: 0 0 6px; }
+    .client-line { margin: 2px 0; font-size: 10px; color: var(--text); }
+    .muted { color: var(--muted); }
+    .meta-side { text-align: right; min-width: 160px; }
+    .meta-side p { margin: 4px 0; font-size: 11px; }
+    .meta-side strong { color: var(--text); }
+    table.items { width: 100%; border-collapse: collapse; margin: 12px 0; table-layout: fixed; font-size: 10px; }
+    table.items th {
+      background: var(--blue) !important;
+      color: #fff !important;
+      padding: 8px 6px;
+      font-weight: 700;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-size: 9px;
+    }
+    table.items th:nth-child(n+3), table.items td:nth-child(n+3) { text-align: right; }
+    table.items td { padding: 7px 6px; border: none; vertical-align: top; }
+    table.items tr.row-a { background: var(--row-a); }
+    table.items tr.row-b { background: var(--row-b); }
+    table.items tr.row-empty td { color: transparent; }
+    table.items td.num { font-variant-numeric: tabular-nums; }
+    .totals-wrap { display: flex; justify-content: flex-end; margin: 10px 0 16px; }
+    table.totals { border-collapse: collapse; font-size: 11px; min-width: 220px; }
+    table.totals td { padding: 4px 8px; }
+    table.totals td:first-child { text-align: left; color: var(--text); }
+    table.totals td:last-child { text-align: right; font-weight: 600; }
+    table.totals tr.grand td { background: var(--blue) !important; color: #fff !important; font-weight: 800; font-size: 12px; padding: 10px 12px; }
+    .pdf-footer { margin-top: 12px; padding-top: 4px; }
+    .pay-head { background: var(--blue); color: #fff; font-weight: 700; font-size: 10px; padding: 6px 10px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .bank-badge { display: inline-block; background: var(--blue); color: #fff; font-size: 9px; font-weight: 700; padding: 4px 10px; border-radius: 3px; margin-bottom: 8px; }
+    .pay-details p { margin: 3px 0; font-size: 10px; color: var(--text); }
+    .bank-key-lines { margin: 10px 0 8px; font-size: 10px; }
+    .bank-key-lines p { margin: 4px 0; }
+    .bank-key-lines strong { font-weight: 700; }
+    .footer-sep-thin { height: 1px; background: #cfd8dc; margin: 10px 0 14px; width: 100%; }
+    .footer-mid { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 16px; }
+    .terms { flex: 1; min-width: 0; font-size: 9px; color: var(--muted); }
+    .terms h4 { margin: 0 0 6px; font-size: 10px; color: var(--text); font-weight: 700; }
+    .terms ul { margin: 0; padding-left: 16px; }
+    .terms li { margin: 2px 0; }
+    .sig-col { text-align: right; width: 200px; flex-shrink: 0; min-height: 110px; }
+    .sig-area { min-height: 52px; margin-bottom: 8px; display: flex; align-items: flex-end; justify-content: flex-end; }
+    .sig-area img { max-height: 48px; max-width: 170px; object-fit: contain; display: block; }
+    .sig-placeholder { width: 100%; min-height: 44px; border-bottom: 1px dashed #b0bec5; }
+    .sig-col .name { font-weight: 700; font-size: 11px; margin: 0; color: var(--text); }
+    .sig-col .role { font-size: 10px; font-weight: 700; margin: 4px 0 0; color: var(--text); }
+    .contact-bar { margin-top: 4px; }
+    .contact-line-row { display: flex; align-items: center; width: 100%; margin-bottom: 10px; }
+    .contact-line-row .cap { width: 28px; height: 3px; background: var(--blue); flex-shrink: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .contact-line-row .mid-line { flex: 1; height: 1px; background: #b0bec5; margin: 0 0; }
+    .contact-details { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 600; color: var(--blue); padding: 0 2px; }
+    .contact-details .ci { display: flex; align-items: center; gap: 6px; }
+    .contact-details .ic { width: 14px; height: 14px; flex-shrink: 0; color: var(--blue); }
+    .draft-watermark { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg); font-size: 72px; color: rgba(74, 144, 226, 0.12); font-weight: 800; pointer-events: none; z-index: 0; }
+  </style>
+</head>
+<body>
+  ${isDraft ? `<div class="draft-watermark">DRAFT</div>` : ""}
+  <div class="sheet">
+  <div class="header">
+    <div class="brand">
+      ${logoSrc ? `<img class="logo" src="${logoSrc.replace(/"/g, "&quot;")}" alt="" />` : ""}
+      <h1>${escapeHtml(company.name.toUpperCase())}</h1>
+    </div>
+    <div class="title-block">
+      <p class="inv-word">INVOICE</p>
+      <p class="co-sub">${escapeHtml(company.name)}</p>
+    </div>
+  </div>
+  <div class="rule"></div>
+  <div class="two-col">
+    <div class="invoice-to-side">
+      <div class="label">Invoice to:</div>
+      ${clientToHtml()}
+    </div>
+    <div class="meta-side">
+      <p><strong>Invoice no:</strong> ${escapeHtml(displayInvoiceNo)}</p>
+      <p><strong>Date:</strong> ${escapeHtml(issueDateStr)}</p>
+    </div>
+  </div>
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width:8%">NO</th>
+        <th style="width:44%">DESCRIPTION</th>
+        <th style="width:12%">QTY</th>
+        <th style="width:18%">PRICE</th>
+        <th style="width:18%">TOTAL</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${itemRows.join("")}
+    </tbody>
+  </table>
+  <div class="totals-wrap">
+    <table class="totals">
+      <tr><td>Sub Total:</td><td>${fmt(invoice.subtotalCents)}</td></tr>
+      <tr><td>Tax:</td><td>${fmt(invoice.taxCents)}</td></tr>
+      <tr class="grand"><td>GRAND TOTAL :</td><td>${fmt(invoice.totalCents)}</td></tr>
+    </table>
+  </div>
+  <footer class="pdf-footer">
+    ${
+      bank
+        ? `
+    <div class="pay-head">Payment method :</div>
+    <span class="bank-badge">${escapeHtml(bank.name || "BANK")}</span>
+    <div class="pay-details">
+      ${bank.bankName ? `<p><strong>Bank name:</strong> ${escapeHtml(bank.bankName)}</p>` : ""}
+      <p><strong>Transfer type:</strong> Local transfer</p>
+      ${bank.sortCode ? `<p><strong>Sort code:</strong> ${escapeHtml(bank.sortCode)}</p>` : ""}
+    </div>
+    <div class="bank-key-lines">
+      ${bank.accountNumber ? `<p><strong>Account number:</strong> ${escapeHtml(bank.accountNumber)}</p>` : ""}
+      ${company.contactPersonName ? `<p><strong>Beneficiary name:</strong> ${escapeHtml(company.contactPersonName)}</p>` : ""}
+      ${bank.iban ? `<p><strong>IBAN:</strong> ${escapeHtml(bank.iban)}</p>` : ""}
+    </div>
+    <div class="footer-sep-thin"></div>
+    `
+        : `<p class="muted" style="margin-bottom:10px">No bank account on file.</p><div class="footer-sep-thin"></div>`
+    }
+    <div class="footer-mid">
+      <div class="terms">
+        <h4>Term and Conditions :</h4>
+        <ul>
+          <li>All Payments Are Non-Refundable</li>
+          <li>Invoices are valid for 7 Days Only</li>
+          <li>Late fees may be applicable after 7 Days</li>
+          <li>Currency Conversions may apply</li>
+        </ul>
+      </div>
+      <div class="sig-col">
+        <div class="sig-area">
+          ${signatureSrc ? `<img src="${signatureSrc.replace(/"/g, "&quot;")}" alt="Signature" />` : `<div class="sig-placeholder" title="Authorized signatory"></div>`}
+        </div>
+        ${company.contactPersonName ? `<p class="name">${escapeHtml(company.contactPersonName)}</p>` : `<p class="name muted">Authorized signatory</p>`}
+        ${company.contactPersonPosition ? `<p class="role">${escapeHtml(company.contactPersonPosition)}</p>` : ""}
+      </div>
+    </div>
+    ${
+      company.phone || company.email
+        ? `
+    <div class="contact-bar">
+      <div class="contact-line-row">
+        <span class="cap"></span><div class="mid-line"></div><span class="cap"></span>
+      </div>
+      <div class="contact-details">
+        ${
+          company.phone
+            ? `<span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>${escapeHtml(company.phone)}</span>`
+            : `<span></span>`
+        }
+        ${
+          company.email
+            ? `<span class="ci"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>${escapeHtml(company.email)}</span>`
+            : `<span></span>`
+        }
+      </div>
+    </div>
+    `
+        : ""
+    }
+  </footer>
+  </div>
+</body>
+</html>
+`;
+    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+    try {
+      const launchOpts = await getPuppeteerLaunchOptions();
+      browser = await puppeteer.launch({
+        headless: true,
+        executablePath: launchOpts.executablePath,
+        args: launchOpts.args,
+        defaultViewport: launchOpts.defaultViewport,
+      });
+      const page = await browser.newPage();
+      await page.setContent(html, {
+        waitUntil: "domcontentloaded",
+        timeout: 60_000,
+      });
+      const pdfBuffer = await page.pdf({
+        format: "A4",
+        printBackground: true,
+        margin: { top: "12mm", right: "12mm", bottom: "12mm", left: "12mm" },
+      });
+      const safeName = (displayInvoiceNo as string).replace(/[/\\?%*:|"]/g, "-");
+      const origin = req.headers.origin;
+      if (origin && (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1"))) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+      }
+      res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="invoice-${safeName}.pdf"`);
+      res.send(Buffer.from(pdfBuffer));
+    } finally {
+      if (browser) await browser.close().catch(() => {});
+    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to generate PDF" });
+  }
+});
+
+export default router;

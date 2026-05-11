@@ -1,0 +1,506 @@
+export class ApiError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+  }
+}
+
+export function getApiBase(): string {
+  if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
+  const pub = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+  // Subpath app (e.g. /billing): API lives at /billing/api (Vite or CRA setupProxy).
+  if (pub.startsWith('/') && pub !== '/') {
+    return `${pub}/api`;
+  }
+  if (process.env.NODE_ENV === 'production') return '/api';
+  if (typeof window !== 'undefined') return '/api';
+  return 'http://localhost:4000/api';
+}
+
+export async function apiRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token = sessionStorage.getItem('token') ?? localStorage.getItem('token');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${getApiBase()}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Request failed' }));
+    throw new ApiError(error.message || 'Request failed', error.code);
+  }
+
+  if (response.status === 204 || response.headers.get('content-length') === '0') {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  if (!text) {
+    return undefined as T;
+  }
+  return JSON.parse(text) as T;
+}
+
+// Auth endpoints
+export const authApi = {
+  signup: (data: { name?: string; email: string; password: string; companyName: string; currency?: string }) =>
+    apiRequest<{ token: string; user: any; company: any }>('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  login: (data: { email: string; password: string }) =>
+    apiRequest<{ token: string; user: any; company: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  googleLogin: (idToken: string) =>
+    apiRequest<{ token: string; user: any; company: any }>('/auth/google/login', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    }),
+  googleSignup: (data: { idToken: string; companyName: string; currency?: string; timezone?: string }) =>
+    apiRequest<{ token: string; user: any; company: any }>('/auth/google/signup', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};
+
+// Clients endpoints
+export type ClientsTableParams = {
+  page: number;
+  pageSize?: number;
+  search?: string;
+  status?: ('PROSPECT' | 'ACTIVE' | 'INACTIVE')[];
+  sort: 'name' | 'outstanding' | 'lastActivity' | 'createdAt';
+  order: 'asc' | 'desc';
+};
+
+export const clientsApi = {
+  list: () => apiRequest<any[]>('/clients'),
+  listTable: (params: ClientsTableParams) => {
+    const q = new URLSearchParams();
+    q.set('page', String(params.page));
+    q.set('limit', String(params.pageSize ?? 25));
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    if (params.status?.length) params.status.forEach((s) => q.append('status', s));
+    q.set('sort', params.sort);
+    q.set('order', params.order);
+    return apiRequest<{ items: any[]; total: number; page: number; pageSize: number }>(`/clients?${q.toString()}`);
+  },
+  create: (data: any) =>
+    apiRequest<any>('/clients', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: any) =>
+    apiRequest<any>(`/clients/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  get: (id: string) => apiRequest<any>(`/clients/${id}`),
+  activity: (id: string) => apiRequest<any[]>(`/clients/${id}/activity`),
+  patchStatus: (id: string, status: string) =>
+    apiRequest<any>(`/clients/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  delete: (id: string) =>
+    apiRequest<void>(`/clients/${id}`, { method: 'DELETE' }),
+  overview: (id: string) => apiRequest<any>(`/clients/${id}/overview`),
+  patchNotes: (id: string, internalNotes: string | null) =>
+    apiRequest<any>(`/clients/${id}/notes`, {
+      method: 'PATCH',
+      body: JSON.stringify({ internalNotes }),
+    }),
+  patchBilling: (id: string, data: Record<string, unknown>) =>
+    apiRequest<any>(`/clients/${id}/billing`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+};
+
+export const contactsApi = {
+  create: (data: Record<string, unknown>) =>
+    apiRequest<any>('/contacts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<any>(`/contacts/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) =>
+    apiRequest<void>(`/contacts/${id}`, {
+      method: 'DELETE',
+    }),
+};
+
+export type CrmContactRow = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  mobile: string | null;
+  jobTitle: string | null;
+  notes: string | null;
+  clientId: string | null;
+  client: { id: string; displayName: string } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const crmContactsApi = {
+  list: () => apiRequest<CrmContactRow[]>('/crm-contacts'),
+  create: (data: Record<string, unknown>) =>
+    apiRequest<CrmContactRow>('/crm-contacts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<CrmContactRow>(`/crm-contacts/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) =>
+    apiRequest<void>(`/crm-contacts/${id}`, { method: 'DELETE' }),
+};
+
+export type EmsOverviewStats = {
+  userCount: number;
+  activeProfiles: number;
+  shiftsThisWeek: number;
+  openRequisitions: number;
+  candidateStageCounts: Record<string, number>;
+  trackedDevicesOnline?: number;
+  /** Focus-time seconds per local hour (server day boundary), length 24 */
+  activityTodayByHour?: number[];
+  topAppsToday?: { key: string; seconds: number }[];
+  /** YYYY-MM-DD for which activity fields were computed */
+  activityDateYmd?: string;
+  organizationTotalFocusSecondsToday?: number;
+  shiftsActiveNow?: number;
+  primaryOwner?: { name: string | null; email: string } | null;
+};
+
+export type EmsProfileRow = {
+  id: string;
+  email: string;
+  name: string | null;
+  role: string;
+  emsProfile: {
+    id: string;
+    jobTitle: string | null;
+    department: string | null;
+    employeeNumber: string | null;
+    employmentStatus: string;
+    hireDate: string | null;
+    managerUserId: string | null;
+    manager?: { id: string; name: string | null; email: string } | null;
+  } | null;
+};
+
+export type EmsShiftRow = {
+  id: string;
+  companyId: string;
+  userId: string;
+  startsAt: string;
+  endsAt: string;
+  notes: string | null;
+  status: string;
+  user: { id: string; name: string | null; email: string };
+};
+
+export type EmsCalendarReminderRow = {
+  id: string;
+  dateYmd: string;
+  title: string;
+  note: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+};
+
+export type EmsRequisitionRow = {
+  id: string;
+  title: string;
+  department: string | null;
+  headcount: number;
+  status: string;
+  hiringManagerUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { candidates: number };
+};
+
+export type EmsCandidateRow = {
+  id: string;
+  requisitionId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  stage: string;
+  notes: string | null;
+  requisition: { id: string; title: string };
+};
+
+export const emsApi = {
+  overview: (params?: { date?: string }) => {
+    const q = params?.date ? `?date=${encodeURIComponent(params.date)}` : '';
+    return apiRequest<EmsOverviewStats>(`/ems/overview${q}`);
+  },
+  profiles: () => apiRequest<EmsProfileRow[]>('/ems/profiles'),
+  saveProfile: (userId: string, data: Record<string, unknown>) =>
+    apiRequest<any>(`/ems/profiles/${encodeURIComponent(userId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  shifts: (from: string, to: string) =>
+    apiRequest<EmsShiftRow[]>(`/ems/shifts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  createShift: (data: { userId: string; startsAt: string; endsAt: string; notes?: string | null }) =>
+    apiRequest<EmsShiftRow>('/ems/shifts', { method: 'POST', body: JSON.stringify(data) }),
+  updateShift: (id: string, data: Record<string, unknown>) =>
+    apiRequest<EmsShiftRow>(`/ems/shifts/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteShift: (id: string) =>
+    apiRequest<void>(`/ems/shifts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  calendarReminders: (fromYmd: string, toYmd: string) =>
+    apiRequest<EmsCalendarReminderRow[]>(
+      `/ems/calendar-reminders?from=${encodeURIComponent(fromYmd)}&to=${encodeURIComponent(toYmd)}`
+    ),
+  createCalendarReminder: (data: { dateYmd: string; title: string; note?: string | null }) =>
+    apiRequest<EmsCalendarReminderRow>('/ems/calendar-reminders', { method: 'POST', body: JSON.stringify(data) }),
+  deleteCalendarReminder: (id: string) =>
+    apiRequest<void>(`/ems/calendar-reminders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  requisitions: () => apiRequest<EmsRequisitionRow[]>('/ems/requisitions'),
+  createRequisition: (data: Record<string, unknown>) =>
+    apiRequest<EmsRequisitionRow>('/ems/requisitions', { method: 'POST', body: JSON.stringify(data) }),
+  updateRequisition: (id: string, data: Record<string, unknown>) =>
+    apiRequest<EmsRequisitionRow>(`/ems/requisitions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  candidates: (requisitionId?: string) =>
+    apiRequest<EmsCandidateRow[]>(
+      requisitionId
+        ? `/ems/candidates?requisitionId=${encodeURIComponent(requisitionId)}`
+        : '/ems/candidates'
+    ),
+  createCandidate: (data: Record<string, unknown>) =>
+    apiRequest<EmsCandidateRow>('/ems/candidates', { method: 'POST', body: JSON.stringify(data) }),
+  updateCandidate: (id: string, data: Record<string, unknown>) =>
+    apiRequest<EmsCandidateRow>(`/ems/candidates/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  agentDevices: (userId: string) =>
+    apiRequest<
+      {
+        id: string;
+        label: string | null;
+        machineName: string | null;
+        platform: string | null;
+        appVersion: string | null;
+        externalDeviceId: string | null;
+        lastSeenAt: string | null;
+        createdAt: string;
+      }[]
+    >(`/ems/users/${encodeURIComponent(userId)}/agent-devices`),
+  agentActivity: (userId: string, from?: string, to?: string) => {
+    const q = new URLSearchParams();
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    const qs = q.toString();
+    return apiRequest<
+      {
+        id: string;
+        deviceId: string;
+        type: string;
+        startedAt: string | null;
+        endedAt: string | null;
+        payload: unknown;
+        createdAt: string;
+      }[]
+    >(`/ems/users/${encodeURIComponent(userId)}/agent-activity${qs ? `?${qs}` : ''}`);
+  },
+  agentScreenshots: (userId: string, from?: string, to?: string) => {
+    const q = new URLSearchParams();
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    const qs = q.toString();
+    return apiRequest<
+      {
+        id: string;
+        deviceId: string;
+        capturedAt: string;
+        width: number | null;
+        height: number | null;
+        createdAt: string;
+      }[]
+    >(`/ems/users/${encodeURIComponent(userId)}/agent-screenshots${qs ? `?${qs}` : ''}`);
+  },
+};
+
+/** Authenticated screenshot image URL (use in <img src={...} />). */
+export function emsAgentScreenshotUrl(screenshotId: string): string {
+  const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+  const base = getApiBase();
+  const q = token ? `?token=${encodeURIComponent(token)}` : '';
+  return `${base}/ems/agent-screenshots/${encodeURIComponent(screenshotId)}/file${q}`;
+}
+
+export const quotesApi = {
+  list: (clientId?: string) =>
+    apiRequest<any[]>(clientId ? `/quotes?clientId=${encodeURIComponent(clientId)}` : '/quotes'),
+  get: (id: string) => apiRequest<any>(`/quotes/${id}`),
+  create: (data: { clientId: string; title?: string }) =>
+    apiRequest<any>('/quotes', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<any>(`/quotes/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+};
+
+export const teamsApi = {
+  list: () => apiRequest<any[]>('/teams'),
+  searchUsers: (q: string) =>
+    apiRequest<any[]>(`/users/search?q=${encodeURIComponent(q)}`),
+  create: (data: { name: string; description?: string; memberUserIds?: string[] }) =>
+    apiRequest<any>('/teams', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  addMember: (teamId: string, userId: string) =>
+    apiRequest<any>(`/teams/${teamId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+  updateMemberRole: (teamId: string, userId: string, role: string) =>
+    apiRequest<any>(`/teams/${teamId}/members/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+};
+
+export type ColleagueRow = {
+  id: string;
+  name: string | null;
+  email: string;
+  displayId: string;
+};
+
+export type WorkspaceNotificationRow = {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  taskLocalRef: string | null;
+  readAt: string | null;
+  createdAt: string;
+  actor: { id: string; name: string | null; email: string } | null;
+};
+
+export const workspaceNotificationsApi = {
+  list: () => apiRequest<WorkspaceNotificationRow[]>('/workspace-notifications'),
+  markRead: (id: string) =>
+    apiRequest<void>(`/workspace-notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+  notifyTaskAssigned: (data: { recipientUserId: string; taskTitle: string; taskLocalRef?: string | null }) =>
+    apiRequest<WorkspaceNotificationRow>('/workspace-notifications/task-assigned', {
+      method: 'POST',
+      body: JSON.stringify({
+        recipientUserId: data.recipientUserId,
+        taskTitle: data.taskTitle,
+        taskLocalRef: data.taskLocalRef ?? undefined,
+      }),
+    }),
+};
+
+export const usersApi = {
+  colleagues: () => apiRequest<ColleagueRow[]>('/users/colleagues'),
+  list: () => apiRequest<any[]>('/users'),
+  create: (data: { name?: string; email: string; password: string; role?: string; teamId: string; teamRole?: string }) =>
+    apiRequest<any>('/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};
+
+export const groupChatApi = {
+  list: () => apiRequest<any[]>('/group-messages'),
+  send: (text: string) =>
+    apiRequest<any>('/group-messages', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  streamUrl: () => {
+    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+    return `${getApiBase()}/group-messages/stream?token=${encodeURIComponent(token)}`;
+  },
+};
+
+export type DirectMessageRow = {
+  id: string;
+  text: string;
+  createdAt: string;
+  senderUserId: string;
+  recipientUserId: string;
+  senderName: string;
+  senderDisplayId: string;
+  senderEmail: string;
+};
+
+export const directMessagesApi = {
+  list: (peerUserId: string) =>
+    apiRequest<DirectMessageRow[]>(`/direct-messages?peerUserId=${encodeURIComponent(peerUserId)}`),
+  send: (peerUserId: string, text: string) =>
+    apiRequest<DirectMessageRow>('/direct-messages', {
+      method: 'POST',
+      body: JSON.stringify({ peerUserId, text }),
+    }),
+  streamUrl: (peerUserId: string) => {
+    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+    return `${getApiBase()}/direct-messages/stream?peerUserId=${encodeURIComponent(peerUserId)}&token=${encodeURIComponent(token)}`;
+  },
+};
+
+export const agentApi = {
+  createPairingCode: (expiresInMinutes = 10) =>
+    apiRequest<{ id: string; code: string; expiresAt: string }>('/agent/pairing-codes', {
+      method: 'POST',
+      body: JSON.stringify({ expiresInMinutes }),
+    }),
+  listDevices: () =>
+    apiRequest<Array<{
+      id: string;
+      userId?: string | null;
+      label?: string | null;
+      machineName?: string | null;
+      platform?: string | null;
+      appVersion?: string | null;
+      externalDeviceId?: string | null;
+      lastSeenAt?: string | null;
+      createdAt: string;
+      lastActivity?: { type: string; createdAt: string } | null;
+    }>>('/agent/devices'),
+};
+

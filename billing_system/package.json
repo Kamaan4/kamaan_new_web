@@ -1,0 +1,17 @@
+{
+  "name": "billing-system",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm run dev --prefix server\" \"npm start --prefix web\"",
+    "build": "npm install --prefix web && npm run build --prefix web && npm install --prefix server && cd server && npx prisma generate && npm run build",
+    "prestart": "npm run prisma:deploy --prefix server && npm run build --prefix server",
+    "start": "node server/dist/index.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

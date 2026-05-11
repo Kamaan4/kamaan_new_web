@@ -1,0 +1,129 @@
+import './load-env';
+import express from 'express';
+import path from 'path';
+import os from 'os';
+import cors from 'cors';
+
+import prisma from './prisma';
+import clientsRouter from "./clients";
+import contactsRouter from "./contacts";
+import authRouter from "./auth";
+import billingPlansRouter from "./billing-plans";
+import billableItemsRouter from "./billable-items";
+import dashboardRouter from "./dashboard";
+import productsRouter from "./products";
+import bankAccountsRouter from "./bank-accounts";
+import invoicesRouter from "./invoices";
+import companyRouter from "./company";
+import quotesRouter from "./quotes";
+import teamsRouter from "./teams";
+import usersRouter from "./users";
+import groupChatRouter from "./group-chat";
+import employeeAgentRouter from "./employee-agent";
+import crmContactsRouter from "./crm-contacts";
+import emsRouter from "./ems";
+import workspaceNotificationsRouter from "./workspace-notifications";
+import directMessagesRouter from './direct-messages';
+
+const app = express();
+
+// CORS: allow frontend origin(s); allow any localhost/127.0.0.1 so dev works from any port
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4000',
+  'http://127.0.0.1:4000',
+].filter(Boolean) as string[];
+
+function isPrivateHost(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname.startsWith("192.168.") ||
+    hostname.startsWith("10.") ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname)
+  );
+}
+
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  try {
+    const u = new URL(origin);
+    if (isPrivateHost(u.hostname)) return true;
+  } catch (_) {}
+  return false;
+}
+
+app.use(
+  cors({
+    origin: (origin, cb) => cb(null, isAllowedOrigin(origin)),
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
+    exposedHeaders: ["Content-Disposition"],
+  })
+);
+// Allow larger payloads for base64 image uploads (logo, signature)
+app.use(express.json({ limit: "5mb" }));
+app.use(express.urlencoded({ limit: "5mb", extended: true }));
+
+// Serve uploaded images (logo, signature) - stored in server/uploads
+app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+
+app.use("/api/auth", authRouter);
+app.use("/api", clientsRouter);
+app.use("/api", contactsRouter);
+app.use("/api", billingPlansRouter);
+app.use("/api", billableItemsRouter);
+app.use("/api", dashboardRouter);
+app.use("/api", productsRouter);
+app.use("/api", bankAccountsRouter);
+app.use("/api", invoicesRouter);
+app.use("/api", quotesRouter);
+app.use("/api", companyRouter);
+app.use("/api", teamsRouter);
+app.use("/api", usersRouter);
+app.use("/api", groupChatRouter);
+app.use("/api", employeeAgentRouter);
+app.use("/api", crmContactsRouter);
+app.use("/api", emsRouter);
+app.use("/api", workspaceNotificationsRouter);
+app.use("/api", directMessagesRouter);
+
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok", db: "connected" });
+  } catch (e) {
+    res.status(500).json({ status: "error", db: "disconnected" });
+  }
+});
+
+// In production, serve the React frontend build
+const frontendBuildPath = path.join(__dirname, "..", "..", "web", "build");
+app.use(express.static(frontendBuildPath));
+
+// Catch-all: serve index.html for client-side routing (React Router)
+// Express 5 requires named wildcard parameter
+app.get("/{*path}", (_req, res) => {
+  res.sendFile(path.join(frontendBuildPath, "index.html"));
+});
+
+const port =
+  Number(process.env.BILLING_SERVER_PORT || process.env.PORT || '4000') || 4000;
+const host = "0.0.0.0";
+app.listen(port, host, () => {
+  console.log(`Server running on port ${port}`);
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === "IPv4" && !net.internal) {
+        console.log(`  → From other devices: http://${net.address}:${port}`);
+      }
+    }
+  }
+});

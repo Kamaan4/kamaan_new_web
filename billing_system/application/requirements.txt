@@ -1,0 +1,13 @@
+# Runtime
+customtkinter>=5.2.0
+pynput>=1.7.6
+psutil>=5.9.0
+requests>=2.31.0
+keyring>=25.0.0
+google-auth>=2.29.0
+google-auth-oauthlib>=1.2.0
+Pillow>=10.0.0
+mss>=9.0.0
+
+# Build Windows .exe
+pyinstaller>=6.3.0
