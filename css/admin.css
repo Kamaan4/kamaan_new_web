@@ -85,6 +85,35 @@ body.admin-body {
   filter: brightness(1.08);
 }
 
+.admin-btn-link {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-accent-light);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-forgot-form {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.admin-forgot-form button[type='submit'] {
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 6px;
+  background: #3a3a3a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .admin-login.is-hidden {
   display: none;
 }
@@ -335,6 +364,44 @@ body.admin-body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.admin-blog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--admin-card);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+}
+
+.admin-blog-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-blog-row-main .admin-hint {
+  font-size: 13px;
+}
+
+.admin-article-image-preview {
+  margin-top: 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  background: #111;
+  width: min(100%, 560px);
+  overflow: hidden;
+}
+
+.admin-article-image-preview img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
 }
 
 .admin-blog-card {

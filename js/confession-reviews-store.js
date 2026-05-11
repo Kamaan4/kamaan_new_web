@@ -119,11 +119,18 @@
     return art;
   }
 
-  function renderIntoMarquee(marqueeEl) {
-    if (!marqueeEl) return;
-    var items = load();
-    var track = marqueeEl.querySelector('.services-v2-marquee-track');
-    if (!track) return;
+  function normalizeFromApiRow(row) {
+    if (!row || typeof row.text !== 'string' || typeof row.cite !== 'string') return null;
+    var v = row.variant === 'red' ? 'red' : 'cream';
+    return {
+      id: String(row.id != null ? row.id : ''),
+      text: row.text.trim(),
+      cite: row.cite.trim(),
+      variant: v,
+    };
+  }
+
+  function renderItemsIntoTrack(track, items) {
     track.innerHTML = '';
     var set1 = document.createElement('div');
     set1.className = 'services-v2-marquee-set';
@@ -136,6 +143,37 @@
     }
     track.appendChild(set1);
     track.appendChild(set2);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('kamaan:confessions-rendered'));
+    }
+  }
+
+  function renderIntoMarquee(marqueeEl, apiUrl) {
+    if (!marqueeEl) return;
+    var track = marqueeEl.querySelector('.services-v2-marquee-track');
+    if (!track) return;
+    var url = apiUrl || './api/confessions.php';
+    fetch(url, { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('bad status');
+        return r.json();
+      })
+      .then(function (data) {
+        if (!Array.isArray(data) || data.length === 0) throw new Error('empty');
+        var items = [];
+        for (var j = 0; j < data.length; j++) {
+          var n = normalizeFromApiRow(data[j]);
+          if (n && n.text && n.cite) {
+            if (!n.id) n.id = 'c-' + j;
+            items.push(n);
+          }
+        }
+        if (!items.length) throw new Error('no valid rows');
+        renderItemsIntoTrack(track, items);
+      })
+      .catch(function () {
+        renderItemsIntoTrack(track, load());
+      });
   }
 
   global.KamaanConfessions = {

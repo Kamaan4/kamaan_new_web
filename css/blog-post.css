@@ -1,0 +1,125 @@
+/* Single blog post (dark grid matches blog.css) */
+
+/* Reading progress bar under fixed nav — thicker stripe, deep navy blue */
+.blog-post-page .blog-read-progress {
+  position: fixed;
+  top: var(--site-nav-height);
+  left: 0;
+  right: 0;
+  height: clamp(4px, 0.55vw, 6px);
+  z-index: 101;
+  pointer-events: none;
+  background: rgba(12, 28, 48, 0.22);
+}
+
+.blog-post-page .blog-read-progress__fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  will-change: transform;
+  background: linear-gradient(90deg, #243d5c, #060f1c);
+}
+
+.blog-post-page .blog-post-main {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: calc(var(--site-nav-height) + clamp(32px, 5vw, 56px)) clamp(20px, 4vw, 28px) clamp(56px, 8vw, 96px);
+  box-sizing: border-box;
+}
+
+.blog-post-error {
+  color: #f87171;
+  text-align: center;
+  margin: 24px 0;
+  font-size: 0.95rem;
+}
+
+.blog-post-error.is-hidden {
+  display: none;
+}
+
+.blog-post-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.65rem, 3.8vw, 2.35rem);
+  font-weight: 700;
+  font-style: italic;
+  text-align: center;
+  color: var(--blog-accent-soft, #6eb8ff);
+  line-height: 1.15;
+  margin: 0 0 clamp(22px, 3vw, 32px);
+  letter-spacing: 0.01em;
+}
+
+.blog-post-media {
+  border-radius: clamp(12px, 1.2vw, 16px);
+  overflow: hidden;
+  margin: 0 0 clamp(18px, 2.5vw, 24px);
+  background: #0d0d0f;
+}
+
+.blog-post-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.blog-post-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(0.9rem, 1.2vw, 1rem);
+  font-style: italic;
+  color: var(--blog-accent-soft, #6eb8ff);
+  margin: 0 0 clamp(28px, 4vw, 40px);
+}
+
+.blog-post-body {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1rem, 1.35vw, 1.08rem);
+  line-height: 1.75;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.blog-post-body p {
+  margin: 0 0 1.1em;
+}
+
+.blog-post-body h2,
+.blog-post-body h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: var(--blog-accent-soft, #6eb8ff);
+  font-weight: 700;
+  margin: 1.4em 0 0.6em;
+  font-size: 1.25em;
+}
+
+.blog-post-body a {
+  color: var(--blog-accent-soft, #6eb8ff);
+}
+
+.blog-post-body ul,
+.blog-post-body ol {
+  margin: 0 0 1.1em 1.25em;
+}
+
+.blog-post-back {
+  margin: clamp(36px, 5vw, 48px) 0 0;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.9rem;
+}
+
+.blog-post-back a {
+  color: var(--blog-muted, rgba(255, 255, 255, 0.55));
+  text-decoration: none;
+}
+
+.blog-post-back a:hover {
+  color: #fff;
+}

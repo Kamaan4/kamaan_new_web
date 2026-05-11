@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+
+# Secrets and local overrides (keep *.example committed)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Build / generated (paths used by this repo)
+/dist/
+/server/dist/
+/billing_system/server/dist/
+/billing_system/web/build/
+*.tsbuildinfo
+
+# Logs and debug
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Coverage / caches
+coverage/
+.nyc_output/
+.cache/
+.parcel-cache/
+.turbo/
+
+# Local tooling
+.claude/
+
+# PHP local config (override of config.example.php)
+api/config.local.php
+
+# Billing server: Prisma client output and uploads
+billing_system/server/generated/
+billing_system/server/uploads/
+
+# Local bulky media (video / reels); keep out of git
+data-video/
+data-reels/
+data/reels/
+data reels/
+
+# Site uploads / large assets (repo-root media served by Vite in dev)
+/media/

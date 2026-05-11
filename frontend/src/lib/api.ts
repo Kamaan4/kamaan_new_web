@@ -1,0 +1,86 @@
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  constructor(message: string, status: number, body?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
+export async function apiFetch<T = unknown>(
+  path: string,
+  init?: RequestInit & { parseJson?: boolean }
+): Promise<T> {
+  const { parseJson = true, ...rest } = init || {};
+  const headers: HeadersInit = {
+    Accept: 'application/json',
+    ...(rest.headers || {}),
+  };
+  if (rest.body && typeof rest.body === 'string') {
+    (headers as Record<string, string>)['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(path, {
+    credentials: 'include',
+    ...rest,
+    headers,
+  });
+
+  if (!parseJson) {
+    if (!res.ok) throw new ApiError(res.statusText || 'Request failed', res.status);
+    return undefined as T;
+  }
+
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch {
+    if (!res.ok) throw new ApiError('Invalid response', res.status);
+    throw new ApiError('Response was not JSON', res.status);
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data === 'object' && data !== null && 'error' in data
+        ? String((data as { error: unknown }).error)
+        : res.statusText;
+    throw new ApiError(msg || 'Request failed', res.status, data);
+  }
+
+  return data as T;
+}
+
+export type FooterTheme = {
+  gradient_start?: string;
+  gradient_end?: string;
+  glow_color?: string;
+  surface_color?: string;
+  text_color?: string;
+};
+
+export type WorksProject = {
+  slug: string;
+  title: string;
+  industry?: string;
+  categories?: string;
+  main_media_type?: string;
+  main_media_url?: string;
+};
+
+export type BlogPostRow = {
+  slug: string;
+  title?: string;
+  image_url?: string;
+  published_at?: string;
+  author?: string;
+  meta_title?: string;
+  meta_excerpt?: string;
+  preview_text?: string;
+  content_html?: string;
+  categories_list?: string[];
+  reading_minutes?: number;
+  read_time_minutes?: number;
+  is_featured?: number;
+};
