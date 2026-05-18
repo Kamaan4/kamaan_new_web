@@ -31,7 +31,8 @@ export function authQueryToken(req: AuthRequest, _res: Response, next: NextFunct
   next();
 }
 
-export function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
+/** Verify JWT, then load the user from DB so companyId/role cannot be stale vs the token payload. */
+export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
     return res.status(401).json({ message: "Missing token" });
@@ -39,16 +40,33 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
 
   const token = authHeader.substring("Bearer ".length);
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const decoded = jwt.verify(token, JWT_SECRET) as { sub?: string };
+    const userId = typeof decoded.sub === "string" ? decoded.sub : "";
+    if (!userId) {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, companyId: true, role: true, email: true },
+    });
+    if (!user) {
+      return res.status(401).json({ message: "Session expired. Please sign in again." });
+    }
+
     req.user = {
-      id: decoded.sub,
-      companyId: decoded.companyId,
-      role: decoded.role,
-      email: decoded.email,
+      id: user.id,
+      companyId: user.companyId,
+      role: user.role,
+      email: user.email,
     };
     next();
-  } catch {
-    return res.status(401).json({ message: "Invalid token" });
+  } catch (err) {
+    if (err instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ message: "Invalid token" });
+    }
+    console.error(err);
+    return res.status(500).json({ message: "Authentication check failed" });
   }
 }
 
