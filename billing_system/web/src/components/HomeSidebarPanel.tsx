@@ -25,53 +25,87 @@ import {
   Stack,
   ToggleButton,
   ToggleButtonGroup,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import {
   MailOutline,
   TaskAlt,
   ViewKanban,
   Tag,
-  FolderOutlined,
   Add,
   InsertDriveFileOutlined,
   Reply,
   ChatBubbleOutline,
   PersonOutline,
-  MoreHoriz,
-  StarBorder,
   Search,
   Tune,
   ChevronLeft,
   ExpandMore,
   FormatListBulleted,
   LockOutlined,
-  Receipt,
-  DashboardOutlined,
   CalendarMonth,
+  VisibilityOff,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
-import { clientsApi, teamsApi, usersApi, type ColleagueRow } from "../utils/api";
+import { teamsApi, usersApi, type ColleagueRow } from "../utils/api";
 import { readAllTasksCount, subscribeAllTasksCount } from "../utils/homeTaskStorage";
 import {
   buildAllTasksItemUrl,
+  buildSpaceDeepLink,
+  cloneSpace,
   spaceViewMatchesLocation,
+  SPACE_COLOR_PRESETS,
   type CustomSpaceV2 as CustomSpace,
   type SpaceFile,
   type SpaceView,
   type TaskLayoutTab,
 } from "../utils/homeSpaceItems";
 import { CRM_TASK_PATHS } from "../workspace";
+import SpaceContextMenu, { type SpaceContextTarget, type SpaceMenuAction } from "./SpaceContextMenu";
+import ShareSpaceDialog, { type ShareSpaceDialogTarget } from "./ShareSpaceDialog";
 
 export type HomeSidebarPaths = {
   allTasks: string;
   group: string;
 };
 
-const FAVORITES_KEY = "home-sidebar-favorites:v1";
-const FAVORITES_SEED_FLAG = "home-sidebar-favorites-did-seed";
 const CUSTOM_SPACES_KEY = "home-sidebar-custom-spaces:v1";
+const BUILTIN_SPACE_META_KEY = "home-sidebar-builtin-spaces:v1";
 
-type FavoriteEntry = { label: string; path: string };
+type BuiltinSpaceMeta = Record<string, { favorite?: boolean; hidden?: boolean; description?: string }>;
+
+function loadBuiltinSpaceMeta(): BuiltinSpaceMeta {
+  try {
+    const raw = localStorage.getItem(BUILTIN_SPACE_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as BuiltinSpaceMeta) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveBuiltinSpaceMeta(meta: BuiltinSpaceMeta) {
+  try {
+    localStorage.setItem(BUILTIN_SPACE_META_KEY, JSON.stringify(meta));
+  } catch {
+    /* ignore */
+  }
+}
+
+function parseSpaceMeta(o: Record<string, unknown>) {
+  return {
+    favorite: !!o.favorite,
+    hidden: !!o.hidden,
+    archived: !!o.archived,
+    color: typeof o.color === "string" ? o.color : undefined,
+    icon: typeof o.icon === "string" ? o.icon.trim().slice(0, 2) : undefined,
+    description: typeof o.description === "string" ? o.description : undefined,
+  };
+}
+
+type BookmarkEntry = { label: string; path: string };
 
 const TASK_FILTER_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "All tasks (no filter)" },
@@ -92,29 +126,6 @@ function colorForKey(s: string): string {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h + s.charCodeAt(i)) % AVATAR_COLORS.length;
   return AVATAR_COLORS[h]!;
-}
-
-function loadFavorites(): FavoriteEntry[] {
-  try {
-    const raw = localStorage.getItem(FAVORITES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((x): x is FavoriteEntry => x && typeof x === "object" && typeof (x as FavoriteEntry).label === "string" && typeof (x as FavoriteEntry).path === "string")
-      .map((x) => ({ label: x.label.trim(), path: x.path.trim() }))
-      .filter((x) => x.label && x.path);
-  } catch {
-    return [];
-  }
-}
-
-function saveFavorites(rows: FavoriteEntry[]) {
-  try {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(rows));
-  } catch {
-    /* ignore */
-  }
 }
 
 function parseLayout(v: unknown): TaskLayoutTab {
@@ -168,7 +179,7 @@ function loadCustomSpaces(): CustomSpace[] {
           const spaceViews = Array.isArray(o.spaceViews)
             ? o.spaceViews.map(parseSpaceViewRow).filter((v): v is SpaceView => v != null)
             : [];
-          return { id, name, files, spaceViews };
+          return { id, name, files, spaceViews, ...parseSpaceMeta(o) };
         }
 
         let files: SpaceFile[] = [];
@@ -214,7 +225,7 @@ function loadCustomSpaces(): CustomSpace[] {
           files = o.bookmarks
             .map((b, idx): SpaceFile | null => {
               if (!b || typeof b !== "object") return null;
-              const book = b as FavoriteEntry;
+              const book = b as BookmarkEntry;
               if (typeof book.label !== "string" || typeof book.path !== "string") return null;
               const label = book.label.trim();
               const path = book.path.trim();
@@ -228,7 +239,7 @@ function loadCustomSpaces(): CustomSpace[] {
             .filter((f): f is SpaceFile => f != null);
         }
 
-        return { id, name, files, spaceViews: [] };
+        return { id, name, files, spaceViews: [], ...parseSpaceMeta(o) };
       })
       .filter((x): x is CustomSpace => x != null);
   } catch {
@@ -255,21 +266,6 @@ function colleagueInitial(c: ColleagueRow): string {
   if (!p.length) return "?";
   if (p.length === 1) return p[0]!.slice(0, 2).toUpperCase();
   return `${p[0]![0]}${p[p.length - 1]![0]}`.toUpperCase();
-}
-
-function favoriteIsActive(pathname: string, search: string, href: string): boolean {
-  const clean = href.trim();
-  if (!clean.startsWith("/")) return false;
-  const qIdx = clean.indexOf("?");
-  const p = qIdx >= 0 ? clean.slice(0, qIdx) : clean;
-  const q = qIdx >= 0 ? clean.slice(qIdx + 1) : "";
-  if (pathname !== p) return false;
-  const want = new URLSearchParams(q);
-  const have = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  for (const key of Array.from(want.keys())) {
-    if (want.get(key) !== have.get(key)) return false;
-  }
-  return true;
 }
 
 type Props = {
@@ -302,16 +298,24 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
     }
   }, [location.pathname]);
 
-  const [favoritesOpen, setFavoritesOpen] = React.useState(true);
-  const [favorites, setFavorites] = React.useState<FavoriteEntry[]>(() => loadFavorites());
   const [allTasksCount, setAllTasksCount] = React.useState(() => readAllTasksCount());
   const [teams, setTeams] = React.useState<Array<{ id: string; name: string }>>([]);
-  const [clients, setClients] = React.useState<Array<{ id: string; displayName?: string; name?: string }>>([]);
   const [colleagues, setColleagues] = React.useState<ColleagueRow[]>([]);
   const [colleaguesLoadFailed, setColleaguesLoadFailed] = React.useState(false);
   const [customSpaces, setCustomSpaces] = React.useState<CustomSpace[]>(() => loadCustomSpaces());
   const [expandedFiles, setExpandedFiles] = React.useState<Record<string, boolean>>({});
+  const [builtinSpaceMeta, setBuiltinSpaceMeta] = React.useState<BuiltinSpaceMeta>(() => loadBuiltinSpaceMeta());
+  const [spaceContextMenu, setSpaceContextMenu] = React.useState<null | {
+    target: SpaceContextTarget;
+    position: { top: number; left: number };
+  }>(null);
   const [spaceActionsMenu, setSpaceActionsMenu] = React.useState<null | { spaceId: string; anchor: HTMLElement }>(null);
+  const [spaceColorDialog, setSpaceColorDialog] = React.useState<null | { spaceId: string }>(null);
+  const [spaceColorPick, setSpaceColorPick] = React.useState<string>(SPACE_COLOR_PRESETS[0]);
+  const [spaceIconPick, setSpaceIconPick] = React.useState("");
+  const [spaceSharingDialog, setSpaceSharingDialog] = React.useState<ShareSpaceDialogTarget | null>(null);
+  const [toast, setToast] = React.useState<string | null>(null);
+  const [hiddenSpacesOpen, setHiddenSpacesOpen] = React.useState(true);
   const [spaceFileDialog, setSpaceFileDialog] = React.useState<null | { spaceId: string }>(null);
   const [newFileName, setNewFileName] = React.useState("");
   const [spaceViewDialog, setSpaceViewDialog] = React.useState<null | { spaceId: string; fileId?: string; fileName?: string }>(null);
@@ -321,16 +325,14 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
   const [svHref, setSvHref] = React.useState("");
   const [taskSearchOpen, setTaskSearchOpen] = React.useState(false);
   const [taskSearchDraft, setTaskSearchDraft] = React.useState("");
-  const [moreAnchor, setMoreAnchor] = React.useState<null | HTMLElement>(null);
-
   const close = () => onCloseMobile?.();
 
   React.useEffect(() => subscribeAllTasksCount(() => setAllTasksCount(readAllTasksCount())), []);
 
   const loadSidebarData = React.useCallback(async () => {
     setColleaguesLoadFailed(false);
-    const results = await Promise.allSettled([teamsApi.list(), clientsApi.list(), usersApi.colleagues()]);
-    const [tr, cr, colr] = results;
+    const results = await Promise.allSettled([teamsApi.list(), usersApi.colleagues()]);
+    const [tr, colr] = results;
 
     if (tr.status === "fulfilled" && Array.isArray(tr.value)) {
       const teamRows = tr.value
@@ -339,12 +341,6 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
       setTeams(teamRows);
     } else {
       setTeams([]);
-    }
-
-    if (cr.status === "fulfilled" && Array.isArray(cr.value)) {
-      setClients(cr.value);
-    } else {
-      setClients([]);
     }
 
     if (colr.status === "fulfilled" && Array.isArray(colr.value)) {
@@ -359,27 +355,6 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
   React.useEffect(() => {
     loadSidebarData();
   }, [loadSidebarData]);
-
-  React.useEffect(() => {
-    try {
-      if (localStorage.getItem(FAVORITES_SEED_FLAG) === "1") return;
-      if (loadFavorites().length > 0) {
-        localStorage.setItem(FAVORITES_SEED_FLAG, "1");
-        return;
-      }
-      const defaults: FavoriteEntry[] = [
-        { label: "Task overview", path: CRM_TASK_PATHS.overview },
-        { label: "All Tasks", path: paths.allTasks },
-        { label: "Group chat", path: paths.group },
-        { label: "Clients", path: "/app/clients" },
-      ];
-      saveFavorites(defaults);
-      setFavorites(defaults);
-      localStorage.setItem(FAVORITES_SEED_FLAG, "1");
-    } catch {
-      /* ignore */
-    }
-  }, [paths.allTasks, paths.group]);
 
   const navigateTasks = (view?: string) => {
     const q = new URLSearchParams();
@@ -420,16 +395,6 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
     if (prefix.trim()) q.set("compose", prefix);
     navigate(q.toString() ? `${paths.group}?${q.toString()}` : paths.group);
     close();
-  };
-
-  const addFavorite = () => {
-    const label = window.prompt("Favorite label");
-    if (!label?.trim()) return;
-    const pathInput = window.prompt("Path (e.g. /app/tasks/all-tasks?view=my)", "/app/tasks/overview");
-    if (!pathInput?.trim()) return;
-    const next = [...favorites, { label: label.trim(), path: pathInput.trim() }];
-    setFavorites(next);
-    saveFavorites(next);
   };
 
   const addCustomSpace = () => {
@@ -517,6 +482,106 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
     setSpaceViewDialog(null);
   };
 
+  const addQuickView = (
+    spaceId: string,
+    label: string,
+    layout: TaskLayoutTab,
+    opts?: { fileId?: string; href?: string; taskView?: string }
+  ) => {
+    const view: SpaceView = {
+      id: `v-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      label,
+      layout,
+      href: opts?.href,
+      taskView: opts?.taskView,
+    };
+    const next = customSpaces.map((s) => {
+      if (s.id !== spaceId) return s;
+      if (opts?.fileId) {
+        return {
+          ...s,
+          spaceViews: s.spaceViews ?? [],
+          files: s.files.map((f) => (f.id === opts.fileId ? { ...f, views: [...f.views, view] } : f)),
+        };
+      }
+      return { ...s, spaceViews: [...(s.spaceViews ?? []), view], files: s.files };
+    });
+    setCustomSpaces(next);
+    saveCustomSpaces(next);
+    setToast(`Added “${label}”`);
+  };
+
+  const addQuickFile = (
+    spaceId: string,
+    name: string,
+    withDefaultView?: { label: string; layout: TaskLayoutTab }
+  ) => {
+    const fileId = `f-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const views: SpaceView[] = withDefaultView
+      ? [
+          {
+            id: `v-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            label: withDefaultView.label,
+            layout: withDefaultView.layout,
+          },
+        ]
+      : [];
+    const file: SpaceFile = { id: fileId, name, views };
+    const next = customSpaces.map((s) =>
+      s.id === spaceId ? { ...s, files: [...s.files, file], spaceViews: s.spaceViews ?? [] } : s
+    );
+    setCustomSpaces(next);
+    saveCustomSpaces(next);
+    setExpandedFiles((p) => ({ ...p, [`${spaceId}:${fileId}`]: true }));
+    setToast(`Added “${name}”`);
+  };
+
+  const sortSpaceItemsAz = (spaceId: string) => {
+    const next = customSpaces.map((s) => {
+      if (s.id !== spaceId) return s;
+      return {
+        ...s,
+        files: [...s.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+        spaceViews: [...(s.spaceViews ?? [])].sort((a, b) =>
+          a.label.localeCompare(b.label, undefined, { sensitivity: "base" })
+        ),
+      };
+    });
+    setCustomSpaces(next);
+    saveCustomSpaces(next);
+    setToast("Sorted items A to Z");
+  };
+
+  const applySpaceFromTemplate = (spaceId: string) => {
+    const choice = window.prompt('Template: type "project" or "client"', "project");
+    if (!choice) return;
+    const key = choice.trim().toLowerCase();
+    const bundles: Record<string, Array<{ name: string; layout: TaskLayoutTab }>> = {
+      project: [
+        { name: "Backlog", layout: "list" },
+        { name: "Sprint board", layout: "board" },
+      ],
+      client: [{ name: "Requests", layout: "list" }],
+    };
+    const files = bundles[key];
+    if (!files) {
+      setToast('Unknown template — use "project" or "client"');
+      return;
+    }
+    const stamp = Date.now();
+    const newFiles: SpaceFile[] = files.map((f, i) => ({
+      id: `f-${stamp}-${i}`,
+      name: f.name,
+      views: [{ id: `v-${stamp}-${i}`, label: f.layout === "list" ? "List" : "Board", layout: f.layout }],
+    }));
+    const next = customSpaces.map((s) =>
+      s.id === spaceId ? { ...s, files: [...s.files, ...newFiles], spaceViews: s.spaceViews ?? [] } : s
+    );
+    setCustomSpaces(next);
+    saveCustomSpaces(next);
+    setToast(`Applied ${key} template`);
+  };
+
   const viewRowSecondary = (view: SpaceView): string => {
     const layout = view.layout === "board" ? "Board view" : view.layout === "list" ? "List view" : "Due dates";
     const fv = TASK_FILTER_OPTIONS.find((o) => o.value === (view.taskView || ""));
@@ -535,7 +600,233 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
       <ViewKanban sx={{ fontSize: 15 }} />
     );
 
-  const clientLabel = (c: { displayName?: string; name?: string }) => (c.displayName || c.name || "Client").trim();
+  const updateCustomSpace = (spaceId: string, patch: Partial<CustomSpace>) => {
+    const next = customSpaces.map((s) => (s.id === spaceId ? { ...s, ...patch } : s));
+    setCustomSpaces(next);
+    saveCustomSpaces(next);
+  };
+
+  const openSpaceContextMenu = (e: React.MouseEvent, target: SpaceContextTarget) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSpaceContextMenu({ target, position: { top: e.clientY, left: e.clientX } });
+  };
+
+  const handleSpaceMenuAction = (action: SpaceMenuAction, t: SpaceContextTarget) => {
+    const link = buildSpaceDeepLink(t.spaceId, paths.allTasks);
+
+    if (t.isBuiltin) {
+      const meta = { ...builtinSpaceMeta };
+      const row = meta[t.spaceId] ?? {};
+
+      if (action.type === "copy-link") {
+        void navigator.clipboard?.writeText(`${window.location.origin}${link}`);
+        setToast("Link copied");
+        return;
+      }
+      if (action.type === "hide-space") {
+        meta[t.spaceId] = { ...row, hidden: !row.hidden };
+        setBuiltinSpaceMeta(meta);
+        saveBuiltinSpaceMeta(meta);
+        setToast(!row.hidden ? "Space hidden from sidebar" : "Space shown in sidebar");
+        return;
+      }
+      if (action.type === "more" && action.item === "space-settings") {
+        const desc = window.prompt("Space description", row.description ?? "");
+        if (desc === null) return;
+        meta[t.spaceId] = { ...row, description: desc.trim() };
+        setBuiltinSpaceMeta(meta);
+        saveBuiltinSpaceMeta(meta);
+        setToast("Space settings saved");
+        return;
+      }
+      if (action.type === "import" || action.type === "template" || action.type === "create-new") {
+        setToast("Create and import options apply to custom spaces only");
+        return;
+      }
+      if (action.type === "more") {
+        setToast("Not available for this space");
+        return;
+      }
+      if (action.type === "sharing") {
+        setSpaceSharingDialog({ spaceId: t.spaceId, spaceName: t.spaceName });
+        return;
+      }
+      setToast("Not available for this space");
+      return;
+    }
+
+    const space = customSpaces.find((s) => s.id === t.spaceId);
+    if (!space) return;
+
+    switch (action.type) {
+      case "rename": {
+        const name = window.prompt("Rename space", space.name);
+        if (!name?.trim()) return;
+        updateCustomSpace(t.spaceId, { name: name.trim() });
+        setToast("Space renamed");
+        break;
+      }
+      case "copy-link": {
+        void navigator.clipboard?.writeText(`${window.location.origin}${link}`);
+        setToast("Link copied");
+        break;
+      }
+      case "create-new":
+        switch (action.item) {
+          case "list":
+            addQuickView(t.spaceId, "List", "list");
+            break;
+          case "doc":
+            addQuickFile(t.spaceId, "Doc", { label: "Doc", layout: "list" });
+            break;
+          case "form":
+            addQuickFile(t.spaceId, "Form", { label: "Form", layout: "list" });
+            break;
+          case "dashboard":
+            addQuickView(t.spaceId, "Dashboard", "board", { href: "/app/tasks/overview" });
+            break;
+          case "whiteboard":
+            addQuickFile(t.spaceId, "Whiteboard", { label: "Board", layout: "board" });
+            break;
+          case "folder":
+            addQuickFile(t.spaceId, "New Folder");
+            break;
+          case "from-template":
+            applySpaceFromTemplate(t.spaceId);
+            break;
+          case "import":
+            setToast("Import — CSV and integrations coming soon");
+            break;
+        }
+        break;
+      case "import":
+        setToast(`Import from ${action.item} — coming soon`);
+        break;
+      case "template":
+        if (action.item === "browse") {
+          applySpaceFromTemplate(t.spaceId);
+        } else {
+          setToast("Save as template — coming soon");
+        }
+        break;
+      case "more":
+        switch (action.item) {
+          case "space-settings": {
+            const desc = window.prompt("Space description", space.description ?? "");
+            if (desc !== null) updateCustomSpace(t.spaceId, { description: desc.trim() });
+            setSpaceColorPick(space.color || colorForKey(space.id));
+            setSpaceIconPick((space.icon || space.name.slice(0, 1)).toUpperCase());
+            setSpaceColorDialog({ spaceId: t.spaceId });
+            break;
+          }
+          case "task-ids":
+            setToast("Customize Task IDs — coming soon");
+            break;
+          case "billable-tracking":
+            setToast("Billable time tracking enabled for this space");
+            break;
+          case "billable-settings":
+            setToast("Billable tracking settings — coming soon");
+            break;
+          case "sort-a-z":
+            sortSpaceItemsAz(t.spaceId);
+            break;
+        }
+        break;
+      case "color-icon":
+        setSpaceColorPick(space.color || colorForKey(space.id));
+        setSpaceIconPick((space.icon || space.name.slice(0, 1)).toUpperCase());
+        setSpaceColorDialog({ spaceId: t.spaceId });
+        break;
+      case "automations":
+        setToast("Automations — connect triggers in a future update");
+        break;
+      case "custom-fields":
+        navigate({ pathname: paths.allTasks, search: "?panel=fields" });
+        close();
+        break;
+      case "task-statuses":
+        navigate({ pathname: paths.allTasks, search: "?panel=statuses" });
+        close();
+        break;
+      case "hide-space": {
+        updateCustomSpace(t.spaceId, { hidden: !space.hidden });
+        setToast(!space.hidden ? "Space hidden from sidebar" : "Space shown in sidebar");
+        break;
+      }
+      case "duplicate": {
+        const copy = cloneSpace(space);
+        const next = [...customSpaces, copy];
+        setCustomSpaces(next);
+        saveCustomSpaces(next);
+        setToast(`Duplicated as “${copy.name}”`);
+        break;
+      }
+      case "archive": {
+        updateCustomSpace(t.spaceId, { archived: !space.archived });
+        setToast(space.archived ? "Space restored" : "Space archived");
+        break;
+      }
+      case "delete": {
+        if (!window.confirm(`Delete space “${space.name}”? Files and views inside it will be removed.`)) return;
+        const next = customSpaces.filter((s) => s.id !== t.spaceId);
+        setCustomSpaces(next);
+        saveCustomSpaces(next);
+        setToast("Space deleted");
+        break;
+      }
+      case "sharing":
+        setSpaceSharingDialog({ spaceId: t.spaceId, spaceName: t.spaceName });
+        break;
+      default:
+        break;
+    }
+  };
+
+  const saveSpaceColorIcon = () => {
+    if (!spaceColorDialog) return;
+    updateCustomSpace(spaceColorDialog.spaceId, {
+      color: spaceColorPick,
+      icon: spaceIconPick.trim().slice(0, 2) || undefined,
+    });
+    setSpaceColorDialog(null);
+    setToast("Color & icon updated");
+  };
+
+  const spaceIconBadge = (name: string, color?: string, icon?: string) => (
+    <Box
+      sx={{
+        width: 18,
+        height: 18,
+        borderRadius: 0.75,
+        bgcolor: color || colorForKey(name),
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: "0.62rem",
+        fontWeight: 800,
+        color: "#fff",
+        flexShrink: 0,
+      }}
+    >
+      {(icon || name.slice(0, 1)).toUpperCase()}
+    </Box>
+  );
+
+  const visibleCustomSpaces = customSpaces.filter((s) => !s.hidden && !s.archived);
+  const hiddenCustomSpaces = customSpaces.filter((s) => s.hidden && !s.archived);
+  const allTasksHidden = !!builtinSpaceMeta["builtin:all-tasks"]?.hidden;
+  const hiddenSpaceCount = hiddenCustomSpaces.length + (allTasksHidden ? 1 : 0);
+
+  const unhideBuiltinSpace = (spaceId: string) => {
+    const meta = { ...builtinSpaceMeta };
+    const row = meta[spaceId] ?? {};
+    meta[spaceId] = { ...row, hidden: false };
+    setBuiltinSpaceMeta(meta);
+    saveBuiltinSpaceMeta(meta);
+    setToast("Space shown in sidebar");
+  };
 
   const subtle = "rgba(95, 99, 104, 0.9)";
 
@@ -628,6 +919,13 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
         </DialogActions>
       </Dialog>
 
+      <SpaceContextMenu
+        anchorPosition={spaceContextMenu?.position ?? null}
+        target={spaceContextMenu?.target ?? null}
+        onClose={() => setSpaceContextMenu(null)}
+        onAction={handleSpaceMenuAction}
+      />
+
       <Menu
         anchorEl={spaceActionsMenu?.anchor ?? null}
         open={Boolean(spaceActionsMenu)}
@@ -653,6 +951,64 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           Add board or list…
         </MenuItem>
       </Menu>
+
+      <Dialog open={Boolean(spaceColorDialog)} onClose={() => setSpaceColorDialog(null)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontWeight: 700 }}>Color &amp; icon</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField
+              label="Icon (1–2 characters)"
+              size="small"
+              fullWidth
+              value={spaceIconPick}
+              onChange={(e) => setSpaceIconPick(e.target.value)}
+              inputProps={{ maxLength: 2 }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              Color
+            </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+              {SPACE_COLOR_PRESETS.map((c) => (
+                <IconButton
+                  key={c}
+                  size="small"
+                  onClick={() => setSpaceColorPick(c)}
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 1,
+                    bgcolor: c,
+                    border: spaceColorPick === c ? "2px solid" : "2px solid transparent",
+                    borderColor: spaceColorPick === c ? "primary.main" : "transparent",
+                  }}
+                  aria-label={`Color ${c}`}
+                />
+              ))}
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setSpaceColorDialog(null)} sx={{ textTransform: "none" }}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={saveSpaceColorIcon} sx={{ textTransform: "none" }}>
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ShareSpaceDialog
+        open={Boolean(spaceSharingDialog)}
+        target={spaceSharingDialog}
+        onClose={() => setSpaceSharingDialog(null)}
+        allTasksPath={paths.allTasks}
+      />
+
+      <Snackbar open={Boolean(toast)} autoHideDuration={3200} onClose={() => setToast(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
+        <Alert severity="success" onClose={() => setToast(null)} sx={{ width: "100%" }}>
+          {toast}
+        </Alert>
+      </Snackbar>
 
       <Dialog open={Boolean(spaceFileDialog)} onClose={() => setSpaceFileDialog(null)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 700 }}>New file</DialogTitle>
@@ -818,128 +1174,9 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
             </ListItemIcon>
             <ListItemText primary="My Tasks" primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 500 }} />
           </ListItemButton>
-          <ListItemButton
-            onClick={(e) => setMoreAnchor(e.currentTarget)}
-            sx={{ borderRadius: 1, mb: 0.125, color: mutedColor, py: 0.5 }}
-          >
-            <ListItemIcon sx={{ minWidth: 32, color: "inherit" }}>
-              <MoreHoriz sx={{ fontSize: 18 }} />
-            </ListItemIcon>
-            <ListItemText primary="More" primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 500 }} />
-          </ListItemButton>
-          <Menu anchorEl={moreAnchor} open={Boolean(moreAnchor)} onClose={() => setMoreAnchor(null)}>
-            <MenuItem
-              onClick={() => {
-                setMoreAnchor(null);
-                navigate(CRM_TASK_PATHS.overview);
-                close();
-              }}
-            >
-              <ListItemIcon>
-                <DashboardOutlined fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.875rem" }}>Task overview</ListItemText>
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                setMoreAnchor(null);
-                navigateTasks();
-              }}
-            >
-              <ListItemIcon>
-                <ViewKanban fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.875rem" }}>All Tasks (board)</ListItemText>
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                setMoreAnchor(null);
-                navigate("/app/clients");
-                close();
-              }}
-            >
-              <ListItemIcon>
-                <FolderOutlined fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.875rem" }}>Clients</ListItemText>
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                setMoreAnchor(null);
-                navigate("/app/invoices");
-                close();
-              }}
-            >
-              <ListItemIcon>
-                <Receipt fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.875rem" }}>Invoices</ListItemText>
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                setMoreAnchor(null);
-                navigate("/app/settings");
-                close();
-              }}
-            >
-              <ListItemIcon>
-                <Tune fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.875rem" }}>Settings</ListItemText>
-            </MenuItem>
-          </Menu>
         </List>
 
         <Divider sx={{ my: 1, borderColor: "#e8eaed" }} />
-
-        <Box sx={{ px: 1.25, py: 0.5, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <ListItemButton
-            dense
-            onClick={() => setFavoritesOpen((v) => !v)}
-            sx={{ borderRadius: 1, flex: 1, py: 0.25, minHeight: 32, color: "#202124" }}
-          >
-            <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: "0.02em", flex: 1 }}>
-              Favorites
-            </Typography>
-            <ExpandMore sx={{ fontSize: 18, transform: favoritesOpen ? "rotate(180deg)" : "none", transition: "0.2s" }} />
-          </ListItemButton>
-          <IconButton size="small" sx={{ color: subtle }} aria-label="Add favorite" onClick={addFavorite}>
-            <Add fontSize="small" />
-          </IconButton>
-        </Box>
-        <Collapse in={favoritesOpen}>
-          {favorites.length === 0 ? (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, py: 0.75 }}>
-              Pin pages with the + button.
-            </Typography>
-          ) : (
-            <List dense sx={{ py: 0, px: 0.5 }}>
-              {favorites.map((f) => (
-                <ListItemButton
-                  key={`${f.path}-${f.label}`}
-                  selected={favoriteIsActive(location.pathname, location.search, f.path)}
-                  onClick={() => {
-                    navigate(f.path);
-                    close();
-                  }}
-                  sx={{
-                    borderRadius: 1,
-                    mx: 1,
-                    mb: 0.25,
-                    color: mutedColor,
-                    py: 0.65,
-                    "&.Mui-selected": { bgcolor: activeBg, color: activeColor },
-                  }}
-                >
-                  <ListItemIcon sx={{ minWidth: 32 }}>
-                    <StarBorder sx={{ fontSize: 18, color: "#9aa0a6" }} />
-                  </ListItemIcon>
-                  <ListItemText primary={f.label} primaryTypographyProps={{ fontSize: "0.75rem", noWrap: true }} />
-                </ListItemButton>
-              ))}
-            </List>
-          )}
-        </Collapse>
 
         <Typography variant="caption" sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.5, fontWeight: 700, color: "#202124" }}>
           Shared with Me
@@ -1192,58 +1429,52 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           </IconButton>
         </Box>
         <List dense sx={{ py: 0, px: 0.5, pb: 2 }}>
-          <Box sx={{ mb: 0.25 }}>
-            <ListItemButton
-              onClick={() => navigateTasks()}
-              sx={{ borderRadius: 1, color: mutedColor, pl: 2, py: 0.45 }}
-            >
-              <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-                <FolderOutlined sx={{ fontSize: 16 }} />
-              </ListItemIcon>
-              <ListItemText primary="All Tasks" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
-            </ListItemButton>
-          </Box>
-          <Box sx={{ mb: 0.25 }}>
-            <Box sx={{ display: "flex", alignItems: "center", pr: 0.5 }}>
-              <ListItemButton onClick={() => navigate("/app/clients")} sx={{ borderRadius: 1, color: mutedColor, pl: 2, minWidth: 0, flex: 1, py: 0.45 }}>
-                <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-                  <FolderOutlined sx={{ fontSize: 16 }} />
-                </ListItemIcon>
-                <ListItemText primary="Clients" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
-              </ListItemButton>
-              <IconButton size="small" onClick={() => navigate("/app/clients")} sx={{ color: subtle, ml: 0.25 }} title="Open clients" aria-label="Open clients">
-                <Add fontSize="small" />
-              </IconButton>
-            </Box>
-            {clients.slice(0, 40).map((c) => (
+          {!allTasksHidden ? (
+            <Box sx={{ mb: 0.25 }}>
               <ListItemButton
-                key={c.id}
-                onClick={() => {
-                  navigate(`/app/clients/${c.id}`);
-                  close();
-                }}
-                sx={{ borderRadius: 1, mb: 0.125, color: mutedColor, pl: 4.25, py: 0.35 }}
+                onClick={() => navigateTasks()}
+                onContextMenu={(e) =>
+                  openSpaceContextMenu(e, {
+                    spaceId: "builtin:all-tasks",
+                    spaceName: "All Tasks",
+                    isBuiltin: true,
+                    hidden: !!builtinSpaceMeta["builtin:all-tasks"]?.hidden,
+                  })
+                }
+                sx={{ borderRadius: 1, color: mutedColor, pl: 2, py: 0.45 }}
               >
-                <ListItemIcon sx={{ minWidth: 24, color: "inherit" }}>
-                  <InsertDriveFileOutlined sx={{ fontSize: 15 }} />
+                <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
+                  {spaceIconBadge("All Tasks", "#6366f1", "A")}
                 </ListItemIcon>
-                <ListItemText primary={clientLabel(c)} primaryTypographyProps={{ fontSize: "0.78rem", noWrap: true }} />
+                <ListItemText primary="All Tasks" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
               </ListItemButton>
-            ))}
-            {clients.length > 40 ? (
-              <Typography variant="caption" color="text.secondary" sx={{ pl: 4.25, py: 0.5, display: "block" }}>
-                +{clients.length - 40} more in Clients
-              </Typography>
-            ) : null}
-          </Box>
-          {customSpaces.map((space) => (
+            </Box>
+          ) : null}
+          {visibleCustomSpaces.map((space) => (
             <Box key={space.id} sx={{ mb: 0.25 }}>
               <Box sx={{ display: "flex", alignItems: "center", pr: 0.5 }}>
-                <ListItemButton sx={{ borderRadius: 1, color: mutedColor, pl: 2, minWidth: 0, flex: 1, py: 0.45 }}>
+                <ListItemButton
+                  onContextMenu={(e) =>
+                    openSpaceContextMenu(e, {
+                      spaceId: space.id,
+                      spaceName: space.name,
+                      hidden: !!space.hidden,
+                      archived: !!space.archived,
+                    })
+                  }
+                  sx={{ borderRadius: 1, color: mutedColor, pl: 2, minWidth: 0, flex: 1, py: 0.45 }}
+                >
                   <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-                    <FolderOutlined sx={{ fontSize: 16 }} />
+                    {spaceIconBadge(space.name, space.color, space.icon)}
                   </ListItemIcon>
-                  <ListItemText primary={space.name} primaryTypographyProps={{ fontSize: "0.8125rem", noWrap: true }} />
+                  <ListItemText
+                    primary={
+                      <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                        {space.name}
+                      </Box>
+                    }
+                    primaryTypographyProps={{ fontSize: "0.8125rem", noWrap: true }}
+                  />
                 </ListItemButton>
                 <IconButton
                   size="small"
@@ -1359,6 +1590,88 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
               ))}
             </Box>
           ))}
+
+          {hiddenSpaceCount > 0 ? (
+            <>
+              <Divider sx={{ my: 0.75, mx: 1 }} />
+              <ListItemButton
+                onClick={() => setHiddenSpacesOpen((o) => !o)}
+                sx={{ borderRadius: 1, py: 0.5, color: mutedColor }}
+              >
+                <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
+                  <VisibilityOff sx={{ fontSize: 16 }} />
+                </ListItemIcon>
+                <ListItemText
+                  primary={`Hidden spaces (${hiddenSpaceCount})`}
+                  primaryTypographyProps={{ fontSize: "0.75rem", fontWeight: 600 }}
+                />
+                <ExpandMore
+                  sx={{
+                    fontSize: 18,
+                    color: subtle,
+                    transform: hiddenSpacesOpen ? "rotate(180deg)" : "none",
+                    transition: "0.2s",
+                  }}
+                />
+              </ListItemButton>
+              <Collapse in={hiddenSpacesOpen}>
+                {allTasksHidden ? (
+                  <ListItemButton
+                    sx={{ borderRadius: 1, color: mutedColor, pl: 2, py: 0.4, opacity: 0.85 }}
+                    onContextMenu={(e) =>
+                      openSpaceContextMenu(e, {
+                        spaceId: "builtin:all-tasks",
+                        spaceName: "All Tasks",
+                        isBuiltin: true,
+                        hidden: true,
+                      })
+                    }
+                  >
+                    <ListItemIcon sx={{ minWidth: 28 }}>{spaceIconBadge("All Tasks", "#6366f1", "A")}</ListItemIcon>
+                    <ListItemText primary="All Tasks" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
+                    <Button
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unhideBuiltinSpace("builtin:all-tasks");
+                      }}
+                      sx={{ textTransform: "none", minWidth: 0, fontSize: "0.75rem" }}
+                    >
+                      Show
+                    </Button>
+                  </ListItemButton>
+                ) : null}
+                {hiddenCustomSpaces.map((space) => (
+                  <ListItemButton
+                    key={`hidden-${space.id}`}
+                    sx={{ borderRadius: 1, color: mutedColor, pl: 2, py: 0.4, opacity: 0.85 }}
+                    onContextMenu={(e) =>
+                      openSpaceContextMenu(e, {
+                        spaceId: space.id,
+                        spaceName: space.name,
+                        hidden: true,
+                        archived: !!space.archived,
+                      })
+                    }
+                  >
+                    <ListItemIcon sx={{ minWidth: 28 }}>{spaceIconBadge(space.name, space.color, space.icon)}</ListItemIcon>
+                    <ListItemText primary={space.name} primaryTypographyProps={{ fontSize: "0.8125rem", noWrap: true }} />
+                    <Button
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateCustomSpace(space.id, { hidden: false });
+                        setToast("Space shown in sidebar");
+                      }}
+                      sx={{ textTransform: "none", minWidth: 0, fontSize: "0.75rem" }}
+                    >
+                      Show
+                    </Button>
+                  </ListItemButton>
+                ))}
+              </Collapse>
+            </>
+          ) : null}
       </List>
       </Box>
     </Box>

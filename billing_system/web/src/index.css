@@ -1,13 +1,54 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+:root,
+[data-color-mode="light"] {
+  --flow-primary: #2563eb;
+  --flow-primary-dark: #1d4ed8;
+  --flow-primary-light: #3b82f6;
+  --flow-page-bg: #f4f6fb;
+  --flow-panel: #ffffff;
+  --flow-text: #0f172a;
+  --flow-text-muted: #64748b;
+  --flow-border: #e8ecf3;
+  --flow-gradient: linear-gradient(135deg, #3b82f6 0%, #2563eb 55%, #1d4ed8 100%);
+  --flow-gradient-hover: linear-gradient(135deg, #60a5fa 0%, #2563eb 55%, #1e40af 100%);
+  --flow-auth-bg: linear-gradient(160deg, #eff6ff 0%, #dbeafe 42%, #f4f6fb 100%);
+}
+
+[data-color-mode="dark"] {
+  --flow-page-bg: #0b0f14;
+  --flow-panel: #151b26;
+  --flow-text: #f1f5f9;
+  --flow-text-muted: #94a3b8;
+  --flow-border: rgba(148, 163, 184, 0.14);
+  --flow-auth-bg: linear-gradient(160deg, #0b0f14 0%, #111827 42%, #0b0f14 100%);
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica", "Arial",
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background: var(--flow-page-bg);
+  color: var(--flow-text);
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+/* Auth & legacy gradient buttons — align with flowUp blue */
+.flow-auth-bg {
+  background: var(--flow-auth-bg) !important;
+}
+
+.flow-gradient-btn {
+  background: var(--flow-gradient) !important;
+  color: #fff !important;
+}
+
+.flow-gradient-btn:hover {
+  background: var(--flow-gradient-hover) !important;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28) !important;
 }

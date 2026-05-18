@@ -25,6 +25,7 @@ import emsRouter from "./ems";
 import workspaceNotificationsRouter from "./workspace-notifications";
 import directMessagesRouter from './direct-messages';
 import companyCustomRolesRouter from "./company-custom-roles";
+import { runMigrationsOnStartup } from "./ensure-migrations";
 
 const app = express();
 
@@ -99,8 +100,13 @@ app.use("/api", companyCustomRolesRouter);
 app.get("/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: "ok", db: "connected" });
+    const emsRow = await prisma.$queryRaw<Array<{ present: string | null }>>`
+      SELECT to_regclass('public."EmsEmployeeProfile"')::text AS present
+    `;
+    const emsTables = Boolean(emsRow[0]?.present);
+    res.json({ status: "ok", db: "connected", emsTables });
   } catch (e) {
+    console.error("[billing] /health failed:", e);
     res.status(500).json({ status: "error", db: "disconnected" });
   }
 });
@@ -129,14 +135,29 @@ function resolveBillingPort(): number {
 }
 const port = resolveBillingPort();
 const host = "0.0.0.0";
-app.listen(port, host, () => {
-  console.log(`Server running on port ${port}`);
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === "IPv4" && !net.internal) {
-        console.log(`  → From other devices: http://${net.address}:${port}`);
+
+async function startServer() {
+  try {
+    runMigrationsOnStartup();
+  } catch (err) {
+    console.error("[billing] prisma migrate deploy failed:", err);
+    process.exit(1);
+  }
+
+  app.listen(port, host, () => {
+    console.log(`Server running on port ${port}`);
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] || []) {
+        if (net.family === "IPv4" && !net.internal) {
+          console.log(`  → From other devices: http://${net.address}:${port}`);
+        }
       }
     }
-  }
+  });
+}
+
+startServer().catch((err) => {
+  console.error(err);
+  process.exit(1);
 });

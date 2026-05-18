@@ -52,7 +52,7 @@ export default function Signup() {
         minHeight: '100vh',
         display: 'flex',
         alignItems: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        background: 'var(--flow-gradient)',
         py: 4,
       }}
     >
@@ -72,7 +72,7 @@ export default function Signup() {
                 width: 64,
                 height: 64,
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                background: 'var(--flow-gradient)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -189,9 +189,9 @@ export default function Signup() {
                 mb: 2,
                 py: 1.5,
                 borderRadius: 2,
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                background: 'var(--flow-gradient)',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+                  background: 'var(--flow-gradient-hover)',
                   transform: 'translateY(-2px)',
                   boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
                 },

@@ -268,9 +268,9 @@ export default function BillableItems() {
             borderRadius: 2,
             px: 3,
             py: 1.5,
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'var(--flow-gradient)',
             '&:hover': {
-              background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+              background: 'var(--flow-gradient-hover)',
               transform: 'translateY(-2px)',
               boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
             },
@@ -519,9 +519,9 @@ export default function BillableItems() {
             disabled={!formData.description || (!formData.rateCents && formData.category !== 'EXPENSE')}
             sx={{
               borderRadius: 2,
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: 'var(--flow-gradient)',
               '&:hover': {
-                background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+                background: 'var(--flow-gradient-hover)',
               },
             }}
           >

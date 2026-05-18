@@ -14,6 +14,7 @@ import { Email, Lock, Business } from '@mui/icons-material';
 import { GoogleLogin } from '@react-oauth/google';
 import { authApi } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
+import ThemeModeToggle from '../components/ThemeModeToggle';
 
 const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
@@ -45,14 +46,18 @@ export default function Login() {
 
   return (
     <Box
+      className="flow-auth-bg"
       sx={{
         minHeight: '100vh',
         display: 'flex',
         alignItems: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
         py: 4,
+        position: 'relative',
       }}
     >
+      <Box sx={{ position: 'absolute', top: 16, right: 16 }}>
+        <ThemeModeToggle />
+      </Box>
       <Container maxWidth="sm">
         <Paper
           elevation={24}
@@ -69,7 +74,7 @@ export default function Login() {
                 width: 64,
                 height: 64,
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                background: 'var(--flow-gradient)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -139,9 +144,9 @@ export default function Login() {
                 mb: 2,
                 py: 1.5,
                 borderRadius: 2,
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                background: 'var(--flow-gradient)',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+                  background: 'var(--flow-gradient-hover)',
                   transform: 'translateY(-2px)',
                   boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
                 },
@@ -180,7 +185,7 @@ export default function Login() {
               <Link
                 to="/signup"
                 style={{
-                  color: '#6366f1',
+                  color: '#2563eb',
                   textDecoration: 'none',
                   fontWeight: 600,
                 }}

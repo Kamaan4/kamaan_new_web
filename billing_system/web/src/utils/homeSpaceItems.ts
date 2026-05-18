@@ -18,13 +18,59 @@ export type SpaceFile = {
   views: SpaceView[];
 };
 
+export const SPACE_COLOR_PRESETS = [
+  "#f59e0b",
+  "#ef4444",
+  "#ec4899",
+  "#8b5cf6",
+  "#6366f1",
+  "#3b82f6",
+  "#14b8a6",
+  "#22c55e",
+  "#64748b",
+] as const;
+
 export type CustomSpaceV2 = {
   id: string;
   name: string;
   /** Board/list/due shortcuts on the space (no file wrapper) */
   spaceViews: SpaceView[];
   files: SpaceFile[];
+  favorite?: boolean;
+  hidden?: boolean;
+  archived?: boolean;
+  color?: string;
+  /** Single character shown on the space icon */
+  icon?: string;
+  description?: string;
 };
+
+export type BuiltinSpaceId = "builtin:all-tasks";
+
+export function buildSpaceDeepLink(spaceId: string, allTasksPath = "/app/tasks/all-tasks"): string {
+  if (spaceId === "builtin:all-tasks") return allTasksPath;
+  const q = new URLSearchParams();
+  q.set("space", spaceId);
+  return `${allTasksPath}?${q.toString()}`;
+}
+
+export function cloneSpace(space: CustomSpaceV2): CustomSpaceV2 {
+  const suffix = Date.now();
+  return {
+    ...space,
+    id: `sp-${suffix}`,
+    name: `${space.name} (copy)`,
+    favorite: false,
+    hidden: false,
+    archived: false,
+    spaceViews: (space.spaceViews ?? []).map((v) => ({ ...v, id: `v-${suffix}-${Math.random().toString(36).slice(2, 7)}` })),
+    files: space.files.map((f) => ({
+      ...f,
+      id: `f-${suffix}-${Math.random().toString(36).slice(2, 7)}`,
+      views: f.views.map((v) => ({ ...v, id: `v-${suffix}-${Math.random().toString(36).slice(2, 7)}` })),
+    })),
+  };
+}
 
 export function buildAllTasksItemUrl(allTasksPath: string, view: Pick<SpaceView, "layout" | "taskView" | "href">): string {
   const h = view.href?.trim();

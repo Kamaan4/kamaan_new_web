@@ -10,7 +10,6 @@ import {
   CalendarMonth,
   ChevronLeft,
   ChevronRight,
-  AccessTime,
   PersonAdd,
   Groups,
   ShowChart,
@@ -22,10 +21,7 @@ import EmsOverviewActivity from "../components/EmsOverviewActivity";
 import { useAuth } from "../context/AuthContext";
 import { shortenAppKey } from "../utils/appKeyDisplay";
 
-const PAGE_BG = "#121212";
-const ACCENT = "#3b82f6";
-const PANEL = "#161a22";
-const PANEL_BORDER = "rgba(148,163,184,0.14)";
+import { useFlowPage } from "../hooks/useFlowTheme";
 
 function localYmd(d = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -48,19 +44,14 @@ function formatChangeDateLong(ymd: string): string {
   return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase();
 }
 
-function formatClock(t: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
-}
-
 export default function EmsOverview() {
+  const flowPage = useFlowPage();
   const { user, company } = useAuth();
   const canSupervise = user?.role === "OWNER" || user?.role === "ADMIN";
   const [selectedYmd, setSelectedYmd] = useState(() => localYmd());
   const [stats, setStats] = useState<EmsOverviewStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [clock, setClock] = useState(() => new Date());
 
   const load = useCallback(async () => {
     try {
@@ -78,11 +69,6 @@ export default function EmsOverview() {
   useEffect(() => {
     load();
   }, [load]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setClock(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const stageTotal = useMemo(
     () => (stats ? Object.values(stats.candidateStageCounts).reduce((a, b) => a + b, 0) : 0),
@@ -103,15 +89,15 @@ export default function EmsOverview() {
 
   if (loading && !stats) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 8, bgcolor: PAGE_BG, minHeight: "60vh" }}>
-        <CircularProgress sx={{ color: ACCENT }} />
+      <Box sx={{ display: "flex", justifyContent: "center", py: 8, bgcolor: flowPage.bg, minHeight: "60vh" }}>
+        <CircularProgress sx={{ color: flowPage.accent }} />
       </Box>
     );
   }
 
   if (error || !stats) {
     return (
-      <Box sx={{ bgcolor: PAGE_BG, p: 2, minHeight: "60vh" }}>
+      <Box sx={{ bgcolor: flowPage.bg, p: 2, minHeight: "60vh" }}>
         <Alert severity="error">{error || "No data"}</Alert>
       </Box>
     );
@@ -127,29 +113,29 @@ export default function EmsOverview() {
       sx={{
         p: 2.25,
         borderRadius: 3,
-        bgcolor: "rgba(12,14,20,0.95)",
-        border: `1px solid ${PANEL_BORDER}`,
+        bgcolor: flowPage.panel,
+        border: `1px solid ${flowPage.border}`,
         minHeight: 140,
-        boxShadow: "0 0 0 1px rgba(59,130,246,0.04)",
+        boxShadow: flowPage.shadow,
       }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-        <Box sx={{ color: ACCENT, display: "flex", filter: "drop-shadow(0 0 10px rgba(59,130,246,0.35))" }}>{opts.icon}</Box>
-        <Typography variant="caption" sx={{ color: ACCENT, fontWeight: 800, letterSpacing: "0.1em" }}>
+        <Box sx={{ color: flowPage.accent, display: "flex" }}>{opts.icon}</Box>
+        <Typography variant="caption" sx={{ color: flowPage.accent, fontWeight: 800, letterSpacing: "0.1em" }}>
           {opts.category}
         </Typography>
       </Stack>
-      <Typography sx={{ color: "#fff", fontWeight: 900, fontSize: "1.85rem", lineHeight: 1.15, letterSpacing: "-0.02em" }}>
+      <Typography sx={{ color: flowPage.text, fontWeight: 900, fontSize: "1.85rem", lineHeight: 1.15, letterSpacing: "-0.02em" }}>
         {opts.value}
       </Typography>
-      <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.85)", fontWeight: 700, letterSpacing: "0.12em", mt: "auto", pt: 1.5 }}>
+      <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 700, letterSpacing: "0.12em", mt: "auto", pt: 1.5 }}>
         {opts.footer}
       </Typography>
     </Stack>
   );
 
   return (
-    <Box sx={{ bgcolor: PAGE_BG, color: "#e2e8f0", pb: 4, mx: { xs: -2, sm: -3 }, px: { xs: 2, sm: 3 }, pt: { xs: 1, sm: 0 } }}>
+    <Box sx={{ bgcolor: flowPage.bg, color: flowPage.text, pb: 4, mx: { xs: -2, sm: -3 }, px: { xs: 2, sm: 3 }, pt: { xs: 1, sm: 0 } }}>
       {/* Top bar */}
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2} sx={{ mb: 2.5 }}>
         <Stack
@@ -160,42 +146,25 @@ export default function EmsOverview() {
             borderRadius: 999,
             px: 0.5,
             py: 0.5,
-            bgcolor: "rgba(22,26,34,0.95)",
-            border: `1px solid ${PANEL_BORDER}`,
+            bgcolor: flowPage.panel,
+            border: `1px solid ${flowPage.border}`,
           }}
         >
-          <IconButton size="small" onClick={() => setSelectedYmd((d) => addDaysYmd(d, -1))} sx={{ color: "#e2e8f0" }} aria-label="Previous day">
+          <IconButton size="small" onClick={() => setSelectedYmd((d) => addDaysYmd(d, -1))} sx={{ color: flowPage.text }} aria-label="Previous day">
             <ChevronLeft />
           </IconButton>
           <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.5 }}>
-            <CalendarMonth sx={{ color: ACCENT, fontSize: 22 }} />
-            <Typography variant="body2" sx={{ fontWeight: 800, letterSpacing: "0.04em", color: "#f8fafc" }}>
+            <CalendarMonth sx={{ color: flowPage.accent, fontSize: 22 }} />
+            <Typography variant="body2" sx={{ fontWeight: 800, letterSpacing: "0.04em", color: flowPage.text }}>
               CHANGE DATE: {formatChangeDateLong(selectedYmd)}
             </Typography>
           </Stack>
-          <IconButton size="small" onClick={() => setSelectedYmd((d) => addDaysYmd(d, 1))} sx={{ color: "#e2e8f0" }} aria-label="Next day">
+          <IconButton size="small" onClick={() => setSelectedYmd((d) => addDaysYmd(d, 1))} sx={{ color: flowPage.text }} aria-label="Next day">
             <ChevronRight />
           </IconButton>
         </Stack>
 
         <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
-          <Stack
-            direction="row"
-            alignItems="center"
-            spacing={1}
-            sx={{
-              px: 1.75,
-              py: 0.75,
-              borderRadius: 999,
-              bgcolor: "rgba(127,29,29,0.35)",
-              border: "1px solid rgba(248,113,113,0.35)",
-            }}
-          >
-            <AccessTime sx={{ color: "#fca5a5", fontSize: 20 }} />
-            <Typography sx={{ color: "#fecaca", fontWeight: 800, fontVariantNumeric: "tabular-nums", letterSpacing: "0.06em" }}>
-              {formatClock(clock)}
-            </Typography>
-          </Stack>
           <Button
             component={RouterLink}
             to="/app/team/users"
@@ -206,7 +175,7 @@ export default function EmsOverview() {
               px: 2,
               fontWeight: 800,
               letterSpacing: "0.06em",
-              color: "#f8fafc",
+              color: flowPage.text,
               borderColor: "rgba(248,250,252,0.35)",
               "&:hover": { borderColor: "#fff", bgcolor: "rgba(255,255,255,0.06)" },
             }}
@@ -232,8 +201,8 @@ export default function EmsOverview() {
       <Box
         sx={{
           borderRadius: 4,
-          bgcolor: PANEL,
-          border: `1px solid ${PANEL_BORDER}`,
+          bgcolor: flowPage.panel,
+          border: `1px solid ${flowPage.border}`,
           p: { xs: 2.5, md: 3.5 },
           mb: 3,
           boxShadow: "0 24px 60px rgba(0,0,0,0.45)",
@@ -246,7 +215,7 @@ export default function EmsOverview() {
               height: 88,
               borderRadius: 3,
               flexShrink: 0,
-              background: `linear-gradient(145deg, ${ACCENT} 0%, #1d4ed8 100%)`,
+              background: `linear-gradient(145deg, ${flowPage.accent} 0%, #1d4ed8 100%)`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -261,7 +230,7 @@ export default function EmsOverview() {
               size="small"
               label={
                 <Stack direction="row" alignItems="center" spacing={0.75}>
-                  <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: ACCENT }} />
+                  <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: flowPage.accent }} />
                   <span>{standbyLabel}</span>
                 </Stack>
               }
@@ -339,9 +308,9 @@ export default function EmsOverview() {
           direction="row"
           spacing={1.25}
           alignItems="center"
-          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: "rgba(22,26,34,0.9)", border: `1px solid ${PANEL_BORDER}` }}
+          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
         >
-          <WorkOutline sx={{ color: ACCENT, fontSize: "small" }} />
+          <WorkOutline sx={{ color: flowPage.accent, fontSize: "small" }} />
           <Box>
             <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
               OPEN REQUISITIONS
@@ -353,9 +322,9 @@ export default function EmsOverview() {
           direction="row"
           spacing={1.25}
           alignItems="center"
-          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: "rgba(22,26,34,0.9)", border: `1px solid ${PANEL_BORDER}` }}
+          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
         >
-          <Sensors sx={{ color: ACCENT, fontSize: "small" }} />
+          <Sensors sx={{ color: flowPage.accent, fontSize: "small" }} />
           <Box>
             <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
               AGENTS ONLINE
@@ -367,9 +336,9 @@ export default function EmsOverview() {
           direction="row"
           spacing={1.25}
           alignItems="center"
-          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: "rgba(22,26,34,0.9)", border: `1px solid ${PANEL_BORDER}` }}
+          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
         >
-          <TrendingUp sx={{ color: ACCENT, fontSize: "small" }} />
+          <TrendingUp sx={{ color: flowPage.accent, fontSize: "small" }} />
           <Box>
             <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
               CANDIDATES
@@ -381,9 +350,9 @@ export default function EmsOverview() {
           direction="row"
           spacing={1.25}
           alignItems="center"
-          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: "rgba(22,26,34,0.9)", border: `1px solid ${PANEL_BORDER}` }}
+          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
         >
-          <People sx={{ color: ACCENT, fontSize: "small" }} />
+          <People sx={{ color: flowPage.accent, fontSize: "small" }} />
           <Box>
             <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
               ACTIVE PROFILES
@@ -405,7 +374,7 @@ export default function EmsOverview() {
             to="/app/ems/supervise"
             clickable
             label="Supervise"
-            sx={{ bgcolor: "rgba(59,130,246,0.15)", color: "#93c5fd", borderColor: "rgba(59,130,246,0.4)", fontWeight: 700 }}
+            sx={{ bgcolor: flowPage.accentSoft, color: flowPage.accent, borderColor: flowPage.accentBorder, fontWeight: 700 }}
             variant="outlined"
           />
         ) : null}
@@ -414,7 +383,7 @@ export default function EmsOverview() {
           to="/app/ems/shifts"
           clickable
           label="Shift"
-          sx={{ bgcolor: "rgba(59,130,246,0.15)", color: "#93c5fd", borderColor: "rgba(59,130,246,0.4)", fontWeight: 700 }}
+          sx={{ bgcolor: flowPage.accentSoft, color: flowPage.accent, borderColor: flowPage.accentBorder, fontWeight: 700 }}
           variant="outlined"
         />
         <Chip
@@ -422,7 +391,7 @@ export default function EmsOverview() {
           to="/app/ems/calendar"
           clickable
           label="Calendar"
-          sx={{ bgcolor: "rgba(59,130,246,0.15)", color: "#93c5fd", borderColor: "rgba(59,130,246,0.4)", fontWeight: 700 }}
+          sx={{ bgcolor: flowPage.accentSoft, color: flowPage.accent, borderColor: flowPage.accentBorder, fontWeight: 700 }}
           variant="outlined"
         />
         <Chip
@@ -430,7 +399,7 @@ export default function EmsOverview() {
           to="/app/ems/hiring"
           clickable
           label="Hiring pipeline"
-          sx={{ bgcolor: "rgba(59,130,246,0.15)", color: "#93c5fd", borderColor: "rgba(59,130,246,0.4)", fontWeight: 700 }}
+          sx={{ bgcolor: flowPage.accentSoft, color: flowPage.accent, borderColor: flowPage.accentBorder, fontWeight: 700 }}
           variant="outlined"
         />
         <Chip
@@ -438,7 +407,7 @@ export default function EmsOverview() {
           to="/app/team"
           clickable
           label="Team roster"
-          sx={{ bgcolor: "rgba(59,130,246,0.15)", color: "#93c5fd", borderColor: "rgba(59,130,246,0.4)", fontWeight: 700 }}
+          sx={{ bgcolor: flowPage.accentSoft, color: flowPage.accent, borderColor: flowPage.accentBorder, fontWeight: 700 }}
           variant="outlined"
         />
       </Stack>

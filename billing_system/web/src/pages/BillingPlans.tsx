@@ -206,9 +206,9 @@ export default function BillingPlans() {
             borderRadius: 2,
             px: 3,
             py: 1.5,
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'var(--flow-gradient)',
             '&:hover': {
-              background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+              background: 'var(--flow-gradient-hover)',
               transform: 'translateY(-2px)',
               boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
             },
@@ -272,7 +272,7 @@ export default function BillingPlans() {
                         width: 48,
                         height: 48,
                         borderRadius: 2,
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        background: 'var(--flow-gradient)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -464,9 +464,9 @@ export default function BillingPlans() {
             variant="contained"
             sx={{
               borderRadius: 2,
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: 'var(--flow-gradient)',
               '&:hover': {
-                background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+                background: 'var(--flow-gradient-hover)',
               },
             }}
           >

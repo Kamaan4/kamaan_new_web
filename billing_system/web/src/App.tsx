@@ -1,7 +1,8 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { ThemeProvider, createTheme, CssBaseline } from "@mui/material";
 import { AuthProvider } from "./context/AuthContext";
+import { ColorModeProvider } from "./context/ColorModeContext";
+import BillingThemeProvider from "./components/BillingThemeProvider";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import Clients from "./pages/Clients";
@@ -39,84 +40,6 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
-const theme = createTheme({
-  palette: {
-    mode: "light",
-    primary: {
-      main: "#1e3a5f",
-      light: "#2d4a6f",
-      dark: "#152a45",
-    },
-    secondary: {
-      main: "#ec4899",
-      light: "#f472b6",
-      dark: "#db2777",
-    },
-    background: {
-      default: "#f4f6f9",
-      paper: "#ffffff",
-    },
-    text: {
-      primary: "#1e293b",
-      secondary: "#64748b",
-    },
-  },
-  typography: {
-    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
-    h4: {
-      fontWeight: 700,
-      letterSpacing: "-0.02em",
-    },
-    h5: {
-      fontWeight: 600,
-      letterSpacing: "-0.01em",
-    },
-    button: {
-      textTransform: "none",
-      fontWeight: 600,
-    },
-  },
-  shape: {
-    borderRadius: 12,
-  },
-  components: {
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          borderRadius: 10,
-          padding: "10px 24px",
-          boxShadow: "none",
-          "&:hover": {
-            boxShadow: "0 4px 12px rgba(99, 102, 241, 0.3)",
-          },
-        },
-      },
-    },
-    MuiCard: {
-      styleOverrides: {
-        root: {
-          borderRadius: 16,
-          boxShadow:
-            "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
-          transition: "all 0.3s ease",
-          "&:hover": {
-            boxShadow:
-              "0 10px 25px rgba(0, 0, 0, 0.1), 0 4px 10px rgba(0, 0, 0, 0.06)",
-            transform: "translateY(-2px)",
-          },
-        },
-      },
-    },
-    MuiPaper: {
-      styleOverrides: {
-        root: {
-          borderRadius: 16,
-        },
-      },
-    },
-  },
-});
-
 const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID || "";
 
 function routerBasename(): string | undefined {
@@ -133,10 +56,10 @@ function routerBasename(): string | undefined {
 
 function App() {
   const appTree = (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <AuthProvider>
-        <BrowserRouter basename={routerBasename()}>
+    <ColorModeProvider>
+      <BillingThemeProvider>
+        <AuthProvider>
+          <BrowserRouter basename={routerBasename()}>
           <Routes>
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
@@ -213,9 +136,10 @@ function App() {
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </ThemeProvider>
+          </BrowserRouter>
+        </AuthProvider>
+      </BillingThemeProvider>
+    </ColorModeProvider>
   );
 
   if (googleClientId) {

@@ -4,10 +4,8 @@ import { PlayArrow, Code } from "@mui/icons-material";
 import { Link as RouterLink } from "react-router-dom";
 import { shortenAppKey } from "../utils/appKeyDisplay";
 import type { EmsOverviewStats } from "../utils/api";
-
-const PANEL = "#141820";
-const BLUE = "#3b82f6";
-const MUTED = "rgba(148,163,184,0.85)";
+import { useFlowPage } from "../hooks/useFlowTheme";
+import { flowGradient } from "../theme/flowUpTheme";
 
 function formatHours(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "0 HOURS";
@@ -18,11 +16,11 @@ function formatHours(sec: number): string {
 
 type Props = {
   stats: EmsOverviewStats;
-  /** Link to full supervision UI — only for OWNER/ADMIN */
   showSuperviseLink?: boolean;
 };
 
 export default function EmsOverviewActivity({ stats, showSuperviseLink = false }: Props) {
+  const flowPage = useFlowPage();
   const hours = stats.activityTodayByHour ?? Array.from({ length: 24 }, () => 0);
   const topApps = (stats.topAppsToday ?? []).slice(0, 5);
   const maxAppSec = topApps.length ? Math.max(...topApps.map((a) => a.seconds), 1) : 1;
@@ -64,7 +62,6 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
     return `${lineD} L ${last.x.toFixed(1)} ${baseY} L ${first.x.toFixed(1)} ${baseY} Z`;
   }, [lineD, points, padT, chartH]);
 
-  /** Soft “forecast” curve: light moving average for UI parity (not predictive). */
   const forecastPoints = useMemo(() => {
     const smooth = hours.map((v, i) => {
       const prev = hours[i - 1] ?? v;
@@ -101,28 +98,27 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
   const hoverPoint = activeIdx != null ? points[activeIdx] : null;
 
   const xLabels = [0, 3, 6, 9, 12, 15, 18, 21];
+  const panelSx = {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 4,
+    bgcolor: flowPage.panel,
+    border: `1px solid ${flowPage.border}`,
+    p: { xs: 2, md: 3 },
+    boxShadow: flowPage.shadow,
+  };
 
   return (
     <Stack direction={{ xs: "column", lg: "row" }} spacing={2.5} alignItems="stretch">
-      <Box
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          borderRadius: 4,
-          bgcolor: PANEL,
-          border: "1px solid rgba(148,163,184,0.12)",
-          p: { xs: 2, md: 3 },
-          boxShadow: "0 24px 48px rgba(0,0,0,0.35)",
-        }}
-      >
+      <Box sx={panelSx}>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }} flexWrap="wrap" gap={2}>
           <Box>
-            <Typography sx={{ color: "#fff", fontWeight: 900, letterSpacing: "0.06em", fontSize: { xs: "1.1rem", sm: "1.35rem" } }}>
+            <Typography sx={{ color: flowPage.text, fontWeight: 900, letterSpacing: "0.06em", fontSize: { xs: "1.1rem", sm: "1.35rem" } }}>
               ACTIVITY CHART
             </Typography>
             <Typography
               sx={{
-                color: MUTED,
+                color: flowPage.textMuted,
                 fontWeight: 700,
                 letterSpacing: "0.12em",
                 fontSize: "0.7rem",
@@ -134,19 +130,22 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
             </Typography>
           </Box>
           <Stack direction="row" alignItems="center" spacing={1.5}>
-            <IconButton size="small" sx={{ color: "#e2e8f0", border: "1px solid rgba(148,163,184,0.25)", bgcolor: "rgba(15,23,42,0.5)" }}>
+            <IconButton
+              size="small"
+              sx={{ color: flowPage.textMuted, border: `1px solid ${flowPage.border}`, bgcolor: flowPage.panelMuted }}
+            >
               <PlayArrow fontSize="small" />
             </IconButton>
             <Stack direction="row" spacing={2} alignItems="center">
               <Stack direction="row" spacing={0.75} alignItems="center">
-                <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: BLUE }} />
-                <Typography variant="caption" sx={{ color: MUTED, fontWeight: 700, letterSpacing: "0.06em" }}>
+                <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: flowPage.accent }} />
+                <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 700, letterSpacing: "0.06em" }}>
                   REAL OUTPUT
                 </Typography>
               </Stack>
               <Stack direction="row" spacing={0.75} alignItems="center">
-                <Box sx={{ width: 10, height: 10, borderRadius: "50%", border: `2px dashed ${MUTED}` }} />
-                <Typography variant="caption" sx={{ color: MUTED, fontWeight: 700, letterSpacing: "0.06em" }}>
+                <Box sx={{ width: 10, height: 10, borderRadius: "50%", border: `2px dashed ${flowPage.textSoft}` }} />
+                <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 700, letterSpacing: "0.06em" }}>
                   FORECAST
                 </Typography>
               </Stack>
@@ -165,27 +164,27 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
           >
             <defs>
               <linearGradient id="emsAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={BLUE} stopOpacity="0.45" />
-                <stop offset="100%" stopColor={BLUE} stopOpacity="0" />
+                <stop offset="0%" stopColor={flowPage.accent} stopOpacity="0.45" />
+                <stop offset="100%" stopColor={flowPage.accent} stopOpacity="0" />
               </linearGradient>
             </defs>
             {xLabels.map((hr) => {
               const x = padL + (hr / 23) * chartW;
               return (
                 <g key={hr}>
-                  <line x1={x} y1={padT} x2={x} y2={padT + chartH} stroke="rgba(148,163,184,0.08)" strokeWidth={1} />
-                  <text x={x} y={h - 12} textAnchor="middle" fill={MUTED} fontSize={11} fontWeight={600}>
+                  <line x1={x} y1={padT} x2={x} y2={padT + chartH} stroke={flowPage.border} strokeWidth={1} />
+                  <text x={x} y={h - 12} textAnchor="middle" fill={flowPage.textMuted} fontSize={11} fontWeight={600}>
                     {hr}:00
                   </text>
                 </g>
               );
             })}
             <path d={areaD} fill="url(#emsAreaGrad)" />
-            <path d={lineD} fill="none" stroke={BLUE} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={lineD} fill="none" stroke={flowPage.accent} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
             <path
               d={forecastD}
               fill="none"
-              stroke="rgba(148,163,184,0.45)"
+              stroke={flowPage.textSoft}
               strokeWidth={1.5}
               strokeDasharray="6 4"
               strokeLinejoin="round"
@@ -197,11 +196,11 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
                   y1={padT}
                   x2={hoverPoint.x}
                   y2={padT + chartH}
-                  stroke="rgba(148,163,184,0.5)"
+                  stroke={flowPage.textSoft}
                   strokeWidth={1}
                   strokeDasharray="4 4"
                 />
-                <circle cx={hoverPoint.x} cy={hoverPoint.y} r={7} fill="#fff" stroke={BLUE} strokeWidth={2} />
+                <circle cx={hoverPoint.x} cy={hoverPoint.y} r={7} fill={flowPage.panel} stroke={flowPage.accent} strokeWidth={2} />
               </>
             ) : null}
           </svg>
@@ -214,30 +213,30 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
                 top: 16,
                 width: 200,
                 borderRadius: 2,
-                bgcolor: "rgba(15,23,42,0.96)",
-                border: "1px solid rgba(148,163,184,0.25)",
+                bgcolor: flowPage.panel,
+                border: `1px solid ${flowPage.border}`,
                 p: 1.5,
                 pointerEvents: "none",
-                boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
+                boxShadow: flowPage.shadow,
               }}
             >
-              <Typography variant="caption" sx={{ color: BLUE, fontWeight: 800, letterSpacing: "0.08em" }}>
+              <Typography variant="caption" sx={{ color: flowPage.accent, fontWeight: 800, letterSpacing: "0.08em" }}>
                 SELECTED DAY AT {String(activeIdx).padStart(2, "0")}:00
               </Typography>
-              <Box sx={{ borderTop: "1px solid rgba(148,163,184,0.2)", my: 1 }} />
-              <Typography variant="caption" sx={{ color: MUTED, fontWeight: 700, letterSpacing: "0.06em" }}>
+              <Box sx={{ borderTop: `1px solid ${flowPage.border}`, my: 1 }} />
+              <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 700, letterSpacing: "0.06em" }}>
                 CONFIRMED ACTIVITY
               </Typography>
-              <Typography sx={{ color: "#fff", fontWeight: 800, fontSize: "1.35rem", mt: 0.25 }}>
+              <Typography sx={{ color: flowPage.text, fontWeight: 800, fontSize: "1.35rem", mt: 0.25 }}>
                 {formatHours(hours[activeIdx] ?? 0)}
               </Typography>
             </Box>
           ) : null}
         </Box>
 
-        <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.65)", mt: 1.5, display: "block" }}>
+        <Typography variant="caption" sx={{ color: flowPage.textMuted, mt: 1.5, display: "block" }}>
           Company-wide focus time from agent syncs for{" "}
-          <Box component="span" sx={{ color: "rgba(226,232,240,0.85)", fontWeight: 700 }}>
+          <Box component="span" sx={{ color: flowPage.text, fontWeight: 700 }}>
             {stats.activityDateYmd ?? "selected day"}
           </Box>{" "}
           (server-local calendar). Total: {formatHours(totalTodaySec).toLowerCase()}.
@@ -249,12 +248,12 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
           width: { xs: "100%", lg: 340 },
           flexShrink: 0,
           borderRadius: 4,
-          bgcolor: PANEL,
-          border: "1px solid rgba(148,163,184,0.12)",
+          bgcolor: flowPage.panel,
+          border: `1px solid ${flowPage.border}`,
           p: { xs: 2, md: 3 },
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 24px 48px rgba(0,0,0,0.35)",
+          boxShadow: flowPage.shadow,
         }}
       >
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2.5 }}>
@@ -263,31 +262,36 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
               width: 40,
               height: 40,
               borderRadius: 2,
-              bgcolor: "rgba(59,130,246,0.12)",
-              border: "1px solid rgba(59,130,246,0.35)",
+              bgcolor: flowPage.accentSoft,
+              border: `1px solid ${flowPage.accentBorder}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              boxShadow: "0 0 20px rgba(59,130,246,0.15)",
             }}
           >
-            <Code sx={{ color: BLUE, fontSize: 22 }} />
+            <Code sx={{ color: flowPage.accent, fontSize: 22 }} />
           </Box>
-          <Typography sx={{ color: "#fff", fontWeight: 900, letterSpacing: "0.06em", fontSize: "1rem" }}>MOST USED APPS</Typography>
+          <Typography sx={{ color: flowPage.text, fontWeight: 900, letterSpacing: "0.06em", fontSize: "1rem" }}>
+            MOST USED APPS
+          </Typography>
         </Stack>
 
         <Stack spacing={2.25} sx={{ flex: 1 }}>
           {topApps.length === 0 ? (
-            <Typography sx={{ color: MUTED, fontSize: "0.875rem" }}>No app focus data yet today. Agents sync usage periodically.</Typography>
+            <Typography sx={{ color: flowPage.textMuted, fontSize: "0.875rem" }}>
+              No app focus data yet today. Agents sync usage periodically.
+            </Typography>
           ) : (
             topApps.map((app) => {
               const pct = Math.min(100, (app.seconds / maxAppSec) * 100);
               return (
                 <Box key={app.key}>
                   <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 0.75 }}>
-                    <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: "0.95rem" }}>{shortenAppKey(app.key)}</Typography>
+                    <Typography sx={{ color: flowPage.text, fontWeight: 700, fontSize: "0.95rem" }}>
+                      {shortenAppKey(app.key)}
+                    </Typography>
                   </Stack>
-                  <Typography variant="caption" sx={{ color: MUTED, fontWeight: 600, display: "block", mb: 0.75 }}>
+                  <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 600, display: "block", mb: 0.75 }}>
                     {formatHours(app.seconds).replace(" HOURS", " HOURS TODAY")}
                   </Typography>
                   <LinearProgress
@@ -296,8 +300,8 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
                     sx={{
                       height: 8,
                       borderRadius: 99,
-                      bgcolor: "rgba(30,41,59,0.9)",
-                      "& .MuiLinearProgress-bar": { borderRadius: 99, bgcolor: BLUE },
+                      bgcolor: flowPage.panelMuted,
+                      "& .MuiLinearProgress-bar": { borderRadius: 99, background: flowGradient },
                     }}
                   />
                 </Box>
@@ -315,12 +319,12 @@ export default function EmsOverviewActivity({ stats, showSuperviseLink = false }
               mt: 3,
               py: 1.25,
               borderRadius: 3,
-              color: MUTED,
+              color: flowPage.textMuted,
               fontWeight: 800,
               letterSpacing: "0.06em",
-              bgcolor: "rgba(15,23,42,0.85)",
-              border: "1px solid rgba(148,163,184,0.2)",
-              "&:hover": { bgcolor: "rgba(30,41,59,0.95)", borderColor: "rgba(148,163,184,0.35)" },
+              bgcolor: flowPage.panelMuted,
+              border: `1px solid ${flowPage.border}`,
+              "&:hover": { bgcolor: flowPage.accentSoft, borderColor: flowPage.accentBorder },
             }}
           >
             VIEW ALL APPS

@@ -47,6 +47,8 @@ import {
   Security,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
+import { useFlowPage, useShellTokens } from "../hooks/useFlowTheme";
+import ThemeModeToggle from "./ThemeModeToggle";
 import {
   WORKSPACE_LABELS,
   WORKSPACE_MENU_ORDER,
@@ -58,14 +60,14 @@ import {
   workspaceFromPathname,
 } from "../workspace";
 import HomeSidebarPanel from "./HomeSidebarPanel";
+import { flowColors } from "../theme/flowUpTheme";
 
-const expandedDrawerWidth = 360;
+const expandedDrawerWidth = 280;
 
 /** Primary nav `key` → permission required to show the item (sidebar). */
 const PRIMARY_NAV_PERMISSION: Record<string, string> = {
   "task-overview": "tasks.view",
   "task-kanban": "tasks.kanban",
-  "task-team": "tasks.chat",
   "task-settings": "settings.company",
   "bill-quotes": "quotes.view",
   "bill-drafts": "invoices.view",
@@ -100,6 +102,8 @@ const TASK_HOME_RAIL_KEY = "task-home-sidebar-open";
 
 export default function Layout() {
   const { user, company, logout, hasPermission } = useAuth();
+  const shellTokens = useShellTokens();
+  const flowPage = useFlowPage();
   const navigate = useNavigate();
   const location = useLocation();
   const workspace = workspaceFromPathname(location.pathname);
@@ -128,7 +132,6 @@ export default function Layout() {
   const taskFlatNav: PrimaryNavItem[] = [
     { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/overview" },
     { key: "task-kanban", text: "Kanban", icon: <ViewKanban fontSize="small" />, path: "/app/sales/kanban" },
-    { key: "task-team", text: "Team", icon: <People fontSize="small" />, path: "/app/team" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
@@ -219,7 +222,6 @@ export default function Layout() {
       return "bill-invoices";
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
-    if (pathname.startsWith("/app/team")) return "task-team";
     if (pathname.startsWith("/app/dashboard") || pathname.startsWith("/app/tasks/") || pathname.startsWith("/app/crm/tasks")) return "task-overview";
     if (pathname.startsWith("/app/sales/kanban") || pathname.startsWith("/app/space/")) return "task-kanban";
     if (pathname.startsWith("/app/clients")) return "task-overview";
@@ -277,12 +279,8 @@ export default function Layout() {
     setMobileOpen(false);
   };
 
-  const sidebarBg = "#0f1115";
-  const sidebarPanelBg = "#13161b";
-  const border = "1px solid rgba(255,255,255,0.08)";
-  const activeBg = "rgba(126, 96, 255, 0.25)";
-  const activeColor = "#f3f4f6";
-  const mutedColor = "rgba(229, 231, 235, 0.7)";
+  const border = shellTokens.sidebarBorder;
+  const mutedColor = shellTokens.navMuted;
 
   const drawer = (
     <Box
@@ -290,99 +288,142 @@ export default function Layout() {
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        bgcolor: sidebarBg,
+        bgcolor: shellTokens.sidebarBg,
         borderRight: border,
       }}
     >
-      <Box sx={{ px: 2.5, py: 2.5, borderBottom: border }}>
-        <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: "-0.03em", color: "#f9fafb", fontFamily: '"Inter", system-ui, sans-serif' }}>
-          {company?.name || "effix"}
-        </Typography>
-        <Button
-            fullWidth
-            disableRipple
-            onClick={(e) => setProductMenuAnchor(e.currentTarget)}
-            endIcon={<ExpandMore sx={{ color: mutedColor, flexShrink: 0 }} />}
-            aria-haspopup="menu"
-            aria-expanded={Boolean(productMenuAnchor)}
+      <Box sx={{ px: 2, py: 2.25, borderBottom: border }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 1.5 }}>
+          <Box
             sx={{
-              justifyContent: "space-between",
-              textTransform: "none",
-              mt: 0.75,
-              px: 1,
-              py: 0.75,
-              ml: -1,
-              mr: -0.5,
-              color: mutedColor,
+              width: 36,
+              height: 36,
               borderRadius: 1.5,
-              border: "1px solid rgba(255,255,255,0.1)",
-              bgcolor: "rgba(255,255,255,0.04)",
-              "&:hover": { bgcolor: "rgba(255,255,255,0.08)", borderColor: "rgba(255,255,255,0.14)" },
+              background: `linear-gradient(135deg, ${flowColors.primaryLight} 0%, ${flowColors.primary} 100%)`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#fff",
+              boxShadow: "0 4px 12px rgba(37, 99, 235, 0.35)",
             }}
           >
-            <Box sx={{ textAlign: "left", minWidth: 0, overflow: "hidden" }}>
-              <Typography
-                variant="caption"
-                sx={{ display: "block", letterSpacing: "0.08em", color: mutedColor, fontSize: "0.65rem", lineHeight: 1.2 }}
-              >
-                SWITCH PRODUCT
-              </Typography>
-              <Typography variant="body2" sx={{ fontWeight: 700, color: activeColor, lineHeight: 1.25 }} noWrap>
-                {WORKSPACE_LABELS[workspace].title}
-              </Typography>
-            </Box>
-          </Button>
+            <GridView sx={{ fontSize: 20 }} />
+          </Box>
+          <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-0.03em", color: flowPage.text, lineHeight: 1.1 }}>
+            {company?.name || "Kamaan"}
+          </Typography>
+        </Box>
+        <Button
+          fullWidth
+          disableRipple
+          onClick={(e) => setProductMenuAnchor(e.currentTarget)}
+          endIcon={<ExpandMore sx={{ color: mutedColor, flexShrink: 0 }} />}
+          aria-haspopup="menu"
+          aria-expanded={Boolean(productMenuAnchor)}
+          sx={{
+            justifyContent: "space-between",
+            textTransform: "none",
+            px: 1.25,
+            py: 0.85,
+            color: flowColors.navy,
+            borderRadius: 2,
+            border: `1px solid ${flowColors.border}`,
+            bgcolor: "#f8fafc",
+            boxShadow: "none",
+            "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowColors.borderStrong, boxShadow: "none" },
+          }}
+        >
+          <Box sx={{ textAlign: "left", minWidth: 0, overflow: "hidden" }}>
+            <Typography
+              variant="caption"
+              sx={{ display: "block", letterSpacing: "0.08em", color: mutedColor, fontSize: "0.65rem", lineHeight: 1.2 }}
+            >
+              WORKSPACE
+            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: flowColors.navy, lineHeight: 1.25 }} noWrap>
+              {WORKSPACE_LABELS[workspace].title}
+            </Typography>
+          </Box>
+        </Button>
       </Box>
 
-      <Box sx={{ flex: 1, overflowY: "auto", py: 1.25, px: 1, display: "flex", minHeight: 0 }}>
-        <Box sx={{ flex: 1, minWidth: 0, borderRadius: 2, bgcolor: sidebarPanelBg, p: 1 }}>
-          <List dense sx={{ py: 0 }}>
-            {visiblePrimaryNav.map((item) => {
-              const isActive = activePrimary === item.key;
-              return (
-                <ListItemButton
-                  key={`flat-nav-${item.key}`}
-                  disabled={!item.path}
-                  selected={isActive}
-                  onClick={() => {
-                    setActivePrimary(item.key);
-                    if (!item.path) return;
-                    navigate(item.path);
-                    setMobileOpen(false);
-                  }}
-                  sx={{
-                    borderRadius: 1.5,
-                    mb: 0.25,
-                    color: mutedColor,
-                    "& .MuiListItemIcon-root": { minWidth: 34, color: "inherit" },
-                    "&.Mui-selected": { bgcolor: activeBg, color: activeColor, "& .MuiListItemIcon-root": { color: activeColor } },
-                    "&.Mui-disabled": { opacity: 0.55, color: mutedColor },
-                  }}
-                >
-                  <ListItemIcon>{item.icon}</ListItemIcon>
-                  <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.875rem", fontWeight: 500 }} />
-                </ListItemButton>
-              );
-            })}
-          </List>
-        </Box>
+      <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
+        <List dense sx={{ py: 0 }}>
+          {visiblePrimaryNav.map((item) => {
+            const isActive = activePrimary === item.key;
+            return (
+              <ListItemButton
+                key={`flat-nav-${item.key}`}
+                disabled={!item.path}
+                selected={isActive}
+                onClick={() => {
+                  setActivePrimary(item.key);
+                  if (!item.path) return;
+                  navigate(item.path);
+                  setMobileOpen(false);
+                }}
+                sx={{
+                  borderRadius: 2,
+                  mb: 0.35,
+                  py: 0.85,
+                  color: mutedColor,
+                  "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowColors.navy },
+                  "& .MuiListItemIcon-root": { minWidth: 34, color: "inherit" },
+                  "&.Mui-selected": {
+                    bgcolor: shellTokens.navActiveBg,
+                    color: shellTokens.navActiveColor,
+                    "&:hover": { bgcolor: shellTokens.navActiveBg },
+                    "& .MuiListItemIcon-root": { color: shellTokens.navActiveColor },
+                  },
+                  "&.Mui-disabled": { opacity: 0.5, color: mutedColor },
+                }}
+              >
+                <ListItemIcon>{item.icon}</ListItemIcon>
+                <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.875rem", fontWeight: isActive ? 600 : 500 }} />
+              </ListItemButton>
+            );
+          })}
+        </List>
+      </Box>
+
+      <Box
+        sx={{
+          mx: 1.25,
+          mb: 1.25,
+          p: 1.5,
+          borderRadius: 2,
+          background: `linear-gradient(135deg, ${flowColors.primary} 0%, ${flowColors.primaryDark} 100%)`,
+          color: "#fff",
+        }}
+      >
+        <Typography variant="caption" sx={{ opacity: 0.9, fontWeight: 600, letterSpacing: "0.04em" }}>
+          Workspace
+        </Typography>
+        <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.25, lineHeight: 1.35 }}>
+          {WORKSPACE_LABELS[workspace].subtitle}
+        </Typography>
       </Box>
 
       <Box sx={{ p: 2, borderTop: border }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          <Avatar sx={{ width: 36, height: 36, bgcolor: "#4338ca", fontSize: "0.875rem" }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+          <Avatar sx={{ width: 36, height: 36, bgcolor: flowColors.primary, fontSize: "0.875rem" }}>
             {user?.name?.[0] || user?.email?.[0] || "U"}
           </Avatar>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="body2" fontWeight={600} noWrap sx={{ color: "#f3f4f6" }}>
-              {user?.name || "User"}{userDisplayId ? ` (${userDisplayId})` : ""}
+            <Typography variant="body2" fontWeight={600} noWrap sx={{ color: flowPage.text }}>
+              {user?.name || "User"}
             </Typography>
             <Typography variant="caption" noWrap display="block" sx={{ color: mutedColor }}>
               {user?.email}
             </Typography>
           </Box>
         </Box>
-        <Button fullWidth startIcon={<Logout />} onClick={handleLogout} sx={{ mt: 1.5, textTransform: "none", color: mutedColor }}>
+        <Button
+          fullWidth
+          startIcon={<Logout />}
+          onClick={handleLogout}
+          sx={{ mt: 1.25, textTransform: "none", color: mutedColor, justifyContent: "flex-start", px: 0.5 }}
+        >
           Log out
         </Button>
       </Box>
@@ -390,7 +431,7 @@ export default function Layout() {
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "#f4f6f9" }}>
+    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: shellTokens.pageBg }}>
       <Box component="nav" sx={{ width: { md: expandedDrawerWidth }, flexShrink: { md: 0 }, transition: "width 0.2s ease" }}>
         <Drawer
           variant="temporary"
@@ -427,8 +468,8 @@ export default function Layout() {
         <Box
           component="header"
           sx={{
-            bgcolor: "#fff",
-            borderBottom: border,
+            bgcolor: shellTokens.headerBg,
+            borderBottom: `1px solid ${flowPage.border}`,
             px: { xs: 2, sm: 3 },
             py: 1.5,
             display: "flex",
@@ -437,6 +478,7 @@ export default function Layout() {
             position: "sticky",
             top: 0,
             zIndex: 10,
+            boxShadow: "0 1px 0 rgba(15, 23, 42, 0.04)",
           }}
         >
           <IconButton sx={{ display: { md: "none" } }} onClick={() => setMobileOpen(true)} edge="start">
@@ -520,7 +562,7 @@ export default function Layout() {
               flex: 1,
               minWidth: 0,
               maxWidth: { xs: 520, md: "none" },
-              "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#f8fafc" },
+              "& .MuiOutlinedInput-root": { borderRadius: 3, bgcolor: shellTokens.searchBg, border: `1px solid ${flowPage.border}` },
             }}
             InputProps={{
               startAdornment: (
@@ -534,6 +576,7 @@ export default function Layout() {
             ⌘K
           </Typography>
           <Box sx={{ flex: 1 }} />
+          <ThemeModeToggle />
           <IconButton size="small" sx={{ color: "text.secondary" }}>
             <NotificationsNone />
           </IconButton>
@@ -575,18 +618,18 @@ export default function Layout() {
                   flexDirection: "column",
                   width: taskHomeRailOpen ? 288 : 52,
                   flexShrink: 0,
-                  borderRight: "1px solid #e8eaed",
+                  borderRight: shellTokens.sidebarBorder,
                   overflow: "hidden",
-                  bgcolor: "#f5f5f7",
+                  bgcolor: shellTokens.taskRailBg,
                   transition: "width 0.2s ease",
                 }}
               >
                 {taskHomeRailOpen ? (
                   <HomeSidebarPanel
                     paths={{ allTasks: CRM_TASK_PATHS.allTasks, group: CRM_TASK_PATHS.group }}
-                    mutedColor="#5f6368"
-                    activeBg="rgba(66, 133, 244, 0.14)"
-                    activeColor="#1a73e8"
+                    mutedColor={shellTokens.taskRailMuted}
+                    activeBg={shellTokens.taskRailActive}
+                    activeColor={shellTokens.taskRailActiveColor}
                     onToggleCollapse={() => {
                       try {
                         sessionStorage.setItem(TASK_HOME_RAIL_KEY, "0");
@@ -609,7 +652,7 @@ export default function Layout() {
                         }
                         setTaskHomeRailOpen(true);
                       }}
-                      sx={{ color: "#5f6368" }}
+                      sx={{ color: shellTokens.taskRailMuted }}
                     >
                       <ChevronRight fontSize="small" />
                     </IconButton>

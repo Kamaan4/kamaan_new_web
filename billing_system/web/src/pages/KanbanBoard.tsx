@@ -30,14 +30,37 @@ const STAGES = [
   "Won",
   "Lost",
 ] as const;
-const STAGE_COLORS: Record<Stage, { header: string; soft: string; border: string }> = {
-  Lead: { header: "#6366F1", soft: "rgba(99,102,241,0.12)", border: "rgba(99,102,241,0.32)" },
-  Qualified: { header: "#F59E0B", soft: "rgba(245,158,11,0.12)", border: "rgba(245,158,11,0.32)" },
-  "Proposal Sent": { header: "#8B5CF6", soft: "rgba(139,92,246,0.12)", border: "rgba(139,92,246,0.32)" },
-  Negotiation: { header: "#14B8A6", soft: "rgba(20,184,166,0.12)", border: "rgba(20,184,166,0.32)" },
-  Won: { header: "#10B981", soft: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.32)" },
-  Lost: { header: "#EF4444", soft: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.32)" },
+type StageTheme = {
+  header: string;
+  column: string;
+  tagBg: string;
+  tagColor: string;
 };
+
+/** Pastel column themes — matches sales pipeline kanban reference */
+const STAGE_COLORS: Record<Stage, StageTheme> = {
+  Lead: { header: "#5c4fd6", column: "#ebe8ff", tagBg: "#e4e1ff", tagColor: "#4f46e5" },
+  Qualified: { header: "#d97706", column: "#fff3e0", tagBg: "#ffedd5", tagColor: "#c2410c" },
+  "Proposal Sent": { header: "#7c3aed", column: "#f3eeff", tagBg: "#ede9fe", tagColor: "#6d28d9" },
+  Negotiation: { header: "#0d9488", column: "#e6faf8", tagBg: "#ccfbf1", tagColor: "#0f766e" },
+  Won: { header: "#059669", column: "#e8f8f0", tagBg: "#d1fae5", tagColor: "#047857" },
+  Lost: { header: "#dc2626", column: "#fdecec", tagBg: "#fee2e2", tagColor: "#b91c1c" },
+};
+
+const TAG_CHIP_COLORS: Record<string, { bg: string; color: string }> = {
+  SaaS: { bg: "#dbeafe", color: "#1d4ed8" },
+  Enterprise: { bg: "#e0e7ff", color: "#4338ca" },
+  Marketing: { bg: "#ffedd5", color: "#c2410c" },
+  Healthcare: { bg: "#d1fae5", color: "#047857" },
+  General: { bg: "#f1f5f9", color: "#475569" },
+};
+
+function tagChipStyle(tag: string, stage: Stage): { bgcolor: string; color: string } {
+  const preset = TAG_CHIP_COLORS[tag];
+  if (preset) return { bgcolor: preset.bg, color: preset.color };
+  const c = STAGE_COLORS[stage];
+  return { bgcolor: c.tagBg, color: c.tagColor };
+}
 
 type Stage = (typeof STAGES)[number];
 
@@ -55,9 +78,9 @@ type DealCard = {
 };
 
 const initialDeals: DealCard[] = [
-  { id: "d1", clientName: "Acme Corp", dealValue: 18000, contactName: "Sarah Lee", daysInStage: 3, assignedUser: "Badar F.", tag: "SaaS", createdAt: "2026-04-01", stage: "Lead" },
+  { id: "d1", clientName: "Acme Corp", dealValue: 15000, contactName: "Sarah Lee", daysInStage: 0, assignedUser: "Badar F.", tag: "Enterprise", createdAt: "2026-04-01", stage: "Lead" },
   { id: "d2", clientName: "Nova Media", dealValue: 9500, contactName: "Ali Khan", daysInStage: 5, assignedUser: "Badar F.", tag: "Marketing", createdAt: "2026-04-03", stage: "Qualified" },
-  { id: "d3", clientName: "Vertex Labs", dealValue: 22000, contactName: "Hina Tariq", daysInStage: 2, assignedUser: "AZ", tag: "Enterprise", createdAt: "2026-04-06", stage: "Proposal Sent" },
+  { id: "d3", clientName: "Vertex Labs", dealValue: 22000, contactName: "Hina Tariq", daysInStage: 2, assignedUser: "AZ", tag: "SaaS", createdAt: "2026-04-06", stage: "Proposal Sent" },
   { id: "d4", clientName: "Dentia", dealValue: 14000, contactName: "Tahir", daysInStage: 7, assignedUser: "AZ", tag: "Healthcare", createdAt: "2026-04-02", stage: "Negotiation" },
 ];
 
@@ -424,11 +447,11 @@ export default function KanbanBoard() {
   };
 
   return (
-    <Box>
-      <Typography variant="h4" fontWeight={700} sx={{ color: "#0f172a", mb: 0.5 }}>
+    <Box sx={{ minHeight: "100%" }}>
+      <Typography variant="h4" fontWeight={800} sx={{ color: "#0f172a", mb: 0.35, letterSpacing: "-0.02em" }}>
         {fileName}
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography variant="body2" sx={{ color: "#64748b", mb: 2.5, fontWeight: 500 }}>
         Space: {spaceName} · Kanban board view
       </Typography>
       {actionError ? (
@@ -438,16 +461,24 @@ export default function KanbanBoard() {
       ) : null}
 
       <Paper
-        variant="outlined"
+        elevation={0}
         sx={{
           p: 2,
-          borderColor: "rgba(99,102,241,0.2)",
-          background: "linear-gradient(135deg, rgba(238,242,255,0.9), rgba(240,253,250,0.7))",
-          mb: 2,
+          border: "1px solid #e2e8f0",
+          bgcolor: "#eef1f6",
+          borderRadius: 3,
+          mb: 2.5,
         }}
       >
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
-          <TextField select size="small" label="Assignee" value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ md: "center" }}>
+          <TextField
+            select
+            size="small"
+            label="Assignee"
+            value={assigneeFilter}
+            onChange={(e) => setAssigneeFilter(e.target.value)}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+          >
             <MenuItem value="ALL">All assignees</MenuItem>
             {assignees.map((a) => (
               <MenuItem key={a} value={a}>
@@ -455,7 +486,14 @@ export default function KanbanBoard() {
               </MenuItem>
             ))}
           </TextField>
-          <TextField select size="small" label="Tag" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
+          <TextField
+            select
+            size="small"
+            label="Tag"
+            value={tagFilter}
+            onChange={(e) => setTagFilter(e.target.value)}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+          >
             <MenuItem value="ALL">All tags</MenuItem>
             {tags.map((t) => (
               <MenuItem key={t} value={t}>
@@ -463,35 +501,63 @@ export default function KanbanBoard() {
               </MenuItem>
             ))}
           </TextField>
-          <TextField size="small" type="date" label="From" value={fromDate} onChange={(e) => setFromDate(e.target.value)} InputLabelProps={{ shrink: true }} />
-          <TextField size="small" type="date" label="To" value={toDate} onChange={(e) => setToDate(e.target.value)} InputLabelProps={{ shrink: true }} />
+          <TextField
+            size="small"
+            type="date"
+            label="From"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+          />
+          <TextField
+            size="small"
+            type="date"
+            label="To"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+          />
           <Box sx={{ flex: 1 }} />
           <Button
             variant="contained"
+            color="primary"
             onClick={() => {
               resetClientForm();
               setOpenAddCardDialog(true);
             }}
+            sx={{ px: 2.5, borderRadius: 2, fontWeight: 700, boxShadow: "0 4px 14px rgba(37, 99, 235, 0.35)" }}
           >
             Add Card
           </Button>
         </Stack>
       </Paper>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(240px, 1fr))", gap: 1.5, overflowX: "auto", pb: 1 }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(6, minmax(252px, 1fr))",
+          gap: 2,
+          overflowX: "auto",
+          pb: 2,
+          alignItems: "start",
+        }}
+      >
         {STAGES.map((stage) => {
           const c = STAGE_COLORS[stage];
           const columnDeals = filteredDeals.filter((d) => d.stage === stage);
           return (
-            <Paper
+            <Box
               key={stage}
-              variant="outlined"
               sx={{
-                p: 1.25,
-                borderColor: c.border,
-                bgcolor: c.soft,
-                minHeight: 460,
-                boxShadow: "0 6px 16px rgba(15,23,42,0.06)",
+                borderRadius: "22px",
+                bgcolor: c.column,
+                minHeight: 520,
+                p: 1.5,
+                pt: 1.75,
+                display: "flex",
+                flexDirection: "column",
               }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -500,86 +566,122 @@ export default function KanbanBoard() {
                 if (id) onDropToStage(stage, id);
               }}
             >
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  mb: 1,
-                  fontWeight: 800,
-                  color: "#fff",
-                  bgcolor: c.header,
-                  px: 1.1,
-                  py: 0.6,
-                  borderRadius: 1.5,
-                  display: "inline-block",
-                }}
-              >
-                {stage} ({columnDeals.length})
-              </Typography>
-              <Stack spacing={1}>
-                {columnDeals.map((deal) => (
-                  <Paper
-                    key={deal.id}
-                    draggable
-                    onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
-                    variant="outlined"
-                    onClick={() => openClientEditor(deal)}
-                    sx={{
-                      p: 1.25,
-                      borderColor: c.border,
-                      cursor: "grab",
-                      bgcolor: "#fff",
-                      borderLeft: `4px solid ${c.header}`,
-                      boxShadow: "0 8px 18px rgba(15,23,42,0.08)",
-                      transition: "transform 0.15s ease, box-shadow 0.15s ease",
-                      "&:hover": { transform: "translateY(-1px)", boxShadow: "0 12px 22px rgba(15,23,42,0.12)" },
-                    }}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 0.75, mb: 0.3 }}>
-                      <Typography variant="body2" fontWeight={700}>
-                        {deal.clientName}
-                      </Typography>
-                      <IconButton
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleTickAddClient(deal);
-                        }}
+              <Box sx={{ display: "flex", justifyContent: "center", mb: 1.5 }}>
+                <Typography
+                  component="span"
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: "0.8125rem",
+                    letterSpacing: "0.01em",
+                    color: "#fff",
+                    bgcolor: c.header,
+                    px: 2,
+                    py: 0.65,
+                    borderRadius: 999,
+                    lineHeight: 1.2,
+                    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.12)",
+                  }}
+                >
+                  {stage} ({columnDeals.length})
+                </Typography>
+              </Box>
+              <Stack spacing={1.25} sx={{ flex: 1 }}>
+                {columnDeals.map((deal) => {
+                  const chip = tagChipStyle(deal.tag, stage);
+                  return (
+                    <Paper
+                      key={deal.id}
+                      draggable
+                      elevation={0}
+                      onDragStart={(e) => e.dataTransfer.setData("text/plain", deal.id)}
+                      onClick={() => openClientEditor(deal)}
+                      sx={{
+                        p: 1.5,
+                        cursor: "grab",
+                        bgcolor: "#fff",
+                        borderRadius: "14px",
+                        border: "1px solid rgba(15, 23, 42, 0.06)",
+                        boxShadow: "0 2px 10px rgba(15, 23, 42, 0.07)",
+                        transition: "transform 0.15s ease, box-shadow 0.15s ease",
+                        "&:hover": {
+                          transform: "translateY(-2px)",
+                          boxShadow: "0 8px 20px rgba(15, 23, 42, 0.1)",
+                        },
+                        "&:active": { cursor: "grabbing" },
+                      }}
+                    >
+                      <Box
                         sx={{
-                          mt: -0.25,
-                          color: deal.clientId ? "#16a34a" : c.header,
-                          bgcolor: deal.clientId ? "rgba(22,163,74,0.12)" : "transparent",
+                          display: "flex",
+                          alignItems: "flex-start",
+                          justifyContent: "space-between",
+                          gap: 0.75,
+                          mb: 0.75,
                         }}
-                        title={deal.clientId ? "Added to client" : "Add as new client"}
                       >
-                        <CheckCircleOutline sx={{ fontSize: 18 }} />
-                      </IconButton>
-                    </Box>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Deal value: ${deal.dealValue.toLocaleString()}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Contact: {deal.contactName}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Days in stage: {deal.daysInStage}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.6 }}>
-                      Assigned: {deal.assignedUser}
-                    </Typography>
-                    <Chip
-                      size="small"
-                      label={deal.tag}
-                      sx={{ bgcolor: c.soft, color: c.header, border: `1px solid ${c.border}`, fontWeight: 700 }}
-                    />
-                    {deal.clientId ? (
-                      <Typography variant="caption" sx={{ display: "block", mt: 0.6, color: "#16a34a", fontWeight: 700 }}>
-                        Added to client
+                        <Typography variant="body2" fontWeight={700} sx={{ color: "#0f172a", lineHeight: 1.35 }}>
+                          {deal.clientName}
+                        </Typography>
+                        <IconButton
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleTickAddClient(deal);
+                          }}
+                          sx={{
+                            mt: -0.35,
+                            mr: -0.35,
+                            p: 0.35,
+                            color: deal.clientId ? "#fff" : c.header,
+                            bgcolor: deal.clientId ? "#22c55e" : "transparent",
+                            border: deal.clientId ? "none" : `1.5px solid ${c.header}`,
+                            "&:hover": {
+                              bgcolor: deal.clientId ? "#16a34a" : `${c.header}14`,
+                            },
+                          }}
+                          title={deal.clientId ? "Added to client" : "Add as new client"}
+                        >
+                          <CheckCircleOutline sx={{ fontSize: 17 }} />
+                        </IconButton>
+                      </Box>
+                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55 }}>
+                        Deal value: ${deal.dealValue.toLocaleString()}
                       </Typography>
-                    ) : null}
-                  </Paper>
-                ))}
+                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55 }}>
+                        Contact: {deal.contactName}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55 }}>
+                        Days in stage: {deal.daysInStage}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55, mb: 0.75 }}>
+                        Assigned: {deal.assignedUser}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        label={deal.tag}
+                        sx={{
+                          height: 24,
+                          fontWeight: 700,
+                          fontSize: "0.7rem",
+                          bgcolor: chip.bgcolor,
+                          color: chip.color,
+                          border: "none",
+                          borderRadius: 1.5,
+                        }}
+                      />
+                      {deal.clientId ? (
+                        <Typography
+                          variant="caption"
+                          sx={{ display: "block", mt: 0.75, color: "#16a34a", fontWeight: 700 }}
+                        >
+                          Added to client
+                        </Typography>
+                      ) : null}
+                    </Paper>
+                  );
+                })}
               </Stack>
-            </Paper>
+            </Box>
           );
         })}
       </Box>

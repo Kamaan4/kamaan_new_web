@@ -974,7 +974,7 @@ export default function InvoiceEdit() {
                 startIcon={<CheckCircle />}
                 onClick={() => setFinalizeOpen(true)}
                 disabled={saving}
-                sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', '&:hover': { background: 'linear-gradient(135deg, #5568d3 0%, #6a3d8f 100%)' } }}
+                sx={{ background: 'var(--flow-gradient)', '&:hover': { background: 'var(--flow-gradient-hover)' } }}
               >
                 Generate Invoice
               </Button>

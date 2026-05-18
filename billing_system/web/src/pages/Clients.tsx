@@ -358,9 +358,9 @@ export default function Clients() {
             borderRadius: 2,
             px: 3,
             py: 1.5,
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'var(--flow-gradient)',
             '&:hover': {
-              background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)',
+              background: 'var(--flow-gradient-hover)',
             },
             textTransform: 'none',
           }}
@@ -460,7 +460,7 @@ export default function Clients() {
             onClick={openAddDialog}
             sx={{
               borderRadius: 2,
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: 'var(--flow-gradient)',
               textTransform: 'none',
             }}
           >
@@ -874,8 +874,8 @@ export default function Clients() {
             disabled={!formData.displayName.trim()}
             sx={{
               borderRadius: 2,
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              '&:hover': { background: 'linear-gradient(135deg, #5568d3 0%, #6a3d91 100%)' },
+              background: 'var(--flow-gradient)',
+              '&:hover': { background: 'var(--flow-gradient-hover)' },
             }}
           >
             Create

@@ -36,6 +36,7 @@ import {
 import { Link as RouterLink } from "react-router-dom";
 import { teamsApi, usersApi } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+import { useFlowPage } from "../hooks/useFlowTheme";
 
 type TeamUser = { id: string; displayId?: string; name?: string | null; email: string; role: string };
 type Team = {
@@ -108,6 +109,7 @@ function downloadCsv(filename: string, rows: Record<string, string | number | un
 }
 
 export default function Teams() {
+  const flowPage = useFlowPage();
   const { user } = useAuth();
   const [teams, setTeams] = useState<Team[]>([]);
   const [people, setPeople] = useState<PersonRow[]>([]);
@@ -342,13 +344,13 @@ export default function Teams() {
         </Alert>
       ) : null}
 
-      {/* —— All people (reference-style dark roster) —— */}
+      {/* —— All people —— */}
       <Box
         sx={{
-          bgcolor: "#0c0c0e",
-          color: "rgba(255,255,255,0.92)",
-          borderRadius: 2,
-          border: "1px solid rgba(255,255,255,0.08)",
+          bgcolor: flowPage.panel,
+          borderRadius: 3,
+          border: `1px solid ${flowPage.border}`,
+          boxShadow: flowPage.shadow,
           overflow: "hidden",
           mb: 3,
         }}
@@ -360,7 +362,7 @@ export default function Teams() {
           spacing={2}
           sx={{ px: { xs: 2, sm: 3 }, py: 2.5 }}
         >
-          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: "-0.02em" }}>
+          <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: "-0.02em", color: flowPage.text }}>
             All people
           </Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
@@ -369,22 +371,11 @@ export default function Teams() {
               startIcon={<FileDownload />}
               onClick={onExport}
               disabled={filteredPeople.length === 0}
-              sx={{
-                borderColor: "rgba(255,255,255,0.28)",
-                color: "#fff",
-                "&:hover": { borderColor: "rgba(255,255,255,0.5)", bgcolor: "rgba(255,255,255,0.04)" },
-              }}
             >
               Export
             </Button>
             {isAdminOrOwner ? (
-              <Button
-                variant="contained"
-                component={RouterLink}
-                to="/app/team/users"
-                startIcon={<PersonAdd />}
-                sx={{ bgcolor: "#fff", color: "#0c0c0e", "&:hover": { bgcolor: "#e8e8ea" } }}
-              >
+              <Button variant="contained" component={RouterLink} to="/app/team/users" startIcon={<PersonAdd />}>
                 Invite
               </Button>
             ) : null}
@@ -405,18 +396,12 @@ export default function Teams() {
           {isAdminOrOwner ? (
             <>
               <FormControl size="small" sx={{ minWidth: 120 }}>
-                <InputLabel id="flt-status" sx={{ color: "rgba(255,255,255,0.65)" }}>
-                  Status
-                </InputLabel>
+                <InputLabel id="flt-status">Status</InputLabel>
                 <Select
                   labelId="flt-status"
                   label="Status"
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(String(e.target.value))}
-                  sx={{
-                    color: "#fff",
-                    "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.2)" },
-                  }}
                 >
                   <MenuItem value="all">All</MenuItem>
                   <MenuItem value="active">You (demo)</MenuItem>
@@ -424,18 +409,12 @@ export default function Teams() {
                 </Select>
               </FormControl>
               <FormControl size="small" sx={{ minWidth: 140 }}>
-                <InputLabel id="flt-team" sx={{ color: "rgba(255,255,255,0.65)" }}>
-                  Team
-                </InputLabel>
+                <InputLabel id="flt-team">Team</InputLabel>
                 <Select
                   labelId="flt-team"
                   label="Team"
                   value={filterTeamId}
                   onChange={(e) => setFilterTeamId(String(e.target.value))}
-                  sx={{
-                    color: "#fff",
-                    "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.2)" },
-                  }}
                 >
                   <MenuItem value="all">All teams</MenuItem>
                   {teams.map((t) => (
@@ -446,18 +425,12 @@ export default function Teams() {
                 </Select>
               </FormControl>
               <FormControl size="small" sx={{ minWidth: 150 }}>
-                <InputLabel id="flt-account" sx={{ color: "rgba(255,255,255,0.65)" }}>
-                  Account type
-                </InputLabel>
+                <InputLabel id="flt-account">Account type</InputLabel>
                 <Select
                   labelId="flt-account"
                   label="Account type"
                   value={filterRole}
                   onChange={(e) => setFilterRole(String(e.target.value))}
-                  sx={{
-                    color: "#fff",
-                    "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.2)" },
-                  }}
                 >
                   <MenuItem value="all">All</MenuItem>
                   {roleOptions.map((r) => (
@@ -468,18 +441,12 @@ export default function Teams() {
                 </Select>
               </FormControl>
               <FormControl size="small" sx={{ minWidth: 130 }}>
-                <InputLabel id="flt-sort" sx={{ color: "rgba(255,255,255,0.65)" }}>
-                  Sort
-                </InputLabel>
+                <InputLabel id="flt-sort">Sort</InputLabel>
                 <Select
                   labelId="flt-sort"
                   label="Sort"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as "name" | "email" | "role")}
-                  sx={{
-                    color: "#fff",
-                    "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.2)" },
-                  }}
                 >
                   <MenuItem value="name">Name</MenuItem>
                   <MenuItem value="email">Email</MenuItem>
@@ -489,18 +456,12 @@ export default function Teams() {
             </>
           ) : (
             <FormControl size="small" sx={{ minWidth: 130 }}>
-              <InputLabel id="flt-sort2" sx={{ color: "rgba(255,255,255,0.65)" }}>
-                Sort
-              </InputLabel>
+              <InputLabel id="flt-sort2">Sort</InputLabel>
               <Select
                 labelId="flt-sort2"
                 label="Sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "name" | "email" | "role")}
-                sx={{
-                  color: "#fff",
-                  "& .MuiOutlinedInput-notchedOutline": { borderColor: "rgba(255,255,255,0.2)" },
-                }}
               >
                 <MenuItem value="name">Name</MenuItem>
                 <MenuItem value="email">Email</MenuItem>
@@ -516,18 +477,11 @@ export default function Teams() {
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon sx={{ color: "rgba(255,255,255,0.45)" }} />
+                  <SearchIcon sx={{ color: flowPage.textSoft }} />
                 </InputAdornment>
               ),
             }}
-            sx={{
-              minWidth: { xs: "100%", sm: 220 },
-              maxWidth: 320,
-              "& .MuiOutlinedInput-root": {
-                color: "#fff",
-                "& fieldset": { borderColor: "rgba(255,255,255,0.2)" },
-              },
-            }}
+            sx={{ minWidth: { xs: "100%", sm: 220 }, maxWidth: 320 }}
           />
 
           <Box sx={{ ml: { lg: "auto" } }}>
@@ -538,9 +492,9 @@ export default function Teams() {
               onChange={(_, v) => v && setViewMode(v)}
               sx={{
                 "& .MuiToggleButton-root": {
-                  color: "rgba(255,255,255,0.6)",
-                  borderColor: "rgba(255,255,255,0.2)",
-                  "&.Mui-selected": { bgcolor: "rgba(255,255,255,0.12)", color: "#fff" },
+                  color: flowPage.textMuted,
+                  borderColor: flowPage.border,
+                  "&.Mui-selected": { bgcolor: flowPage.accentSoft, color: flowPage.accent },
                 },
               }}
             >
@@ -560,11 +514,10 @@ export default function Teams() {
               sx={{
                 display: "grid",
                 gridTemplateColumns: {
-                  xs: "repeat(2, minmax(0,1fr))",
-                  sm: "repeat(3, minmax(0,1fr))",
-                  md: "repeat(4, minmax(0,1fr))",
-                  lg: "repeat(5, minmax(0,1fr))",
-                  xl: "repeat(6, minmax(0,1fr))",
+                  xs: "1fr",
+                  sm: "repeat(2, minmax(0, 1fr))",
+                  md: "repeat(3, minmax(0, 1fr))",
+                  lg: "repeat(4, minmax(0, 1fr))",
                 },
                 gap: 1.5,
               }}
@@ -582,31 +535,37 @@ export default function Teams() {
                     key={p.id}
                     elevation={0}
                     sx={{
-                      bgcolor: "#141416",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1.5,
+                      p: 1.5,
+                      bgcolor: flowPage.panel,
                       borderRadius: 2,
-                      overflow: "hidden",
-                      border: "1px solid rgba(255,255,255,0.06)",
+                      border: `1px solid ${flowPage.border}`,
+                      boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
                     }}
                   >
                     <Box
                       sx={{
-                        aspectRatio: "1",
-                        maxHeight: 140,
+                        width: 52,
+                        height: 52,
+                        flexShrink: 0,
+                        borderRadius: 1.5,
                         bgcolor: bg,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
                         fontWeight: 800,
-                        fontSize: "clamp(1.5rem, 3vw, 2.25rem)",
+                        fontSize: "1rem",
                         color: "#fff",
                         letterSpacing: "-0.04em",
                       }}
                     >
                       {ini}
                     </Box>
-                    <Box sx={{ p: 1.25 }}>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
                       <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.25 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, color: "#fff", flex: 1 }} noWrap>
+                        <Typography variant="body2" sx={{ fontWeight: 600, color: flowPage.text, flex: 1 }} noWrap>
                           {p.name || p.email.split("@")[0]}
                         </Typography>
                         <Box
@@ -616,13 +575,13 @@ export default function Teams() {
                             height: 8,
                             borderRadius: "50%",
                             flexShrink: 0,
-                            bgcolor: isYou ? "#22c55e" : "transparent",
-                            border: isYou ? "none" : "1px solid rgba(255,255,255,0.35)",
+                            bgcolor: isYou ? flowPage.accent : "transparent",
+                            border: isYou ? "none" : `1px solid ${flowPage.borderStrong}`,
                           }}
                           title={isYou ? "You" : ""}
                         />
                       </Stack>
-                      <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.45)", display: "block" }} noWrap>
+                      <Typography variant="caption" sx={{ color: flowPage.textMuted, display: "block" }} noWrap>
                         {subtitle}
                       </Typography>
                     </Box>
@@ -631,24 +590,24 @@ export default function Teams() {
               })}
             </Box>
           ) : (
-            <Paper elevation={0} sx={{ bgcolor: "#141416", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 2 }}>
+            <Paper elevation={0} sx={{ bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}`, borderRadius: 2 }}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ color: "rgba(255,255,255,0.5)", borderColor: "rgba(255,255,255,0.08)" }}>Name</TableCell>
-                    <TableCell sx={{ color: "rgba(255,255,255,0.5)", borderColor: "rgba(255,255,255,0.08)" }}>Email</TableCell>
+                    <TableCell sx={{ color: flowPage.textMuted, borderColor: flowPage.border, fontWeight: 700 }}>Name</TableCell>
+                    <TableCell sx={{ color: flowPage.textMuted, borderColor: flowPage.border, fontWeight: 700 }}>Email</TableCell>
                     {isAdminOrOwner ? (
-                      <TableCell sx={{ color: "rgba(255,255,255,0.5)", borderColor: "rgba(255,255,255,0.08)" }}>Role</TableCell>
+                      <TableCell sx={{ color: flowPage.textMuted, borderColor: flowPage.border, fontWeight: 700 }}>Role</TableCell>
                     ) : null}
                     {isAdminOrOwner ? (
-                      <TableCell sx={{ color: "rgba(255,255,255,0.5)", borderColor: "rgba(255,255,255,0.08)" }}>Teams</TableCell>
+                      <TableCell sx={{ color: flowPage.textMuted, borderColor: flowPage.border, fontWeight: 700 }}>Teams</TableCell>
                     ) : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {filteredPeople.map((p) => (
                     <TableRow key={p.id} hover>
-                      <TableCell sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.08)" }}>
+                      <TableCell sx={{ color: flowPage.text, borderColor: flowPage.border }}>
                         <Stack direction="row" alignItems="center" spacing={1}>
                           <Box
                             sx={{
@@ -669,14 +628,14 @@ export default function Teams() {
                           <span>{p.name || "—"}</span>
                         </Stack>
                       </TableCell>
-                      <TableCell sx={{ color: "rgba(255,255,255,0.75)", borderColor: "rgba(255,255,255,0.08)" }}>{p.email}</TableCell>
+                      <TableCell sx={{ color: flowPage.textMuted, borderColor: flowPage.border }}>{p.email}</TableCell>
                       {isAdminOrOwner ? (
-                        <TableCell sx={{ color: "rgba(255,255,255,0.75)", borderColor: "rgba(255,255,255,0.08)" }}>
+                        <TableCell sx={{ color: flowPage.textMuted, borderColor: flowPage.border }}>
                           {p.role || "—"}
                         </TableCell>
                       ) : null}
                       {isAdminOrOwner ? (
-                        <TableCell sx={{ color: "rgba(255,255,255,0.55)", borderColor: "rgba(255,255,255,0.08)" }}>
+                        <TableCell sx={{ color: flowPage.textSoft, borderColor: flowPage.border }}>
                           {(p.teams || []).map((t) => t.name).join(", ") || "—"}
                         </TableCell>
                       ) : null}
@@ -688,14 +647,14 @@ export default function Teams() {
           )}
 
           {filteredPeople.length === 0 ? (
-            <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.45)", textAlign: "center", py: 4 }}>
+            <Typography variant="body2" sx={{ color: flowPage.textMuted, textAlign: "center", py: 4 }}>
               No people match your filters.
             </Typography>
           ) : null}
         </Box>
       </Box>
 
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography variant="body2" sx={{ mb: 2, color: flowPage.textMuted }}>
         Create teams and add people by search or USER ID. To add <strong>new logins</strong>, use{" "}
         {isAdminOrOwner ? (
           <RouterLink to="/app/team/users">User accounts</RouterLink>

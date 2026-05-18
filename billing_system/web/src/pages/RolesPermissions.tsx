@@ -21,9 +21,11 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Security } from "@mui/icons-material";
+import { Security, ShareOutlined } from "@mui/icons-material";
 import { companyRolesApi } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+import ShareSpaceDialog, { type ShareSpaceDialogTarget } from "../components/ShareSpaceDialog";
+import { loadSpaceSharing, loadSpacesForPermissionsUi } from "../utils/homeSpaceSharing";
 
 type CatalogEntry = { key: string; label: string; group: string };
 type RoleRow = {
@@ -49,6 +51,16 @@ export default function RolesPermissions() {
   const [description, setDescription] = React.useState("");
   const [selectedKeys, setSelectedKeys] = React.useState<Record<string, boolean>>({});
   const [saving, setSaving] = React.useState(false);
+  const [shareTarget, setShareTarget] = React.useState<ShareSpaceDialogTarget | null>(null);
+  const [spaceRows, setSpaceRows] = React.useState(() => loadSpacesForPermissionsUi());
+
+  React.useEffect(() => {
+    if (!canManage) return;
+    const refresh = () => setSpaceRows(loadSpacesForPermissionsUi());
+    refresh();
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [canManage]);
 
   const load = React.useCallback(async () => {
     if (!canManage) return;
@@ -214,6 +226,59 @@ export default function RolesPermissions() {
           </Table>
         )}
       </Paper>
+
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 4, mb: 1 }}>
+        <ShareOutlined color="primary" />
+        <Typography variant="h5" sx={{ fontWeight: 800, color: "#0f172a" }}>
+          Space sharing
+        </Typography>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Control which user accounts can access each Home space. Admins see accounts they created under Team → Users; owners see all user accounts.
+        Workspace-wide roles above still apply when workspace sharing is on.
+      </Typography>
+
+      <Paper variant="outlined" sx={{ borderColor: "#e8eaed", mb: 3 }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Space</TableCell>
+              <TableCell>Workspace</TableCell>
+              <TableCell align="right">People with access</TableCell>
+              <TableCell align="right">Actions</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {spaceRows.map((sp) => {
+              const cfg = loadSpaceSharing(sp.id);
+              const peopleCount = Object.values(cfg.users).filter((u) => u.enabled).length;
+              return (
+                <TableRow key={sp.id} hover>
+                  <TableCell sx={{ fontWeight: 600 }}>{sp.name}</TableCell>
+                  <TableCell>
+                    <Typography variant="body2" color="text.secondary">
+                      {cfg.workspaceEnabled ? "On" : "Off"}
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="right">{peopleCount}</TableCell>
+                  <TableCell align="right">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => setShareTarget({ spaceId: sp.id, spaceName: sp.name })}
+                      sx={{ textTransform: "none", fontWeight: 600 }}
+                    >
+                      Sharing &amp; permissions
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Paper>
+
+      <ShareSpaceDialog open={Boolean(shareTarget)} target={shareTarget} onClose={() => setShareTarget(null)} />
 
       <Dialog open={dialogOpen} onClose={() => !saving && setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editing ? "Edit role" : "New role"}</DialogTitle>
