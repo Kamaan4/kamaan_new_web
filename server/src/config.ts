@@ -28,6 +28,8 @@ export const config = {
   adminApiToken: env('ADMIN_API_TOKEN'),
   corsOrigin: env('CORS_ORIGIN', '*'),
   port: Number.parseInt(env('KAMAAN_API_PORT', env('PORT', '3000')), 10) || 3000,
+  /** Bind address: 0.0.0.0 = all IPv4 interfaces (phone / LAN). Use 127.0.0.1 for localhost-only. */
+  listenHost: env('KAMAAN_API_HOST', '0.0.0.0'),
   trustProxy: env('TRUST_PROXY', '0') === '1',
   /** Absolute path to site `media/` (works, blog, team uploads). */
   mediaRoot: env('MEDIA_ROOT') ? path.resolve(env('MEDIA_ROOT')) : defaultMediaRoot,

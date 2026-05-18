@@ -312,7 +312,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     }
     await pool.query(`DELETE FROM team_intro_members WHERE id = $1`, [id]);
     const imageUrl = String(sel.rows[0].image_url ?? '');
-    if (imageUrl.startsWith('./media/team/')) {
+    if (imageUrl.startsWith('./media/team/') || imageUrl.startsWith('/media/team/')) {
       const fsPath = repoPathFromMediaUrl(imageUrl);
       if (fsPath)
         try {

@@ -4,12 +4,15 @@ import { RootLayout } from '@/components/RootLayout';
 import { HomePage } from '@/pages/HomePage';
 import { WorksPage } from '@/pages/WorksPage';
 import { ServicesPage } from '@/pages/ServicesPage';
+import { ServiceOfferingPage } from '@/pages/ServiceOfferingPage';
 import { BlogPage } from '@/pages/BlogPage';
 import { BlogPostPage } from '@/pages/BlogPostPage';
 import { ContactPage } from '@/pages/ContactPage';
 import { BookingPage } from '@/pages/BookingPage';
 import { CaseStudyPage } from '@/pages/CaseStudyPage';
 import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
+import { TeamPage } from '@/pages/TeamPage';
+import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
 
 const AdminLanding = lazy(() => import('@/pages/AdminLanding'));
 
@@ -31,9 +34,12 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="works" element={<WorksPage />} />
         <Route path="services" element={<ServicesPage />} />
+        <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
         <Route path="blog" element={<BlogPage />} />
         <Route path="blog/post/:slug" element={<BlogPostPage />} />
         <Route path="contact" element={<ContactPage />} />
+        <Route path="team" element={<TeamPage />} />
+        <Route path="team/founder" element={<TeamMarketingPage />} />
       </Route>
     </Routes>
   );

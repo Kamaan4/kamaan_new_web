@@ -476,12 +476,233 @@ export function initKamaanMainPage(): () => void {
     });
   }
 
-  // --- See more orbit: scroll-reactive speed burst ---
-  const orbitTrack = document.querySelector('.orbit-track');
-  if (orbitTrack) {
+  // --- See more orbit: line → circle intro, then scroll-reactive spin (legacy; skipped on home playground) ---
+  const seeMoreOrbitRoot = document.querySelector('.see-more-orbit');
+  let seeMoreOrbitIntroDone = false;
+  let seeMoreFormationIo = null;
+  let seeMoreOrbitResizeTimer = null;
+
+  const layoutSeeMoreOrbitCards = () => {
+    const orbit = document.querySelector('.see-more-orbit');
+    const cards = orbit?.querySelectorAll('.orbit-track > .orbit-card');
+    if (!orbit || !cards?.length) return null;
+    const w = orbit.getBoundingClientRect().width;
+    if (!Number.isFinite(w) || w < 64) return null;
+    const N = cards.length;
+    const rawW = cards[0] instanceof HTMLElement ? cards[0].getBoundingClientRect().width : 0;
+    const fallback = Math.min(200, Math.max(72, w * 0.15));
+    let cardPx = Math.max(rawW > 12 ? rawW : 0, fallback);
+    const narrowUi =
+      typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
+    const clientLogos = orbit.classList.contains('see-more-orbit--client-logos');
+    if (narrowUi && clientLogos) {
+      cardPx = Math.min(cardPx, w * 0.155, 82);
+    }
+    const sinHalf = Math.sin(Math.PI / Math.max(N, 1));
+    const rChord = (cardPx * 1.1) / (2 * Math.max(sinHalf, 0.001));
+    const ctaEl = orbit.querySelector('.spinning-cta');
+    const labelEl = orbit.querySelector('.spinning-cta .center-text');
+    const measureEl =
+      labelEl instanceof HTMLElement ? labelEl : ctaEl instanceof HTMLElement ? ctaEl : null;
+    let labelRadius = 0;
+    if (measureEl instanceof HTMLElement) {
+      // Use layout box (offset*) so hover `transform: scale()` on `.center-text` does not
+      // shrink/expand the ring and pull tiles through the headline on pointerenter/leave.
+      const ow = measureEl.offsetWidth;
+      const oh = measureEl.offsetHeight;
+      if (ow > 12 && oh > 12) {
+        labelRadius = Math.hypot(ow, oh) * 0.5;
+      } else {
+        const b = measureEl.getBoundingClientRect();
+        labelRadius = Math.hypot(b.width, b.height) * 0.5;
+      }
+    }
+    if (!(labelRadius > 24)) {
+      labelRadius =
+        narrowUi && clientLogos ? Math.max(w * 0.2, 88) : Math.max(w * 0.24, 150);
+    } else if (narrowUi && clientLogos && labelRadius > w * 0.34) {
+      labelRadius = w * 0.34;
+    }
+    const centerPad = narrowUi && clientLogos ? 58 : 48;
+    const rClearCenter = labelRadius + cardPx * 0.58 + centerPad;
+    const Rlo = Math.max(rChord, rClearCenter, w * (narrowUi && clientLogos ? 0.35 : 0.3));
+    let R = Number.isFinite(Rlo) ? Rlo : Math.max(w * 0.32, 140);
+    if (narrowUi && clientLogos) {
+      const Rcap = w * 0.4;
+      if (R > Rcap) R = Rcap;
+      if (R < rChord) R = rChord;
+    }
+    const lineGap = Math.min(160, Math.max(36, (w * 0.92 - cardPx * N) / Math.max(N - 1, 1)));
+    const circle = (i) => {
+      const angle = -Math.PI / 2 + (i / N) * 2 * Math.PI;
+      return {
+        x: Math.cos(angle) * R,
+        y: Math.sin(angle) * R,
+        r: 0,
+      };
+    };
+    const line = (i) => ({ x: (i - (N - 1) / 2) * lineGap, y: 0, r: 0 });
+    return { orbit, cards, N, circle, line, w, R };
+  };
+
+  const applySeeMoreLineLayout = () => {
+    const L = layoutSeeMoreOrbitCards();
+    if (!L) return;
+    L.cards.forEach((card, i) => {
+      const p = L.line(i);
+      gsap.set(card, { '--x': `${p.x}px`, '--y': `${p.y}px`, '--r': `${p.r}deg` });
+    });
+  };
+
+  const parseOrbitCssPx = (el, prop) => {
+    const raw = el && getComputedStyle(el).getPropertyValue(prop).trim();
+    const m = raw && /^(-?[\d.]+)px$/.exec(raw);
+    return m ? parseFloat(m[1]) : NaN;
+  };
+
+  /** Any tile left near (0,0) spins with the track and reads as a “placeholder” behind the headline. */
+  const snapSeeMoreCardsOntoRing = () => {
+    const L = layoutSeeMoreOrbitCards();
+    if (!L) return;
+    const minHypot = L.R * 0.72;
+    L.cards.forEach((card, i) => {
+      const x = parseOrbitCssPx(card, '--x');
+      const y = parseOrbitCssPx(card, '--y');
+      if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < minHypot) {
+        const c = L.circle(i);
+        gsap.set(card, { '--x': `${c.x}px`, '--y': `${c.y}px`, '--r': `${c.r}deg` });
+      }
+    });
+  };
+
+  const runSeeMoreFormation = (attempt = 0) => {
+    const L = layoutSeeMoreOrbitCards();
+    if (!L) {
+      if (attempt < 90) {
+        requestAnimationFrame(() => runSeeMoreFormation(attempt + 1));
+        return;
+      }
+      document.querySelector('.see-more-orbit')?.classList.remove('is-forming');
+      return;
+    }
+    const { orbit } = L;
+    orbit.classList.remove('is-formed');
+    seeMoreOrbitIntroDone = false;
+    L.cards.forEach((card, i) => {
+      const p = L.line(i);
+      gsap.set(card, { '--x': `${p.x}px`, '--y': `${p.y}px`, '--r': `${p.r}deg` });
+    });
+    const tl = gsap.timeline({
+      onComplete: () => {
+        snapSeeMoreCardsOntoRing();
+        seeMoreOrbitIntroDone = true;
+        orbit.classList.remove('is-forming');
+        orbit.classList.add('is-formed');
+      },
+    });
+    L.cards.forEach((card, i) => {
+      const c = L.circle(i);
+      tl.to(
+        card,
+        {
+          '--x': `${c.x}px`,
+          '--y': `${c.y}px`,
+          '--r': `${c.r}deg`,
+          duration: 1.2,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        },
+        i * 0.05
+      );
+    });
+  };
+
+  const scheduleSeeMoreFormation = () => {
+    const o = document.querySelector('.see-more-orbit');
+    if (!o || o.classList.contains('is-forming') || o.classList.contains('is-formed')) return;
+    o.classList.add('is-forming');
+    applySeeMoreLineLayout();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        runSeeMoreFormation();
+      });
+    });
+  };
+
+  const seeMoreSectionEl =
+    seeMoreOrbitRoot && document.querySelector('.see-more-section');
+  if (seeMoreSectionEl && seeMoreOrbitRoot) {
+    seeMoreFormationIo?.disconnect();
+    seeMoreFormationIo = null;
+
+    const tryStartFormation = () => {
+      const orbit = document.querySelector('.see-more-orbit');
+      if (!orbit) return;
+      if (orbit.classList.contains('is-formed') || orbit.classList.contains('is-forming')) return;
+      const cards = orbit.querySelectorAll('.orbit-track > .orbit-card');
+      if (cards.length < 2) return;
+      scheduleSeeMoreFormation();
+    };
+
+    seeMoreFormationIo = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) tryStartFormation();
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -5% 0px' }
+    );
+    seeMoreFormationIo.observe(seeMoreSectionEl);
+    requestAnimationFrame(() => {
+      const r = seeMoreSectionEl.getBoundingClientRect();
+      if (r.top < window.innerHeight * 0.92 && r.bottom > 0) tryStartFormation();
+    });
+  }
+
+  const onSeeMoreOrbitItemsChanged = () => {
+    const orbit = document.querySelector('.see-more-orbit');
+    if (!orbit) return;
+    const cards = orbit.querySelectorAll('.orbit-track > .orbit-card');
+    if (cards.length) gsap.killTweensOf(cards);
+    orbit.classList.remove('is-formed', 'is-forming');
+    seeMoreOrbitIntroDone = false;
+    applySeeMoreLineLayout();
+    const sec = document.querySelector('.see-more-section');
+    if (!sec) return;
+    const r = sec.getBoundingClientRect();
+    if (r.top < window.innerHeight * 0.92 && r.bottom > 0 && cards.length >= 2) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => scheduleSeeMoreFormation());
+      });
+    }
+  };
+  if (seeMoreOrbitRoot) {
+    document.addEventListener('kamaan:see-more-orbit-items', onSeeMoreOrbitItemsChanged);
+  }
+
+  const onSeeMoreOrbitResize = () => {
+    if (seeMoreOrbitResizeTimer) clearTimeout(seeMoreOrbitResizeTimer);
+    seeMoreOrbitResizeTimer = setTimeout(() => {
+      seeMoreOrbitResizeTimer = null;
+      if (!seeMoreOrbitIntroDone) {
+        applySeeMoreLineLayout();
+        return;
+      }
+      const L = layoutSeeMoreOrbitCards();
+      if (!L) return;
+      L.cards.forEach((card, i) => {
+        const c = L.circle(i);
+        gsap.set(card, { '--x': `${c.x}px`, '--y': `${c.y}px`, '--r': `${c.r}deg` });
+      });
+      snapSeeMoreCardsOntoRing();
+    }, 100);
+  };
+  if (seeMoreOrbitRoot) {
+    window.addEventListener('resize', onSeeMoreOrbitResize, { passive: true });
+  }
+
+  const seeMoreForOrbit = seeMoreOrbitRoot ? document.querySelector('.see-more-section') : null;
+  if (seeMoreForOrbit && seeMoreOrbitRoot) {
     const baseSpeed = 7; // faster default
     const maxBoost = 150;
-    const seeMoreForOrbit = document.querySelector('.see-more-section');
     const hoverBoost = 10;
     let rafId = 0;
     let lastTs = 0;
@@ -492,7 +713,6 @@ export function initKamaanMainPage(): () => void {
     let isHoveringSeeMore = false;
 
     const isInSeeMoreViewport = () => {
-      if (!seeMoreForOrbit) return false;
       const rect = seeMoreForOrbit.getBoundingClientRect();
       const mid = window.innerHeight * 0.5;
       return rect.top <= mid && rect.bottom >= mid;
@@ -506,8 +726,16 @@ export function initKamaanMainPage(): () => void {
       boostSpeed *= Math.pow(0.2, dt);
       const targetSpeed = baseSpeed + boostSpeed + (isHoveringSeeMore ? hoverBoost : 0);
       currentSpeed += (targetSpeed - currentSpeed) * Math.min(dt * 10, 1);
-      angle += currentSpeed * dt;
-      orbitTrack.style.transform = `rotate(${angle}deg)`;
+      if (seeMoreOrbitIntroDone) {
+        angle += currentSpeed * dt;
+      }
+      const track = document.querySelector('.see-more-orbit .orbit-track');
+      if (track) {
+        track.style.transform = `rotate(${angle}deg)`;
+        track.querySelectorAll('.orbit-card').forEach((c) => {
+          if (c instanceof HTMLElement) c.style.setProperty('--orbit-spin', `${angle}deg`);
+        });
+      }
       rafId = requestAnimationFrame(animateOrbit);
     };
 
@@ -534,19 +762,18 @@ export function initKamaanMainPage(): () => void {
     };
 
     startOrbit();
-    if (seeMoreForOrbit) {
-      seeMoreForOrbit.addEventListener('mouseenter', () => {
-        isHoveringSeeMore = true;
-      });
-      seeMoreForOrbit.addEventListener('mouseleave', () => {
-        isHoveringSeeMore = false;
-      });
-    }
+    seeMoreForOrbit.addEventListener('mouseenter', () => {
+      isHoveringSeeMore = true;
+    });
+    seeMoreForOrbit.addEventListener('mouseleave', () => {
+      isHoveringSeeMore = false;
+    });
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) stopOrbit();
       else startOrbit();
     });
+
   }
 
   // --- See more section: keep black during GSAP pin ---
@@ -606,13 +833,13 @@ export function initKamaanMainPage(): () => void {
             width: 'min(97vw, 1320px)',
             height: 'min(92vh, 980px)',
             borderRadius: 28,
-            backgroundColor: '#050505'
+            backgroundColor: '#000000'
           },
           {
             width: '100vw',
             height: '100vh',
             borderRadius: 0,
-            backgroundColor: '#050505',
+            backgroundColor: '#000000',
             ease: 'none'
           },
           0
@@ -620,8 +847,8 @@ export function initKamaanMainPage(): () => void {
 
         seeMoreTimeline.fromTo(
           seeMoreSection,
-          { backgroundColor: '#050505' },
-          { backgroundColor: '#050505', ease: 'none' },
+          { backgroundColor: '#000000' },
+          { backgroundColor: '#000000', ease: 'none' },
           0
         );
 
@@ -665,6 +892,13 @@ export function initKamaanMainPage(): () => void {
     const activeRange = window.innerHeight * 0.58;
 
     worksCards.forEach((card, index) => {
+      if (card.closest('.works-playground')) {
+        card.style.setProperty('--center-scale', '1');
+        card.style.setProperty('--center-lift', '0px');
+        card.style.setProperty('--center-rotate', '0deg');
+        card.style.setProperty('--center-glow', '0');
+        return;
+      }
       if (card.style.display === 'none' || !card.classList.contains('is-visible')) return;
       const rect = card.getBoundingClientRect();
       const cardCenter = rect.top + rect.height * 0.5;
@@ -733,8 +967,10 @@ export function initKamaanMainPage(): () => void {
     });
   }
 
-  // --- Works page: disable running card videos (show still preview only) ---
-  const worksCardVideos = Array.from(document.querySelectorAll('.works-page .works-card-video'));
+  // --- Works page: freeze poster previews only (hover window videos play on demand) ---
+  const worksCardVideos = Array.from(
+    document.querySelectorAll('.works-playground video.works-card-poster')
+  ) as HTMLVideoElement[];
   if (worksCardVideos.length) {
     worksCardVideos.forEach((video) => {
       video.autoplay = false;
@@ -757,8 +993,10 @@ export function initKamaanMainPage(): () => void {
   const serviceSteps = Array.from(document.querySelectorAll('[data-service-step]'));
   const servicePanels = Array.from(document.querySelectorAll('[data-service-panel]'));
   const serviceVisuals = Array.from(document.querySelectorAll('[data-service-visual]'));
+  const servicesMobileMql = window.matchMedia('(max-width: 700px)');
+  const isServicesMobileLayout = () => servicesMobileMql.matches;
 
-  if (serviceRails.length && serviceSteps.length) {
+  if (serviceRails.length && servicePanels.length) {
     const railById = new Map(serviceRails.map((rail) => [rail.getAttribute('data-service-rail'), rail]));
     const visualById = new Map(
       serviceVisuals.map((panel) => [panel.getAttribute('data-service-visual'), panel])
@@ -816,7 +1054,9 @@ export function initKamaanMainPage(): () => void {
         panel.classList.toggle('is-active', panel.getAttribute('data-service-visual') === id);
       });
       if (activeServiceId !== id) {
-        flickerWordsInPanel(id);
+        if (!isServicesMobileLayout()) {
+          flickerWordsInPanel(id);
+        }
         activeServiceId = id;
       }
     };
@@ -827,6 +1067,17 @@ export function initKamaanMainPage(): () => void {
         const href = rail.getAttribute('href');
         if (href && href.startsWith('#')) e.preventDefault();
         activateRail(id);
+        if (isServicesMobileLayout()) {
+          const anchor = document.getElementById(`service-${id}`);
+          const navOffset = 84;
+          if (anchor && lenisInstance) {
+            lenisInstance.scrollTo(anchor, { offset: -navOffset, duration: 1.05 });
+          } else if (anchor) {
+            const y = anchor.getBoundingClientRect().top + window.scrollY - navOffset;
+            window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+          }
+          return;
+        }
         const step = document.querySelector(`[data-service-step="${id}"]`);
         if (step && lenisInstance) {
           lenisInstance.scrollTo(step, { offset: 0, duration: 1.1 });
@@ -837,6 +1088,25 @@ export function initKamaanMainPage(): () => void {
     });
 
     const updateActiveByCoverage = () => {
+      if (isServicesMobileLayout()) {
+        let bestId: string | null = null;
+        let bestRatio = -1;
+        servicePanels.forEach((panel) => {
+          const rect = panel.getBoundingClientRect();
+          const visible = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+          const ratio = rect.height > 0 ? visible / rect.height : 0;
+          const pid = panel.getAttribute('data-service-panel');
+          if (pid && ratio > bestRatio) {
+            bestRatio = ratio;
+            bestId = pid;
+          }
+        });
+        if (bestId && railById.has(bestId)) {
+          activateRail(bestId);
+        }
+        return;
+      }
+
       let bestId = null;
       let bestVisibleRatio = -1;
       let bestStep = null;
@@ -863,6 +1133,14 @@ export function initKamaanMainPage(): () => void {
 
     const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
     const syncVisualGalleryScroll = () => {
+      if (isServicesMobileLayout()) {
+        serviceStepIds.forEach((id) => {
+          const panel = visualById.get(id);
+          const track = panel?.querySelector('.services-v2-gallery-track');
+          if (track) track.style.removeProperty('transform');
+        });
+        return;
+      }
       serviceStepIds.forEach((id) => {
         const panel = visualById.get(id);
         if (!panel) return;
@@ -883,6 +1161,12 @@ export function initKamaanMainPage(): () => void {
     };
 
     const syncRailProgress = () => {
+      if (isServicesMobileLayout()) {
+        serviceRails.forEach((rail) => {
+          rail.style.removeProperty('--rail-progress');
+        });
+        return;
+      }
       serviceStepIds.forEach((id) => {
         const rail = railById.get(id);
         if (!rail) return;
@@ -912,20 +1196,6 @@ export function initKamaanMainPage(): () => void {
     updateActiveByCoverage();
     syncVisualGalleryScroll();
     syncRailProgress();
-  }
-
-  // --- Services v2: make field chips interactive ---
-  const serviceFieldButtons = Array.from(document.querySelectorAll('.services-v2-field-btn'));
-  if (serviceFieldButtons.length) {
-    serviceFieldButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const group = btn.closest('.services-v2-fields');
-        if (!group) return;
-        group.querySelectorAll('.services-v2-field-btn').forEach((peer) => {
-          peer.classList.toggle('is-active', peer === btn);
-        });
-      });
-    });
   }
 
   // --- Homepage: scroll video reveal (rebuilt clean implementation) ---
@@ -1058,7 +1328,6 @@ export function initKamaanMainPage(): () => void {
       copyRoot &&
       copyMotion &&
       line1 &&
-      subtitle &&
       mainEl &&
       canvas &&
       galleryWrap &&
@@ -1213,7 +1482,10 @@ export function initKamaanMainPage(): () => void {
       const pad = () =>
         getComputedStyle(wearableSection).getPropertyValue('--wearable-pad').trim() || '24px';
 
-      const lineText = (wearableSection.getAttribute('data-wearable-line') || 'So portable,').trim();
+      /** Extra space below the sliding gallery (dock layout) — keeps cards off the viewport edge */
+      const wearableMainBottomInset = 'clamp(18px, 3.8vh, 48px)';
+
+      const lineText = (wearableSection.getAttribute('data-wearable-line') || 'Our work').trim();
       const subtitleText = (wearableSection.getAttribute('data-wearable-subtitle') || "it's wearable").trim();
       if (subtitle && !subtitle.hasAttribute('data-react-wearable-subtitle')) {
         subtitle.textContent = subtitleText;
@@ -1368,7 +1640,9 @@ export function initKamaanMainPage(): () => void {
       );
       tl.to(copyMotion, { scale: 1.06, y: -16, duration: 0.22, ease: 'power2.out' }, 0.12);
       tl.to(copyMotion, { scale: 1.02, y: -12, duration: 0.1, ease: 'power1.out' }, 0.31);
-      tl.to(subtitle, { opacity: 1, duration: 0.08, ease: 'power1.out' }, 0.28);
+      if (subtitle) {
+        tl.to(subtitle, { opacity: 1, duration: 0.08, ease: 'power1.out' }, 0.28);
+      }
       tl.to(mainEl, { opacity: 1, duration: 0.1 }, 0.32);
       tl.to(mainEl, { scale: 0.92, duration: 0.16, ease: 'power2.out' }, 0.36);
       tl.to(mainEl, { scale: 1, duration: 0.14, ease: 'power2.inOut' }, 0.5);
@@ -1405,7 +1679,8 @@ export function initKamaanMainPage(): () => void {
           xPercent: 0,
           yPercent: 0,
           width: () => `calc(100% - 2 * ${pad()})`,
-          height: () => `calc(100% - clamp(112px, 18vh, 180px) - 2 * ${pad()})`,
+          height: () =>
+            `calc(100% - clamp(112px, 18vh, 180px) - 2 * ${pad()} - ${wearableMainBottomInset})`,
           scale: 1,
           duration: 0.26,
           ease: 'power2.inOut'
@@ -1523,13 +1798,20 @@ export function initKamaanMainPage(): () => void {
 
       let dragging = false;
       let lastPointerX = 0;
+      let dragPointerId = /** @type {number | null} */ (null);
+
+      const touchLikeMarquee = () =>
+        window.innerWidth <= 700 ||
+        (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
 
       const onPointerMoveDoc = (e) => {
         if (!dragging) return;
-        const dx = e.clientX - lastPointerX;
+        const raw = e.clientX - lastPointerX;
         lastPointerX = e.clientX;
+        const maxStep = touchLikeMarquee() ? 48 : 120;
+        const dx = clamp(raw, -maxStep, maxStep);
         x += dx;
-        vel += dx * 0.95;
+        vel += dx * (touchLikeMarquee() ? 0.42 : 0.95);
       };
 
       const endDrag = () => {
@@ -1538,15 +1820,35 @@ export function initKamaanMainPage(): () => void {
         confessionsMarquee.classList.remove('is-dragging');
         document.removeEventListener('pointermove', onPointerMoveDoc);
         document.removeEventListener('pointerup', endDrag);
+        document.removeEventListener('pointercancel', endDrag);
+        if (dragPointerId != null) {
+          try {
+            confessionsMarquee.releasePointerCapture(dragPointerId);
+          } catch {
+            /* ignore */
+          }
+          dragPointerId = null;
+        }
+        if (touchLikeMarquee()) {
+          const cap = 9;
+          vel = clamp(vel, -cap, cap);
+        }
       };
 
       const onPointerDown = (e) => {
         if (e.button !== 0) return;
         dragging = true;
+        dragPointerId = e.pointerId;
         confessionsMarquee.classList.add('is-dragging');
         lastPointerX = e.clientX;
+        try {
+          confessionsMarquee.setPointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
         document.addEventListener('pointermove', onPointerMoveDoc);
         document.addEventListener('pointerup', endDrag);
+        document.addEventListener('pointercancel', endDrag);
       };
 
       confessionsMarquee.addEventListener('pointerdown', onPointerDown);
@@ -1566,10 +1868,16 @@ export function initKamaanMainPage(): () => void {
       requestAnimationFrame(() => measure());
 
       const tick = () => {
+        const mobileMarquee = window.innerWidth <= 700;
+        const touchPhysics = touchLikeMarquee();
         x += vel;
         if (!dragging) {
-          vel += (autoVel - vel) * 0.07;
+          const damp = touchPhysics ? 0.22 : 0.07;
+          vel += (autoVel - vel) * damp;
         }
+
+        const maxVel = touchPhysics ? 10 : 42;
+        vel = clamp(vel, -maxVel, maxVel);
 
         if (setWidth > 0) {
           while (x <= -setWidth) x += setWidth;
@@ -1581,14 +1889,21 @@ export function initKamaanMainPage(): () => void {
         const targetTilt = clamp(vel * 0.2, -11, 11);
         showTiltBase += (targetTilt - showTiltBase) * 0.2;
 
-        track.style.transform = `translate3d(${x}px,0,0) skewX(${showSkew}deg)`;
+        if (mobileMarquee) {
+          track.style.transform = `translate3d(${x}px,0,0)`;
+          quoteCards().forEach((card) => {
+            card.style.setProperty('--card-tilt', '0deg');
+          });
+        } else {
+          track.style.transform = `translate3d(${x}px,0,0) skewX(${showSkew}deg)`;
 
-        quoteCards().forEach((card, i) => {
-          const pairGroup = Math.floor(i / 2) % 2;
-          const stagger = (pairGroup === 0 ? 1 : -1) * 1.1;
-          const t = showTiltBase + stagger;
-          card.style.setProperty('--card-tilt', `${t}deg`);
-        });
+          quoteCards().forEach((card, i) => {
+            const pairGroup = Math.floor(i / 2) % 2;
+            const stagger = (pairGroup === 0 ? 1 : -1) * 1.1;
+            const t = showTiltBase + stagger;
+            card.style.setProperty('--card-tilt', `${t}deg`);
+          });
+        }
 
         if (confessionsCursor && confessionsFinePointer) {
           confessionsCursor.classList.toggle('confessions-cursor--right', vel > 0.15);
@@ -1600,11 +1915,11 @@ export function initKamaanMainPage(): () => void {
       requestAnimationFrame(tick);
     };
 
-    initConfessionsMarquee();
     window.addEventListener('kamaan:confessions-rendered', initConfessionsMarquee);
+    initConfessionsMarquee();
   }
 
-  // Trust by Founders: title, stat, and fan cards are static in HomePage markup.
+  // Trust by Founders: fan cards are static media in HomePage.tsx (`TRUSTED_FOUNDER_FAN_MEDIA` — images and optional video).
 
   // --- Homepage: dynamic team intro orbit ---
   const teamIntroSection = document.getElementById('team-intro-section');
@@ -1682,6 +1997,29 @@ export function initKamaanMainPage(): () => void {
     disposeTeamIntroOrbit?.();
     disposeTeamIntroOrbit = null;
     try {
+      try {
+        if (seeMoreFormationIo) {
+          seeMoreFormationIo.disconnect();
+          seeMoreFormationIo = null;
+        }
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (seeMoreOrbitResizeTimer) clearTimeout(seeMoreOrbitResizeTimer);
+      } catch {
+        /* ignore */
+      }
+      try {
+        window.removeEventListener('resize', onSeeMoreOrbitResize);
+      } catch {
+        /* ignore */
+      }
+      try {
+        document.removeEventListener('kamaan:see-more-orbit-items', onSeeMoreOrbitItemsChanged);
+      } catch {
+        /* ignore */
+      }
       try {
         revealObserver.disconnect();
       } catch {

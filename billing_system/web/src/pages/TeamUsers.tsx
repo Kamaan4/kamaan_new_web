@@ -17,17 +17,20 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { teamsApi, usersApi } from "../utils/api";
+import { teamsApi, usersApi, companyRolesApi } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
 
 type TeamOption = { id: string; name: string };
 
+type CustomRoleOpt = { id: string; name: string };
+
 export default function TeamUsers() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const isAdminOrOwner = user?.role === "ADMIN" || user?.role === "OWNER";
 
   const [teams, setTeams] = React.useState<TeamOption[]>([]);
   const [users, setUsers] = React.useState<any[]>([]);
+  const [customRoles, setCustomRoles] = React.useState<CustomRoleOpt[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -44,10 +47,22 @@ export default function TeamUsers() {
     try {
       setLoading(true);
       setError(null);
-      const [teamsData, usersData] = await Promise.all([teamsApi.list(), usersApi.list()]);
+      const teamsData = await teamsApi.list();
+      const usersData = await usersApi.list();
+      let rolesList: CustomRoleOpt[] = [];
+      if (isAdminOrOwner) {
+        try {
+          const rolesData = await companyRolesApi.list();
+          rolesList = (rolesData || []).map((r: any) => ({ id: r.id, name: r.name }));
+        } catch (re: unknown) {
+          const msg = re instanceof Error ? re.message : "Could not load access roles";
+          setError((prev) => (prev ? `${prev} ${msg}` : msg));
+        }
+      }
       const teamOptions = (teamsData || []).map((t: any) => ({ id: t.id, name: t.name }));
       setTeams(teamOptions);
       setUsers(usersData || []);
+      setCustomRoles(rolesList);
       if (!teamId && teamOptions.length > 0) {
         setTeamId(teamOptions[0].id);
       }
@@ -56,7 +71,7 @@ export default function TeamUsers() {
     } finally {
       setLoading(false);
     }
-  }, [teamId]);
+  }, [teamId, isAdminOrOwner]);
 
   React.useEffect(() => {
     loadData();
@@ -100,7 +115,9 @@ export default function TeamUsers() {
         Users
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-        Admin can create user credentials and assign the user directly to a team.
+        Admin can create user credentials and assign the user directly to a team.{" "}
+        <strong>Access role</strong> (your custom roles) can only be set for accounts whose <strong>System role</strong>{" "}
+        is <strong>USER</strong> — not for ADMIN/OWNER rows.
       </Typography>
 
       {error ? (
@@ -170,6 +187,13 @@ export default function TeamUsers() {
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
           Users Table
         </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+          Don&apos;t see your roles in the list? Create them under <strong>Roles & access</strong>, then click{" "}
+          <strong>Refresh</strong> here. If the menu won&apos;t open, try the refresh button after saving a new role.
+        </Typography>
+        <Button size="small" variant="outlined" sx={{ mb: 1 }} onClick={() => void loadData()} disabled={loading}>
+          Refresh
+        </Button>
         {loading ? (
           <Typography variant="body2" color="text.secondary">
             Loading...
@@ -184,20 +208,71 @@ export default function TeamUsers() {
                   <TableCell>Display ID</TableCell>
                   <TableCell>System Role</TableCell>
                   <TableCell>Team</TableCell>
+                  <TableCell>Access role</TableCell>
                   <TableCell>Created By Admin</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {users.map((u) => (
+                {users.map((u) => {
+                  const systemRole = String(u.role ?? "").toUpperCase();
+                  const isUserAccount = systemRole === "USER";
+                  const roleIds = new Set(customRoles.map((r) => r.id));
+                  const rawAssigned = u.companyCustomRoleId as string | null | undefined;
+                  const selectValue = rawAssigned || "";
+                  return (
                   <TableRow key={u.id} hover>
                     <TableCell>{u.name || "—"}</TableCell>
                     <TableCell>{u.email}</TableCell>
                     <TableCell>{u.displayId || "—"}</TableCell>
                     <TableCell>{u.role}</TableCell>
                     <TableCell>{(u.teams || []).map((t: any) => t.name).join(", ") || "—"}</TableCell>
+                    <TableCell sx={{ minWidth: 200 }} onClick={(e) => e.stopPropagation()}>
+                      {isUserAccount ? (
+                        <Select
+                          size="small"
+                          fullWidth
+                          displayEmpty
+                          value={selectValue}
+                          onClick={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          MenuProps={{
+                            disablePortal: false,
+                            PaperProps: { sx: { maxHeight: 360, zIndex: (theme) => theme.zIndex.modal } },
+                          }}
+                          onChange={async (e) => {
+                            const v = String(e.target.value);
+                            try {
+                              setError(null);
+                              await usersApi.patch(u.id, { companyCustomRoleId: v === "" ? null : v });
+                              await loadData();
+                              if (u.id === user?.id) await refreshSession();
+                            } catch (err: unknown) {
+                              setError(err instanceof Error ? err.message : "Failed to update role");
+                            }
+                          }}
+                        >
+                          <MenuItem value="">Default access (legacy permissions)</MenuItem>
+                          {rawAssigned && !roleIds.has(rawAssigned) ? (
+                            <MenuItem value={rawAssigned} disabled>
+                              Unknown role (deleted?) — pick again
+                            </MenuItem>
+                          ) : null}
+                          {customRoles.map((r) => (
+                            <MenuItem key={r.id} value={r.id}>
+                              {r.name}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      ) : (
+                        <Typography variant="caption" color="text.secondary">
+                          Only for USER system role
+                        </Typography>
+                      )}
+                    </TableCell>
                     <TableCell>{u.createdByAdmin?.name || u.createdByAdmin?.displayId || u.createdByAdmin?.email || "Self/Signup"}</TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </Box>

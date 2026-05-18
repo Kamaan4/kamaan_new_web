@@ -1,43 +1,14 @@
-/**
+﻿/**
  * Case study hero loader (injected markup + API).
  * Data: GET /api/case-study.php?slug=
  */
 (function () {
   var params = new URLSearchParams(window.location.search);
   var slug = (params.get('slug') || '').trim().toLowerCase();
-  var nextCaseStudyUrl = '';
-  var previousCaseStudyUrl = '';
-  var hasGalleryImages = false;
-  var isNavigatingToNextCase = false;
-  var NAV_SESSION_KEY = 'kamaanCaseStudyNavHandoff';
-  var hoverNextTimer = 0;
-  var HOVER_NEXT_DELAY_MS = 700;
-  var hoverSwitchSuspendedUntil = 0;
-
   var loading = document.getElementById('case-study-loading');
   var errEl = document.getElementById('case-study-error');
   var shell = document.getElementById('case-study-hero');
   var caseStudyOverlapTeardown = null;
-
-  (function applyEnterTransitionHint() {
-    try {
-      var raw = window.sessionStorage.getItem(NAV_SESSION_KEY);
-      if (!raw) return;
-      var payload = JSON.parse(raw);
-      var at = Number(payload && payload.at);
-      if (!at || Date.now() - at > 5000) {
-        window.sessionStorage.removeItem(NAV_SESSION_KEY);
-        return;
-      }
-      document.body.classList.add('cs-page-entering');
-      window.setTimeout(function () {
-        document.body.classList.remove('cs-page-entering');
-      }, 700);
-      window.sessionStorage.removeItem(NAV_SESSION_KEY);
-    } catch (ignore) {
-      // Ignore storage issues; transition is enhancement only.
-    }
-  })();
 
   function escapeHtml(s) {
     var d = document.createElement('div');
@@ -85,43 +56,6 @@
     }, 420);
   }
 
-  function goToCaseStudy(targetUrl) {
-    if (!targetUrl || isNavigatingToNextCase) return;
-    isNavigatingToNextCase = true;
-    var overlay = document.getElementById('cs-page-transition-overlay');
-    if (!overlay) {
-      overlay = document.createElement('div');
-      overlay.id = 'cs-page-transition-overlay';
-      overlay.className = 'cs-page-transition-overlay';
-      document.body.appendChild(overlay);
-    }
-    if (shell) shell.classList.add('cs-ref-shell--switching');
-    overlay.classList.add('is-active');
-    try {
-      window.sessionStorage.setItem(
-        NAV_SESSION_KEY,
-        JSON.stringify({
-          at: Date.now(),
-          from: slug
-        })
-      );
-    } catch (ignore) {
-      // Continue even if storage is unavailable.
-    }
-    window.setTimeout(function () {
-      window.location.href = targetUrl;
-    }, 520);
-  }
-
-  function goToNextCaseStudy() {
-    goToCaseStudy(nextCaseStudyUrl);
-  }
-
-  function goToPreviousCaseStudy() {
-    goToCaseStudy(previousCaseStudyUrl);
-  }
-
-
   function normalizeHeroBg(input) {
     var raw = String(input || '').trim();
     if (!raw) return '#0a0a0a';
@@ -159,7 +93,15 @@
     if (!s) return '';
     if (/^https?:\/\//i.test(s)) return s;
     if (s.indexOf('//') === 0) return s;
-    return new URL(s.replace(/^\//, ''), window.location.href).href;
+    // DB / uploads use ./media/... â€” relative to current path that becomes /case-study/media/... (404).
+    if (s.indexOf('./media/') === 0) {
+      s = '/media/' + s.slice('./media/'.length);
+    } else if (s.charAt(0) !== '/' && s.indexOf('media/') === 0) {
+      s = '/' + s;
+    }
+    // Root-relative (/media/...) must resolve from origin, not from /case-study/...
+    if (s.charAt(0) === '/') return new URL(s, window.location.origin).href;
+    return new URL(s, window.location.href).href;
   }
 
   function collectImageUrls(data) {
@@ -252,7 +194,7 @@
     };
   }
 
-  /** Same markup/classes as blog spotlight — behavior from js/spotlight-track.js */
+  /** Same markup/classes as blog spotlight â€” behavior from js/spotlight-track.js */
   function applyHeroImageStrip(data) {
     var strip = document.getElementById('case-study-h-strip');
     var prevBtn = document.getElementById('case-study-spot-prev');
@@ -262,7 +204,6 @@
     if (!strip) return;
 
     var urls = collectImageUrls(data);
-    hasGalleryImages = urls.length > 0;
     var title = (data.title || 'Project').replace(/</g, '').slice(0, 120);
 
     strip.innerHTML = '';
@@ -289,7 +230,7 @@
           '<img src="' +
           escapeHtml(urls[i]) +
           '" alt="' +
-          escapeHtml(title + ' — image ' + (i + 1)) +
+          escapeHtml(title + ' â€” image ' + (i + 1)) +
           '" width="1200" height="740" loading="' +
           (i === 0 ? 'eager' : 'lazy') +
           '" decoding="async">' +
@@ -304,43 +245,9 @@
     if (typeof window.kamaanSetupSpotlightTrack === 'function') {
       window.kamaanSetupSpotlightTrack(strip, prevBtn, nextBtn, {
         enableHoverAutoAdvance: false,
-        onHoverAdvanceEnd: function () {
-          goToNextCaseStudy();
-        },
-        onPastEndScroll: function () {
-          goToNextCaseStudy();
-        }
+        horizontalFlow: true
       });
     }
-
-    strip.addEventListener('mouseenter', function () {
-      if (!nextCaseStudyUrl || isNavigatingToNextCase) return;
-      if (Date.now() < hoverSwitchSuspendedUntil) return;
-      if (hoverNextTimer) window.clearTimeout(hoverNextTimer);
-      hoverNextTimer = window.setTimeout(function () {
-        if (Date.now() < hoverSwitchSuspendedUntil) return;
-        goToNextCaseStudy();
-      }, HOVER_NEXT_DELAY_MS);
-    });
-
-    strip.addEventListener('mouseleave', function () {
-      if (hoverNextTimer) {
-        window.clearTimeout(hoverNextTimer);
-        hoverNextTimer = 0;
-      }
-    });
-
-    strip.addEventListener(
-      'wheel',
-      function () {
-        hoverSwitchSuspendedUntil = Date.now() + 1200;
-        if (hoverNextTimer) {
-          window.clearTimeout(hoverNextTimer);
-          hoverNextTimer = 0;
-        }
-      },
-      { passive: true }
-    );
 
     var copyAside = document.querySelector('.cs-ref-copy');
     bindCaseStudyCopyGalleryOverlap(strip, copyAside);
@@ -491,19 +398,6 @@
       var titleEl = document.getElementById('case-study-title');
       if (titleEl) titleEl.textContent = data.title || '';
 
-      var nextSlugFromApi = (data.next_slug != null ? String(data.next_slug) : '').trim();
-      if (nextSlugFromApi && nextSlugFromApi !== slug) {
-        nextCaseStudyUrl = '/case-study/' + encodeURIComponent(nextSlugFromApi);
-      } else {
-        nextCaseStudyUrl = '';
-      }
-      var prevSlugFromApi = (data.previous_slug != null ? String(data.previous_slug) : '').trim();
-      if (prevSlugFromApi && prevSlugFromApi !== slug) {
-        previousCaseStudyUrl = '/case-study/' + encodeURIComponent(prevSlugFromApi);
-      } else {
-        previousCaseStudyUrl = '';
-      }
-
       applyPromoKicker(data);
       applyLedeAndLaunch(data);
       applyServices(data);
@@ -539,20 +433,6 @@
       }
       showError(e.message || 'Something went wrong.');
     });
-  window.addEventListener(
-    'wheel',
-    function (e) {
-      if (hasGalleryImages || isNavigatingToNextCase) return;
-      var delta = Number(e.deltaY) || 0;
-      if (Math.abs(delta) < 1) return;
-      if (delta > 0) {
-        goToNextCaseStudy();
-      } else {
-        goToPreviousCaseStudy();
-      }
-    },
-    { passive: true }
-  );
 })();
 
   /* Smooth vertical scrolling on the case study page. */

@@ -24,10 +24,15 @@ export async function writeMediaFile(subdir: string, filename: string, data: Buf
   await fs.mkdir(dir, { recursive: true });
   const fsPath = path.join(dir, filename);
   await fs.writeFile(fsPath, data);
-  return `./media/${subdir}/${filename}`;
+  return `/media/${subdir}/${filename}`;
 }
 
 export function repoPathFromMediaUrl(mediaUrl: string): string | null {
-  if (!mediaUrl.startsWith('./media/')) return null;
-  return path.join(config.mediaRoot, ...mediaUrl.replace(/^\.\/media\//, '').split('/'));
+  const rel = mediaUrl.startsWith('./media/')
+    ? mediaUrl.slice('./media/'.length)
+    : mediaUrl.startsWith('/media/')
+      ? mediaUrl.slice('/media/'.length)
+      : null;
+  if (rel == null || rel === '') return null;
+  return path.join(config.mediaRoot, ...rel.split('/'));
 }

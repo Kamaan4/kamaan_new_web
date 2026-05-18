@@ -35,6 +35,7 @@ import {
   AddCircleOutline,
 } from '@mui/icons-material';
 import { clientsApi, contactsApi, quotesApi } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { formatMoney } from '../utils/invoiceCurrency';
 import { CURRENCY_DETAILS } from '../utils/invoiceCurrency';
 import { activityRecordHref, activityRecordText, statusLabel } from '../utils/activityDisplay';
@@ -72,6 +73,7 @@ function invoiceStatusLabel(s: string) {
 export default function ClientDetail() {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<any>(null);
@@ -102,6 +104,7 @@ export default function ClientDetail() {
   }, [load]);
 
   useEffect(() => {
+    if (!hasPermission("clients.internal_notes")) return;
     if (!clientId || notes === notesBaseline.current) return;
     window.clearTimeout(notesTimer.current);
     notesTimer.current = window.setTimeout(async () => {
@@ -114,7 +117,7 @@ export default function ClientDetail() {
       }
     }, 1400);
     return () => window.clearTimeout(notesTimer.current);
-  }, [notes, clientId]);
+  }, [notes, clientId, hasPermission]);
 
   const client = data?.client;
   const financial = data?.financial;
@@ -383,11 +386,12 @@ export default function ClientDetail() {
 
             <ContactsSection clientId={clientId} contacts={client?.contacts ?? []} onChanged={load} />
 
+            {hasPermission("clients.internal_notes") ? (
             <Paper sx={{ p: 2.5, borderRadius: 2 }}>
               <Typography variant="subtitle2" color="primary" fontWeight={600} gutterBottom>
                 Internal notes
               </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
                 Auto-saves as you type. Not shown to the client.
               </Typography>
               <TextField
@@ -400,18 +404,19 @@ export default function ClientDetail() {
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
               />
               {client?.internalNotesUpdatedAt && (
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                  Last edited{' '}
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
+                  Last edited{" "}
                   {new Date(client.internalNotesUpdatedAt).toLocaleString(undefined, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
+                    dateStyle: "medium",
+                    timeStyle: "short",
                   })}
                   {client.internalNotesUpdatedBy
-                    ? ` · ${client.internalNotesUpdatedBy.name || client.internalNotesUpdatedBy.email || 'User'}`
-                    : ''}
+                    ? ` · ${client.internalNotesUpdatedBy.name || client.internalNotesUpdatedBy.email || "User"}`
+                    : ""}
                 </Typography>
               )}
             </Paper>
+            ) : null}
           </Stack>
         </Box>
 

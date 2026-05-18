@@ -34,35 +34,8 @@ async function caseStudyPublicHandler(req: Request, res: Response): Promise<void
       res.status(404).json({ error: 'Case study not found.' });
       return;
     }
-    const currentSlug = String(row.slug ?? slug);
-    let next_slug = '';
-    let previous_slug = '';
-    try {
-      const slugs = await pool.query(
-        `SELECT slug FROM case_studies WHERE is_published = 1 ORDER BY id ASC`
-      );
-      const slugList = slugs.rows
-        .map((r) => String(r.slug ?? '').trim())
-        .filter((s) => s !== '');
-      if (slugList.length) {
-        let idx = slugList.indexOf(currentSlug);
-        if (idx < 0) idx = slugList.indexOf(slug);
-        if (idx >= 0) {
-          const nextIdx = (idx + 1) % slugList.length;
-          const prevIdx = (idx - 1 + slugList.length) % slugList.length;
-          const nextSlug = slugList[nextIdx] ?? '';
-          const prevSlug = slugList[prevIdx] ?? '';
-          if (nextSlug && nextSlug !== currentSlug) next_slug = nextSlug;
-          if (prevSlug && prevSlug !== currentSlug) previous_slug = prevSlug;
-        }
-      }
-    } catch {
-      /* ignore */
-    }
     if (!String(row.book_call_url ?? '').trim()) row.book_call_url = '/contact';
     row.year = row.year != null ? Number(row.year) : null;
-    row.next_slug = next_slug;
-    row.previous_slug = previous_slug;
     row.gallery = [] as unknown[];
 
     try {

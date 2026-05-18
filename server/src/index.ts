@@ -41,7 +41,8 @@ app.use((_req, res) => {
   res.json({ error: 'Not found.' });
 });
 
-app.listen(config.port, () => {
-  console.info(`Kamaan API (PostgreSQL) at http://127.0.0.1:${config.port}`);
+app.listen(config.port, config.listenHost, () => {
+  const host = config.listenHost === '0.0.0.0' ? '0.0.0.0 (all interfaces)' : config.listenHost;
+  console.info(`Kamaan API (PostgreSQL) on ${host} port ${config.port}`);
   console.info(`Media root: ${config.mediaRoot}`);
 });

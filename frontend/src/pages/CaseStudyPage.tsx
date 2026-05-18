@@ -113,7 +113,7 @@ export function CaseStudyPage() {
         if (cancelled) return;
         await loadScript('https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js');
         if (cancelled) return;
-        await loadScript('/js/spotlight-track.js');
+        await loadScript('/js/spotlight-track.js?v=5');
         if (cancelled) return;
         await loadScript(`/js/case-study.js?cb=${Date.now()}`);
         if (cancelled) return;

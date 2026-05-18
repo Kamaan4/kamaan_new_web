@@ -1,33 +1,122 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useId, useState } from 'react';
 
 export function SiteNav() {
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
+
+  const close = () => setMenuOpen(false);
+
   return (
-    <nav>
-      <Link to="/" className="nav-logo">
-        Kamaan
-      </Link>
-      <ul className="nav-links">
-        <li>
-          <Link to="/works">Works</Link>
-        </li>
-        <li>
-          <Link to="/services">Services</Link>
-        </li>
-        <li>
-          <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined}>
-            Blog
-          </Link>
-        </li>
-        <li>
-          <Link to="/contact" className="nav-cta">
-            Get started →
-          </Link>
-        </li>
-        <li>
-          <Link to="/billing/">Workspace</Link>
-        </li>
-      </ul>
+    <nav className="site-nav" aria-label="Main">
+      <button
+        type="button"
+        className={`nav-mobile-backdrop${menuOpen ? ' is-open' : ''}`}
+        aria-label="Close menu"
+        tabIndex={menuOpen ? 0 : -1}
+        onClick={close}
+      />
+
+      <div
+        id={menuId}
+        className={`nav-mobile-panel${menuOpen ? ' is-open' : ''}`}
+        aria-hidden={!menuOpen}
+        {...(!menuOpen ? { inert: true as const } : {})}
+      >
+        <ul className="nav-mobile-links">
+          <li>
+            <Link to="/works" onClick={close}>
+              Works
+            </Link>
+          </li>
+          <li>
+            <Link to="/services" onClick={close}>
+              Services
+            </Link>
+          </li>
+          <li>
+            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined} onClick={close}>
+              Blog
+            </Link>
+          </li>
+          <li>
+            <Link
+              to="/team"
+              aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
+              onClick={close}
+            >
+              Team
+            </Link>
+          </li>
+          <li>
+            <Link to="/contact" className="nav-cta nav-mobile-cta" onClick={close}>
+              Get started →
+            </Link>
+          </li>
+        </ul>
+      </div>
+
+      <div className="site-nav-inner">
+        <Link to="/" className="nav-logo" onClick={close}>
+          Kamaan
+        </Link>
+
+        <button
+          type="button"
+          className={`nav-mobile-toggle${menuOpen ? ' is-open' : ''}`}
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <span className="nav-mobile-toggle-bar" aria-hidden />
+          <span className="nav-mobile-toggle-bar" aria-hidden />
+          <span className="nav-mobile-toggle-bar" aria-hidden />
+        </button>
+
+        <ul className="nav-links">
+          <li>
+            <Link to="/works">Works</Link>
+          </li>
+          <li>
+            <Link to="/services">Services</Link>
+          </li>
+          <li>
+            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined}>
+              Blog
+            </Link>
+          </li>
+          <li>
+            <Link to="/team" aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}>
+              Team
+            </Link>
+          </li>
+          <li>
+            <Link to="/contact" className="nav-cta">
+              Get started →
+            </Link>
+          </li>
+        </ul>
+      </div>
     </nav>
   );
 }

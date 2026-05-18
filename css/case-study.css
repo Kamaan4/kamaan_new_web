@@ -113,41 +113,245 @@
 }
 
 .cs-ref-shell.cs-ref-shell--switching {
-  transition: opacity 0.52s cubic-bezier(0.22, 1, 0.2, 1), transform 0.52s cubic-bezier(0.22, 1, 0.2, 1), filter 0.52s ease;
-  opacity: 0.18;
-  transform: scale(0.985) translateY(6px);
-  filter: blur(4px);
+  transition: opacity 0.45s ease, transform 0.45s ease, filter 0.45s ease;
+  opacity: 0.06;
+  transform: scale(0.99);
+  filter: blur(8px);
 }
 
-.case-study-page--case-ref.cs-page-entering .cs-ref-shell {
-  animation: csPageEnter 0.56s cubic-bezier(0.22, 1, 0.2, 1) both;
+.case-study-page--case-ref.cs-page-entering--next .cs-ref-shell {
+  animation: csPageEnterNext 1.08s cubic-bezier(0.16, 1, 0.32, 1) both;
 }
 
-@keyframes csPageEnter {
+.case-study-page--case-ref.cs-page-entering--prev .cs-ref-shell {
+  animation: csPageEnterPrev 1.08s cubic-bezier(0.16, 1, 0.32, 1) both;
+}
+
+@keyframes csPageEnterNext {
   0% {
-    opacity: 0.28;
-    transform: scale(0.988) translateY(8px);
-    filter: blur(5px);
+    opacity: 0.06;
+    transform: perspective(2400px) rotateY(-96deg) translate3d(0, 14px, -160px) scale(0.92);
+    filter: blur(18px) brightness(0.82);
+  }
+  38% {
+    opacity: 0.55;
+    filter: blur(8px) brightness(0.92);
+  }
+  62% {
+    opacity: 0.88;
+    transform: perspective(2400px) rotateY(-18deg) translate3d(0, 4px, -28px) scale(0.988);
+    filter: blur(2.5px) brightness(0.98);
+  }
+  82% {
+    opacity: 0.97;
+    transform: perspective(2400px) rotateY(-4deg) translate3d(0, 1px, -6px) scale(0.997);
+    filter: blur(0.6px);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
-    filter: blur(0);
+    transform: perspective(2400px) rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    filter: blur(0) brightness(1);
   }
 }
 
+@keyframes csPageEnterPrev {
+  0% {
+    opacity: 0.06;
+    transform: perspective(2400px) rotateY(96deg) translate3d(0, 14px, -160px) scale(0.92);
+    filter: blur(18px) brightness(0.82);
+  }
+  38% {
+    opacity: 0.55;
+    filter: blur(8px) brightness(0.92);
+  }
+  62% {
+    opacity: 0.88;
+    transform: perspective(2400px) rotateY(18deg) translate3d(0, 4px, -28px) scale(0.988);
+    filter: blur(2.5px) brightness(0.98);
+  }
+  82% {
+    opacity: 0.97;
+    transform: perspective(2400px) rotateY(4deg) translate3d(0, 1px, -6px) scale(0.997);
+    filter: blur(0.6px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(2400px) rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    filter: blur(0) brightness(1);
+  }
+}
+
+/* Full-viewport 180° flip (two-sided “page”) when changing case study — see js/case-study.js. */
 .cs-page-transition-overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, rgba(10, 10, 10, 0.38), rgba(10, 10, 10, 0.9));
+  visibility: hidden;
   opacity: 0;
-  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.2, 1);
+  transition:
+    opacity 0.32s ease,
+    visibility 0s linear 0.6s;
 }
 
 .cs-page-transition-overlay.is-active {
+  visibility: visible;
   opacity: 1;
+  transition-delay: 0s, 0s;
+}
+
+.cs-page-turn__backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 130% 100% at 50% 42%, rgba(20, 28, 42, 0.35), rgba(4, 4, 8, 0.96));
+  opacity: 0;
+  transition: opacity 0.65s ease;
+}
+
+.cs-page-transition-overlay.is-active .cs-page-turn__backdrop {
+  opacity: 1;
+}
+
+.cs-page-flip__stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: stretch;
+  perspective: clamp(1100px, 125vw, 2800px);
+  perspective-origin: 50% 48%;
+}
+
+.cs-page-flip__pivot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transform-origin: center center;
+  transition: transform 1.02s cubic-bezier(0.52, 0.06, 0.16, 1);
+  will-change: transform;
+}
+
+.cs-page-transition-overlay.cs-page-turn--next.is-active .cs-page-flip__pivot {
+  transform: rotateY(180deg);
+}
+
+.cs-page-transition-overlay.cs-page-turn--prev.is-active .cs-page-flip__pivot {
+  transform: rotateY(-180deg);
+}
+
+.cs-page-flip__face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.cs-page-flip__face--front {
+  transform: rotateY(0deg) translateZ(2px);
+  background:
+    radial-gradient(ellipse 90% 70% at 48% 36%, rgba(255, 255, 255, 0.12), transparent 58%),
+    linear-gradient(168deg, rgba(250, 246, 238, 0.16) 0%, rgba(32, 36, 48, 0.35) 72%, rgba(8, 10, 16, 0.55) 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 50px 120px rgba(0, 0, 0, 0.58);
+}
+
+.cs-page-flip__face--back {
+  transform: rotateY(180deg) translateZ(2px);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(30, 90, 110, 0.12), transparent 55%),
+    linear-gradient(198deg, #040508 0%, #101520 45%, #0a1218 100%);
+  box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.82);
+}
+
+.cs-page-flip__gloss {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.2) 0%, transparent 38%, transparent 62%, rgba(0, 0, 0, 0.15) 100%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.cs-page-flip__arrow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  transform: translateZ(56px);
+  color: rgba(126, 232, 211, 0.95);
+  filter: drop-shadow(0 10px 32px rgba(0, 0, 0, 0.55));
+  opacity: 0.55;
+}
+
+.cs-page-flip__arrow-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cs-page-transition-overlay.cs-page-turn--next.is-active .cs-page-flip__arrow {
+  opacity: 1;
+  animation: csPageFlipArrowNext 1.02s cubic-bezier(0.52, 0.06, 0.16, 1) both;
+}
+
+.cs-page-transition-overlay.cs-page-turn--prev.is-active .cs-page-flip__arrow {
+  opacity: 1;
+  animation: csPageFlipArrowPrev 1.02s cubic-bezier(0.52, 0.06, 0.16, 1) both;
+}
+
+@keyframes csPageFlipArrowNext {
+  0% {
+    transform: translateZ(56px) rotate(0deg);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateZ(56px) rotate(180deg);
+    opacity: 1;
+  }
+}
+
+@keyframes csPageFlipArrowPrev {
+  0% {
+    transform: translateZ(56px) rotate(0deg);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateZ(56px) rotate(-180deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-page-flip__stage {
+    display: none;
+  }
+
+  .cs-page-flip__pivot {
+    transition: none;
+  }
+
+  .cs-page-transition-overlay {
+    transition: opacity 0.22s ease;
+  }
+
+  .case-study-page--case-ref.cs-page-entering--next .cs-ref-shell,
+  .case-study-page--case-ref.cs-page-entering--prev .cs-ref-shell {
+    animation: csPageEnterReduced 0.35s ease both;
+  }
+
+  @keyframes csPageEnterReduced {
+    0% {
+      opacity: 0.35;
+      filter: blur(3px);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0);
+    }
+  }
 }
 
 .cs-ref-water-canvas {
@@ -556,6 +760,21 @@
 
 .case-study-page .blog-spotlight-card.blog-spotlight-card--case .blog-spotlight-card__media img {
   min-height: clamp(240px, 34vh, 400px);
+}
+
+/* Case study gallery: free horizontal flow (no snap fighting wheel momentum). */
+.case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow {
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+}
+
+.case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow .blog-spotlight-card {
+  scroll-snap-align: none;
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.34s ease,
+    filter 0.34s ease,
+    box-shadow 0.34s ease;
 }
 
 @media (max-width: 900px) {

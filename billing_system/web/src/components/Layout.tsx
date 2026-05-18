@@ -44,6 +44,7 @@ import {
   PersonSearch,
   GroupAdd,
   ChevronRight,
+  Security,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -60,6 +61,38 @@ import HomeSidebarPanel from "./HomeSidebarPanel";
 
 const expandedDrawerWidth = 360;
 
+/** Primary nav `key` → permission required to show the item (sidebar). */
+const PRIMARY_NAV_PERMISSION: Record<string, string> = {
+  "task-overview": "tasks.view",
+  "task-kanban": "tasks.kanban",
+  "task-team": "tasks.chat",
+  "task-users": "admin.users",
+  "task-roles": "admin.roles",
+  "task-settings": "settings.company",
+  "bill-quotes": "quotes.view",
+  "bill-drafts": "invoices.view",
+  "bill-invoices": "invoices.view",
+  "bill-products": "products.view",
+  "bill-payment": "bank_accounts.view",
+  "bill-roles": "admin.roles",
+  "bill-settings": "settings.company",
+  "crm-overview": "crm.view",
+  "crm-contacts": "crm.manage",
+  "crm-pipeline": "crm.manage",
+  "crm-clients": "clients.view",
+  "crm-roles": "admin.roles",
+  "crm-settings": "settings.company",
+  "ems-supervise": "ems.supervise",
+  "ems-overview": "ems.view",
+  "ems-shifts": "ems.manage",
+  "ems-calendar": "ems.manage",
+  "ems-hiring": "ems.manage",
+  "ems-team": "tasks.chat",
+  "ems-users": "admin.users",
+  "ems-roles": "admin.roles",
+  "ems-settings": "settings.company",
+};
+
 type PrimaryNavItem = {
   key: string;
   text: string;
@@ -70,7 +103,7 @@ type PrimaryNavItem = {
 const TASK_HOME_RAIL_KEY = "task-home-sidebar-open";
 
 export default function Layout() {
-  const { user, company, logout } = useAuth();
+  const { user, company, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const workspace = workspaceFromPathname(location.pathname);
@@ -101,6 +134,7 @@ export default function Layout() {
     { key: "task-kanban", text: "Kanban", icon: <ViewKanban fontSize="small" />, path: "/app/sales/kanban" },
     { key: "task-team", text: "Team", icon: <People fontSize="small" />, path: "/app/team" },
     { key: "task-users", text: "User accounts", icon: <GroupAdd fontSize="small" />, path: "/app/team/users" },
+    { key: "task-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
@@ -111,6 +145,7 @@ export default function Layout() {
     { key: "bill-invoices", text: "Invoices", icon: <Receipt fontSize="small" />, path: "/app/invoices" },
     { key: "bill-products", text: "Products", icon: <Inventory fontSize="small" />, path: "/app/products" },
     { key: "bill-payment", text: "Payment", icon: <Payment fontSize="small" />, path: "/app/bank-accounts" },
+    { key: "bill-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
     { key: "bill-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "bill-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
@@ -120,6 +155,7 @@ export default function Layout() {
     { key: "crm-contacts", text: "Contacts", icon: <Contacts fontSize="small" />, path: "/app/crm/contacts" },
     { key: "crm-pipeline", text: "Pipeline", icon: <AccountTree fontSize="small" />, path: "/app/crm/pipeline" },
     { key: "crm-clients", text: "Clients", icon: <People fontSize="small" />, path: "/app/crm/clients" },
+    { key: "crm-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
     { key: "crm-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
 
@@ -134,6 +170,7 @@ export default function Layout() {
       { key: "ems-hiring", text: "Hiring pipeline", icon: <PersonSearch fontSize="small" />, path: "/app/ems/hiring" },
       { key: "ems-team", text: "Team", icon: <People fontSize="small" />, path: "/app/team" },
       { key: "ems-users", text: "User accounts", icon: <GroupAdd fontSize="small" />, path: "/app/team/users" },
+      { key: "ems-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
       { key: "ems-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
     ];
     return canEmsSupervise ? all : all.filter((i) => i.key !== "ems-supervise");
@@ -148,9 +185,20 @@ export default function Layout() {
           ? billingFlatNav
           : taskFlatNav;
 
+  const visiblePrimaryNav = React.useMemo(
+    () =>
+      flatNavItems.filter((item) => {
+        const req = PRIMARY_NAV_PERMISSION[item.key];
+        if (!req) return true;
+        return hasPermission(req);
+      }),
+    [flatNavItems, hasPermission]
+  );
+
   const getPrimaryFromPath = (pathname: string, ws: WorkspaceId) => {
     if (ws === "crm") {
       if (pathname.startsWith("/app/settings")) return "crm-settings";
+      if (pathname.startsWith("/app/team/roles")) return "crm-roles";
       if (pathname.startsWith("/app/crm/contacts")) return "crm-contacts";
       if (pathname.startsWith("/app/crm/pipeline")) return "crm-pipeline";
       if (pathname.startsWith("/app/crm/clients")) return "crm-clients";
@@ -160,6 +208,7 @@ export default function Layout() {
     }
     if (ws === "ems") {
       if (pathname.startsWith("/app/settings")) return "ems-settings";
+      if (pathname.startsWith("/app/team/roles")) return "ems-roles";
       if (pathname.startsWith("/app/team/users")) return "ems-users";
       if (pathname.startsWith("/app/team")) return "ems-team";
       if (pathname.startsWith("/app/ems/supervise")) return "ems-supervise";
@@ -171,6 +220,7 @@ export default function Layout() {
     }
     if (ws === "billing") {
       if (pathname.startsWith("/app/settings")) return "bill-settings";
+      if (pathname.startsWith("/app/team/roles")) return "bill-roles";
       if (pathname.startsWith("/app/quotes")) return "bill-quotes";
       if (pathname.startsWith("/app/drafts")) return "bill-drafts";
       if (pathname.startsWith("/app/invoices")) return "bill-invoices";
@@ -179,6 +229,7 @@ export default function Layout() {
       return "bill-invoices";
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
+    if (pathname.startsWith("/app/team/roles")) return "task-roles";
     if (pathname.startsWith("/app/team/users")) return "task-users";
     if (pathname.startsWith("/app/team")) return "task-team";
     if (pathname.startsWith("/app/dashboard") || pathname.startsWith("/app/tasks/") || pathname.startsWith("/app/crm/tasks")) return "task-overview";
@@ -298,7 +349,7 @@ export default function Layout() {
       <Box sx={{ flex: 1, overflowY: "auto", py: 1.25, px: 1, display: "flex", minHeight: 0 }}>
         <Box sx={{ flex: 1, minWidth: 0, borderRadius: 2, bgcolor: sidebarPanelBg, p: 1 }}>
           <List dense sx={{ py: 0 }}>
-            {flatNavItems.map((item) => {
+            {visiblePrimaryNav.map((item) => {
               const isActive = activePrimary === item.key;
               return (
                 <ListItemButton

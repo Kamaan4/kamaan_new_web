@@ -1,6 +1,6 @@
 /**
  * Horizontal spotlight track — shared by blog hero and case study gallery.
- * Same behavior as the original blog spotlight (wheel lerp, drag, snap, prev/next).
+ * Blog: wheel lerp toward target + scroll-snap. Case study (horizontalFlow): momentum + no snap.
  */
 (function (global) {
   'use strict';
@@ -17,6 +17,48 @@
       return;
     }
 
+    /**
+     * activeIndex / scrollToIndex must use the same coordinate system as scrollLeft (layout scroll range).
+     * - offsetParent must be this track (.blog-spotlight__track is position: relative).
+     * - Do not use getBoundingClientRect() for card X/width: cards use transform: scale(), so visual rects
+     *   disagree with layout offsets and break prev/next disabled state.
+     */
+    function trackScrollMetrics() {
+      return { sl: trackEl.scrollLeft, cw: trackEl.clientWidth };
+    }
+
+    function cardContentCenterX(card) {
+      return card.offsetLeft + card.offsetWidth * 0.5;
+    }
+
+    /** Stop wheel lerp / momentum rAF so scrollTo / button nav is not overwritten every frame. */
+    function stopWheelAnimation() {
+      var st = trackEl._kamaanWheelState;
+      if (!st) return;
+      if (st.raf) {
+        window.cancelAnimationFrame(st.raf);
+        st.raf = 0;
+      }
+      st.vel = 0;
+      st.target = trackEl.scrollLeft;
+    }
+
+    trackEl._kamaanUseHorizontalFlow = !!opts.horizontalFlow;
+    if (opts.horizontalFlow) {
+      trackEl.classList.add('blog-spotlight__track--smooth-flow');
+    } else {
+      trackEl.classList.remove('blog-spotlight__track--smooth-flow');
+    }
+    if (trackEl._kamaanWheelState) {
+      var wsClear = trackEl._kamaanWheelState;
+      if (wsClear.raf) {
+        window.cancelAnimationFrame(wsClear.raf);
+        wsClear.raf = 0;
+      }
+      wsClear.vel = 0;
+      wsClear.target = trackEl.scrollLeft;
+    }
+
     function centerPadding() {
       var first = cards[0];
       if (!first) return;
@@ -25,15 +67,67 @@
       trackEl.style.paddingRight = pad + 'px';
     }
 
-    function activeIndex() {
-      var centerX = trackEl.scrollLeft + trackEl.clientWidth / 2;
-      var idx = 0;
-      var best = Infinity;
+    /** Left-align first card with gutter; keep a sliver of the next card visible (blog hero). */
+    function startAlignPadding() {
+      var first = cards[0];
+      if (!first) return;
+      var cw = trackEl.clientWidth;
+      var cardW = first.getBoundingClientRect().width;
+      var leftGutter = Math.max(18, Math.min(64, Math.round(cw * 0.048)));
+      var rightPeek = Math.max(56, Math.round(cw * 0.1));
+      var rightPad = Math.max(leftGutter, cw - cardW - leftGutter - rightPeek);
+      trackEl.style.paddingLeft = leftGutter + 'px';
+      trackEl.style.paddingRight = rightPad + 'px';
+    }
+
+    function applyTrackPadding() {
+      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
+        startAlignPadding();
+      } else {
+        centerPadding();
+      }
+    }
+
+    /** For left-aligned blog hero, “focus” sits on the leading card; centered mode uses viewport middle. */
+    function spotlightFocusX(m) {
+      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
+        var first = cards[0];
+        var fw = first ? first.offsetWidth : m.cw * 0.88;
+        return m.sl + Math.min(m.cw * 0.34, Math.max(160, fw * 0.36));
+      }
+      return m.sl + m.cw / 2;
+    }
+
+    function activeIndex(mOpt) {
+      var m = mOpt || trackScrollMetrics();
+      var idx;
       var i;
+      /* Start-aligned strip: index from scroll position vs each card's scroll target (same as scrollToIndex).
+       * The old "focus X vs card center" metric disagreed with max scroll / padding and kept ← disabled. */
+      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
+        var lg = parseFloat(trackEl.style.paddingLeft) || 18;
+        var sl = m.sl;
+        var bestDist = Infinity;
+        for (i = 0; i < cards.length; i++) {
+          var ideal = cards[i].offsetLeft - lg;
+          var dist = Math.abs(sl - ideal);
+          if (dist < bestDist) bestDist = dist;
+        }
+        idx = 0;
+        var slack = 16;
+        for (i = 0; i < cards.length; i++) {
+          var ideal2 = cards[i].offsetLeft - lg;
+          var dist2 = Math.abs(sl - ideal2);
+          if (dist2 <= bestDist + slack) idx = i;
+        }
+        return idx;
+      }
+      var focus = spotlightFocusX(m);
+      idx = 0;
+      var best = Infinity;
       for (i = 0; i < cards.length; i++) {
-        var c = cards[i];
-        var x = c.offsetLeft + c.offsetWidth / 2;
-        var d = Math.abs(x - centerX);
+        var x = cardContentCenterX(cards[i]);
+        var d = Math.abs(x - focus);
         if (d < best) {
           best = d;
           idx = i;
@@ -43,9 +137,19 @@
     }
 
     function scrollToIndex(index, behavior) {
+      stopWheelAnimation();
       var safeIndex = Math.max(0, Math.min(index, cards.length - 1));
       var card = cards[safeIndex];
-      var target = card.offsetLeft - (trackEl.clientWidth - card.offsetWidth) / 2;
+      var left = card.offsetLeft;
+      var w = card.offsetWidth;
+      var cw = trackEl.clientWidth;
+      var target;
+      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
+        var lg = parseFloat(trackEl.style.paddingLeft) || 18;
+        target = left - lg;
+      } else {
+        target = left - (cw - w) / 2;
+      }
       trackEl.scrollTo({ left: Math.max(0, target), behavior: behavior || 'smooth' });
     }
 
@@ -84,34 +188,49 @@
     }
 
     function updateDepthAndButtons() {
-      var centerX = trackEl.scrollLeft + trackEl.clientWidth / 2;
-      var maxDistance = trackEl.clientWidth * 0.46;
+      var m = trackScrollMetrics();
+      var focus = spotlightFocusX(m);
+      var startAlign = trackEl.getAttribute('data-spotlight-align') === 'start';
+      var maxDistance = m.cw * (startAlign ? 0.52 : 0.46);
+      var innerRatio = startAlign ? 0.4 : 0.34;
       var i;
       for (i = 0; i < cards.length; i++) {
         var c = cards[i];
-        var x = c.offsetLeft + c.offsetWidth / 2;
-        var d = Math.abs(x - centerX);
+        var x = cardContentCenterX(c);
+        var d = Math.abs(x - focus);
         c.classList.remove('is-center', 'is-near');
-        if (d <= maxDistance * 0.34) {
+        if (d <= maxDistance * innerRatio) {
           c.classList.add('is-center');
         } else if (d <= maxDistance) {
           c.classList.add('is-near');
         }
       }
 
-      var idx = activeIndex();
+      var idx = activeIndex(m);
       if (prevBtn) prevBtn.disabled = idx <= 0;
       if (nextBtn) nextBtn.disabled = idx >= cards.length - 1;
+      try {
+        if (typeof CustomEvent !== 'undefined') {
+          trackEl.dispatchEvent(
+            new CustomEvent('kamaan-spotlight-index', {
+              bubbles: false,
+              detail: { index: idx, total: cards.length },
+            })
+          );
+        }
+      } catch (ignore) {
+        /* ignore */
+      }
     }
 
     if (prevBtn) {
       prevBtn.onclick = function () {
-        scrollToIndex(activeIndex() - 1, 'smooth');
+        scrollToIndex(activeIndex() - 1, 'auto');
       };
     }
     if (nextBtn) {
       nextBtn.onclick = function () {
-        scrollToIndex(activeIndex() + 1, 'smooth');
+        scrollToIndex(activeIndex() + 1, 'auto');
       };
     }
 
@@ -152,35 +271,53 @@
       var moved = false;
       var startX = 0;
       var startLeft = 0;
+      var activePointerId = null;
 
-      trackEl.addEventListener('mousedown', function (e) {
-        isHovering = false;
-        clearHoverAdvanceTimer();
-        isDown = true;
-        moved = false;
-        startX = e.clientX;
-        startLeft = trackEl.scrollLeft;
-        trackEl.classList.add('is-dragging');
-      });
-
-      window.addEventListener('mousemove', function (e) {
+      function endDrag(e) {
         if (!isDown) return;
-        var dx = e.clientX - startX;
-        if (Math.abs(dx) > 4) moved = true;
-        trackEl.scrollLeft = startLeft - dx;
-      });
-
-      window.addEventListener('mouseup', function () {
-        if (!isDown) return;
+        if (activePointerId != null && e && e.pointerId !== activePointerId) return;
         isDown = false;
+        activePointerId = null;
         trackEl.classList.remove('is-dragging');
-      });
+        if (e && e.pointerId != null) {
+          try {
+            trackEl.releasePointerCapture(e.pointerId);
+          } catch (ignore) {}
+        }
+      }
 
-      trackEl.addEventListener('mouseleave', function () {
-        if (!isDown) return;
-        isDown = false;
-        trackEl.classList.remove('is-dragging');
-      });
+      trackEl.addEventListener(
+        'pointerdown',
+        function (e) {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          isHovering = false;
+          clearHoverAdvanceTimer();
+          isDown = true;
+          moved = false;
+          startX = e.clientX;
+          startLeft = trackEl.scrollLeft;
+          activePointerId = e.pointerId;
+          trackEl.classList.add('is-dragging');
+          try {
+            trackEl.setPointerCapture(e.pointerId);
+          } catch (ignore) {}
+        },
+        { passive: true }
+      );
+
+      trackEl.addEventListener(
+        'pointermove',
+        function (e) {
+          if (!isDown || e.pointerId !== activePointerId) return;
+          var dx = e.clientX - startX;
+          if (Math.abs(dx) > 4) moved = true;
+          trackEl.scrollLeft = startLeft - dx;
+        },
+        { passive: true }
+      );
+
+      trackEl.addEventListener('pointerup', endDrag);
+      trackEl.addEventListener('pointercancel', endDrag);
 
       trackEl.addEventListener(
         'click',
@@ -198,18 +335,39 @@
     }
 
     if (!trackEl._kamaanWheelBound) {
-      var wheelTarget = trackEl.scrollLeft;
-      var wheelAnim = 0;
+      trackEl._kamaanWheelState = { target: trackEl.scrollLeft, vel: 0, raf: 0 };
 
-      function runWheelAnim() {
-        var diff = wheelTarget - trackEl.scrollLeft;
+      function runWheelLerp() {
+        var st = trackEl._kamaanWheelState;
+        var diff = st.target - trackEl.scrollLeft;
         if (Math.abs(diff) < 0.6) {
-          trackEl.scrollLeft = wheelTarget;
-          wheelAnim = 0;
+          trackEl.scrollLeft = st.target;
+          st.raf = 0;
           return;
         }
         trackEl.scrollLeft += diff * 0.18;
-        wheelAnim = window.requestAnimationFrame(runWheelAnim);
+        st.raf = window.requestAnimationFrame(runWheelLerp);
+      }
+
+      function runWheelMomentum() {
+        var st = trackEl._kamaanWheelState;
+        var maxLeft = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+        if (Math.abs(st.vel) < 0.065) {
+          st.vel = 0;
+          st.raf = 0;
+          return;
+        }
+        var next = trackEl.scrollLeft + st.vel;
+        if (next <= 0) {
+          next = 0;
+          st.vel *= 0.52;
+        } else if (next >= maxLeft) {
+          next = maxLeft;
+          st.vel *= 0.52;
+        }
+        trackEl.scrollLeft = next;
+        st.vel *= 0.948;
+        st.raf = window.requestAnimationFrame(runWheelMomentum);
       }
 
       trackEl.addEventListener(
@@ -250,12 +408,40 @@
             }
           }
           e.preventDefault();
-          wheelTarget += delta * 1.15;
-          var maxLeft = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
-          if (wheelTarget < 0) wheelTarget = 0;
-          if (wheelTarget > maxLeft) wheelTarget = maxLeft;
-          if (!wheelAnim) {
-            wheelAnim = window.requestAnimationFrame(runWheelAnim);
+
+          var st = trackEl._kamaanWheelState;
+          var reduceMotion = false;
+          try {
+            reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          } catch (ignore) {
+            /* ignore */
+          }
+          var useFlow = !!trackEl._kamaanUseHorizontalFlow && !reduceMotion;
+
+          if (useFlow) {
+            // Normalize line/page deltas; keep gains modest so scroll feels slow and controlled.
+            var d = delta;
+            if (e.deltaMode === 1) {
+              d *= 34;
+            } else if (e.deltaMode === 2) {
+              d *= Math.max(320, trackEl.clientWidth * 0.85);
+            }
+            var impulse = d * 0.44;
+            if (impulse > 36) impulse = 36;
+            if (impulse < -36) impulse = -36;
+            st.vel = st.vel * 0.82 + impulse;
+            if (st.vel > 78) st.vel = 78;
+            if (st.vel < -78) st.vel = -78;
+            if (!st.raf) {
+              st.raf = window.requestAnimationFrame(runWheelMomentum);
+            }
+          } else {
+            st.target += delta * 1.15;
+            if (st.target < 0) st.target = 0;
+            if (st.target > maxLeftNow) st.target = maxLeftNow;
+            if (!st.raf) {
+              st.raf = window.requestAnimationFrame(runWheelLerp);
+            }
           }
         },
         { passive: false }
@@ -263,15 +449,31 @@
       trackEl._kamaanWheelBound = true;
     }
 
+    trackEl._kamaanSpotlightStep = function (dir) {
+      var d = Number(dir) || 0;
+      stopWheelAnimation();
+      scrollToIndex(activeIndex() + d, 'auto');
+    };
+
     trackEl._kamaanUpdateDepthAndButtons = updateDepthAndButtons;
     trackEl._kamaanReflow = function () {
-      centerPadding();
+      applyTrackPadding();
       updateDepthAndButtons();
     };
 
-    centerPadding();
+    applyTrackPadding();
     scrollToIndex(0, 'auto');
     updateDepthAndButtons();
+
+    if (trackEl._kamaanWheelState) {
+      var wsEnd = trackEl._kamaanWheelState;
+      if (wsEnd.raf) {
+        window.cancelAnimationFrame(wsEnd.raf);
+        wsEnd.raf = 0;
+      }
+      wsEnd.vel = 0;
+      wsEnd.target = trackEl.scrollLeft;
+    }
   }
 
   global.kamaanSetupSpotlightTrack = setupSpotlight;

@@ -10,8 +10,10 @@ import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
 function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/case-study')) return true;
   if (pathname === '/booking') return true;
+  if (pathname.startsWith('/team/founder')) return true;
   if (pathname.startsWith('/admin')) return true;
   if (pathname.startsWith('/blog')) return true;
+  if (/^\/services\/[^/]+\/[^/]+$/.test(pathname)) return true;
   return false;
 }
 
@@ -54,7 +56,7 @@ export function RootLayout() {
     <>
       <SiteNav />
       <Outlet />
-      <DynamicFooter />
+      {pathname.startsWith('/team/founder') ? null : <DynamicFooter />}
       <BottomNav />
     </>
   );

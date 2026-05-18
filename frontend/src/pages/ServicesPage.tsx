@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import servicesMainHtml from '@/markup/services-main.html?raw';
-import { loadScript } from '@/lib/loadScript';
+import { renderConfessionsIntoMarquee } from '@/lib/confessionReviewsStore';
 
 export function ServicesPage() {
   usePurgeSpaScrollOnUnmount();
@@ -12,17 +12,8 @@ export function ServicesPage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    loadScript('/js/confession-reviews-store.js')
-      .then(() => {
-        if (cancelled) return;
-        const el = document.getElementById('client-confessions-marquee');
-        if (el && window.KamaanConfessions) window.KamaanConfessions.renderIntoMarquee(el as HTMLElement);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    const el = document.getElementById('client-confessions-marquee');
+    if (el) renderConfessionsIntoMarquee(el as HTMLElement);
   }, []);
 
   return (

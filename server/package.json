@@ -6,7 +6,8 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "build": "tsc",
-    "migrate": "tsx src/migrate.ts"
+    "migrate": "tsx src/migrate.ts",
+    "seed:works-orbit": "tsx scripts/seed-works-orbit.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

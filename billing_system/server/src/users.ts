@@ -49,6 +49,7 @@ router.get("/users", requireAuth, async (req: Request, res: Response) => {
         teamMemberships: {
           include: { team: { select: { id: true, name: true } } },
         },
+        companyCustomRole: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -60,6 +61,8 @@ router.get("/users", requireAuth, async (req: Request, res: Response) => {
         name: u.name,
         email: u.email,
         role: u.role,
+        companyCustomRoleId: u.companyCustomRoleId,
+        companyCustomRole: u.companyCustomRole,
         createdAt: u.createdAt,
         createdByAdmin: u.createdByAdmin
           ? {
@@ -136,6 +139,7 @@ router.post("/users", requireAuth, async (req: Request, res: Response) => {
       name: created.name,
       email: created.email,
       role: created.role,
+      companyCustomRoleId: created.companyCustomRoleId,
       createdByAdmin: {
         id: authUser.id,
         displayId: getUserDisplayId(authUser.id),
@@ -147,6 +151,78 @@ router.post("/users", requireAuth, async (req: Request, res: Response) => {
       return res.status(409).json({ message: "Email already in use" });
     }
     res.status(500).json({ message: "Failed to create user" });
+  }
+});
+
+router.patch("/users/:id", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const authUser: any = (req as any).user;
+    if (!isAdminOrOwner(authUser.role)) {
+      return res.status(403).json({ message: "Only Admin/Superadmin can update users" });
+    }
+
+    const id = req.params.id;
+    if (!id) {
+      return res.status(400).json({ message: "id is required" });
+    }
+
+    const target = await prisma.user.findFirst({
+      where: { id, companyId: authUser.companyId },
+      select: { id: true, role: true },
+    });
+    if (!target) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(req.body || {}, "companyCustomRoleId")) {
+      return res.status(400).json({ message: "companyCustomRoleId is required (null to clear)" });
+    }
+
+    const rawRoleId = (req.body as any).companyCustomRoleId;
+    if (rawRoleId !== null && typeof rawRoleId !== "string") {
+      return res.status(400).json({ message: "companyCustomRoleId must be a string id or null" });
+    }
+
+    if (target.role !== "USER" && rawRoleId != null) {
+      return res.status(400).json({ message: "Custom roles can only be assigned to USER accounts" });
+    }
+
+    if (rawRoleId === null) {
+      await prisma.user.update({
+        where: { id: target.id },
+        data: { companyCustomRoleId: null },
+      });
+    } else {
+      const cr = await prisma.companyCustomRole.findFirst({
+        where: { id: rawRoleId, companyId: authUser.companyId },
+        select: { id: true },
+      });
+      if (!cr) {
+        return res.status(404).json({ message: "Role not found in your company" });
+      }
+      await prisma.user.update({
+        where: { id: target.id },
+        data: { companyCustomRoleId: cr.id },
+      });
+    }
+
+    const updated = await prisma.user.findUnique({
+      where: { id: target.id },
+      include: { companyCustomRole: { select: { id: true, name: true } } },
+    });
+
+    res.json({
+      id: updated!.id,
+      displayId: getUserDisplayId(updated!.id),
+      name: updated!.name,
+      email: updated!.email,
+      role: updated!.role,
+      companyCustomRoleId: updated!.companyCustomRoleId,
+      companyCustomRole: updated!.companyCustomRole,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update user" });
   }
 });
 

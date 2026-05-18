@@ -387,6 +387,20 @@ async function uploadWorksMedia(file: Express.Multer.File): Promise<string> {
   return writeMediaFile('works', filename, file.buffer);
 }
 
+/** Multipart / qs may send duplicate keys as an array; `Number([a,b])` is NaN. */
+function parsePositiveIntField(v: unknown): number {
+  if (v == null) return 0;
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const n = Number(String(x).trim());
+      if (Number.isInteger(n) && n > 0) return n;
+    }
+    return 0;
+  }
+  const n = Number(String(v).trim());
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
 async function worksProjectsHandler(req: Request, res: Response): Promise<void> {
   applyJsonCors(res, 'GET, POST, PUT, DELETE, OPTIONS', 'Content-Type, Authorization');
   if (handleOptions(req, res, 'GET, POST, PUT, DELETE, OPTIONS')) return;
@@ -477,13 +491,16 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
     }
 
     if (action === 'add-block') {
-      const projectId = Number(body.project_id);
+      const projectId = parsePositiveIntField(body.project_id);
       let mediaType = String(body.media_type ?? 'image').trim();
       let layoutType = String(body.layout_type ?? 'short').trim();
       const caption = String(body.caption ?? '').trim();
       const sortOrder = Number(body.sort_order ?? 0);
-      if (!projectId || projectId <= 0) {
-        res.status(400).json({ error: 'Valid project_id required.' });
+      if (!projectId) {
+        res.status(400).json({
+          error:
+            'Valid project_id required. In Works portfolio, choose a project in “Case study / project”, then add the media block.',
+        });
         return;
       }
       if (mediaType !== 'image' && mediaType !== 'video') mediaType = 'image';

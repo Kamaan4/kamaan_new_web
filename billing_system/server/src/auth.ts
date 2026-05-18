@@ -2,8 +2,8 @@ import { Router, Request, Response, NextFunction } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import prisma from "./prisma";
-import { getUserDisplayId } from "./user-display-id";
 import { verifyGoogleIdToken } from "./google-auth";
+import { buildAuthSessionForUserId } from "./auth-session";
 
 const router = Router();
 
@@ -51,6 +51,19 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     return res.status(401).json({ message: "Invalid token" });
   }
 }
+
+router.get("/me", requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const session = await buildAuthSessionForUserId(req.user!.id);
+    if (!session) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    res.json(session);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load session" });
+  }
+});
 
 // POST /api/auth/signup
 router.post("/signup", async (req: Request, res: Response) => {
@@ -115,17 +128,11 @@ router.post("/signup", async (req: Request, res: Response) => {
       email: user.email,
     });
 
-    res.status(201).json({
-      token,
-      user: {
-        id: user.id,
-        displayId: getUserDisplayId(user.id),
-        email: user.email,
-        name: user.name ?? undefined,
-        role: user.role,
-      },
-      company,
-    });
+    const session = await buildAuthSessionForUserId(user.id);
+    if (!session) {
+      return res.status(500).json({ message: "Failed to build session" });
+    }
+    res.status(201).json({ token, ...session });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Signup failed" });
@@ -161,17 +168,11 @@ router.post("/login", async (req: Request, res: Response) => {
       email: user.email,
     });
 
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        displayId: getUserDisplayId(user.id),
-        email: user.email,
-        name: user.name ?? undefined,
-        role: user.role,
-      },
-      company: user.company,
-    });
+    const session = await buildAuthSessionForUserId(user.id);
+    if (!session) {
+      return res.status(500).json({ message: "Failed to build session" });
+    }
+    res.json({ token, ...session });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Login failed" });
@@ -245,18 +246,11 @@ router.post("/google/signup", async (req: Request, res: Response) => {
       email: user.email,
     });
 
-    const fullCompany = await prisma.company.findUnique({ where: { id: company.id } });
-    res.status(201).json({
-      token,
-      user: {
-        id: user.id,
-        displayId: getUserDisplayId(user.id),
-        email: user.email,
-        name: user.name ?? undefined,
-        role: user.role,
-      },
-      company: fullCompany,
-    });
+    const session = await buildAuthSessionForUserId(user.id);
+    if (!session) {
+      return res.status(500).json({ message: "Failed to build session" });
+    }
+    res.status(201).json({ token, ...session });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Google signup failed" });
@@ -313,22 +307,11 @@ router.post("/google/login", async (req: Request, res: Response) => {
       email: user.email,
     });
 
-    const company = user.company;
-    if (!company) {
-      return res.status(500).json({ message: "User has no company" });
+    const session = await buildAuthSessionForUserId(user.id);
+    if (!session) {
+      return res.status(500).json({ message: "Failed to build session" });
     }
-
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        displayId: getUserDisplayId(user.id),
-        email: user.email,
-        name: user.name ?? undefined,
-        role: user.role,
-      },
-      company,
-    });
+    res.json({ token, ...session });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Google login failed" });

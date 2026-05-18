@@ -9,3 +9,7 @@ dist/
 
 # Uploaded images (logo, signature)
 uploads/
+
+# One-time bootstrap SQL
+prisma/.bootstrap-generated.sql
+

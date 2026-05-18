@@ -76,6 +76,7 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  me: () => apiRequest<{ user: any; company: any }>('/auth/me'),
 };
 
 // Clients endpoints
@@ -442,6 +443,30 @@ export const usersApi = {
     apiRequest<any>('/users', {
       method: 'POST',
       body: JSON.stringify(data),
+    }),
+  patch: (id: string, data: { companyCustomRoleId: string | null }) =>
+    apiRequest<any>(`/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+};
+
+export const companyRolesApi = {
+  catalog: () => apiRequest<Array<{ key: string; label: string; group: string }>>('/company-custom-roles/catalog'),
+  list: () => apiRequest<any[]>('/company-custom-roles'),
+  create: (data: { name: string; description?: string; permissionKeys: string[] }) =>
+    apiRequest<any>('/company-custom-roles', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: { name?: string; description?: string | null; permissionKeys?: string[] }) =>
+    apiRequest<any>(`/company-custom-roles/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) =>
+    apiRequest<void>(`/company-custom-roles/${id}`, {
+      method: 'DELETE',
     }),
 };
 

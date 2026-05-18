@@ -2,11 +2,239 @@ import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
+import { apiFetch, type WorksProject } from '@/lib/api';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 
-const DEFAULT_WEARABLE_LINE = 'So portable,';
+const ORBIT_CARD_COUNT = 10;
+
+/**
+ * See more orbit: **client logos only** when `SEE_MORE_LOGO_COUNT` is greater than 0.
+ * Dev/prod URLs are `/media/...` — Vite serves **`media/` at the repository root**. Filenames must match exactly.
+ *
+ * Files are expected as **`Logo-01 (1).svg` … `Logo-NN (1).svg`** (two-digit index, space, Windows-style `(1)` before the extension).
+ * Tweak `SEE_MORE_LOGO_BEFORE_EXT` if your copy omits the space (`'(1)'`) or uses another suffix.
+ *
+ * Use **one orbit tile per file** (`SEE_MORE_LOGO_COUNT` tiles).
+ *
+ * **Dentaria + Crest:** set `SEE_MORE_LOGO_INDEX_DENTARIA` / `SEE_MORE_LOGO_INDEX_CREST` (1-based logo index, same as the `NN` in `Logo-NN`).
+ * They are placed in **consecutive** orbit slots first (`[Dentaria, Crest, …others]`) so no third logo sits between them
+ * (the old “min/max + move middle” logic could still leave another file between the two on the ring).
+ *
+ * Override the whole ring with `SEE_MORE_LOGO_SLOT_ORDER` (length = count, permutation of `1…N`), or set
+ * `SEE_MORE_LOGO_COUNT` to `0` for portfolio thumbnails + wearable fallbacks.
+ */
+const SEE_MORE_LOGO_COUNT = 9;
+/** Optional subfolder under repo `media/`, e.g. `clients/` → `/media/clients/Logo-01 (1).svg` */
+const SEE_MORE_LOGO_PREFIX = '';
+/** File extension for orbit logos (`png`, `webp`, `svg`, …). */
+const SEE_MORE_LOGO_EXT = 'svg';
+/**
+ * Inserted after `Logo-NN` and before `.<ext>`, e.g. `' (1)'` → `Logo-03 (1).svg`.
+ */
+const SEE_MORE_LOGO_BEFORE_EXT = ' (1)';
+/**
+ * 1-based indices for `Logo-NN…` that must sit **next to each other** on the ring (no other logo between them
+ * on the short arc). They are emitted first as `[first, second, …rest]` so slot 0 and slot 1 are always that pair.
+ * Set either to `0` to skip and use `SEE_MORE_LOGO_SLOT_ORDER` or natural `1…N`.
+ */
+const SEE_MORE_LOGO_INDEX_DENTARIA = 4;
+const SEE_MORE_LOGO_INDEX_CREST = 5;
+/**
+ * Full clockwise slot order; when set, must be length `SEE_MORE_LOGO_COUNT` and ignored if invalid.
+ * When `null`, order is built from the Dentaria/Crest pair above (or plain `1…N` if either index is `0`).
+ */
+const SEE_MORE_LOGO_SLOT_ORDER: readonly number[] | null = null;
+
+function seeMoreLogoUrl(index1Based: number): string {
+  const ext = SEE_MORE_LOGO_EXT.replace(/^\./, '');
+  const nn = String(index1Based).padStart(2, '0');
+  const filename = `Logo-${nn}${SEE_MORE_LOGO_BEFORE_EXT}.${ext}`;
+  const prefix = SEE_MORE_LOGO_PREFIX.replace(/^\/+|\/+$/g, '');
+  const pathRest = prefix ? `${prefix}/${filename}` : filename;
+  const encoded = pathRest.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+  return `/media/${encoded}`;
+}
+
+function defaultSeeMoreLogoSlotOrder(): number[] {
+  return Array.from({ length: SEE_MORE_LOGO_COUNT }, (_, i) => i + 1);
+}
+
+/**
+ * `first` and `second` are placed in orbit slots **0 and 1** (always neighbours on the circle). Remaining logos
+ * follow in ascending numeric order so the rest of the ring stays predictable.
+ */
+function seeMoreLogoOrderPairLeading(n: number, first: number, second: number): number[] {
+  if (n < 1 || first < 1 || second < 1 || first > n || second > n || first === second) {
+    return defaultSeeMoreLogoSlotOrder();
+  }
+  const others = Array.from({ length: n }, (_, i) => i + 1).filter((x) => x !== first && x !== second);
+  others.sort((a, b) => a - b);
+  return [first, second, ...others];
+}
+
+function resolvedSeeMoreLogoSlotOrder(): number[] {
+  const n = SEE_MORE_LOGO_COUNT;
+  const seq = SEE_MORE_LOGO_SLOT_ORDER;
+  if (seq && seq.length === n) {
+    const ok = seq.every((v) => Number.isInteger(v) && v >= 1 && v <= n);
+    if (ok) return [...seq];
+  }
+  if (
+    SEE_MORE_LOGO_INDEX_DENTARIA > 0 &&
+    SEE_MORE_LOGO_INDEX_CREST > 0 &&
+    SEE_MORE_LOGO_INDEX_DENTARIA <= n &&
+    SEE_MORE_LOGO_INDEX_CREST <= n
+  ) {
+    return seeMoreLogoOrderPairLeading(n, SEE_MORE_LOGO_INDEX_DENTARIA, SEE_MORE_LOGO_INDEX_CREST);
+  }
+  return defaultSeeMoreLogoSlotOrder();
+}
+
+/**
+ * Trust by Founders — fan strip: each slot is an image or a looping video.
+ * `file` must match the filename on disk exactly (spaces OK — URL-encoded automatically).
+ * Prefer repo-root **`media/`** next to `frontend/` (Vite serves it at `/media/…`); `frontend/public/media/` also works.
+ */
+type TrustedFounderFanItem =
+  | { kind: 'image'; src: string; alt: string }
+  | { kind: 'video'; file: string; title: string };
+
+function mediaFileUrl(file: string): string {
+  return `/media/${encodeURIComponent(file)}`;
+}
+
+/**
+ * Fan strip: many browsers ignore or stall `autoplay` on several `<video>`s at once when `preload` is light.
+ * Observe the card and call `play()` when it enters view; load full media so the first frame appears.
+ */
+function TrustedFounderFanVideo({ file, title }: { file: string; title: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+
+    const tryPlay = () => {
+      void video.play().catch(() => {
+        /* Autoplay policy or missing codec — keep controls-free look; hover/focus still shows the card */
+      });
+    };
+
+    const host = video.closest('.stacked-card.social-fan__card');
+    const io =
+      typeof IntersectionObserver !== 'undefined' && host
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const e of entries) {
+                if (e.isIntersecting) tryPlay();
+              }
+            },
+            { threshold: 0.06, rootMargin: '0px 0px 12% 0px' }
+          )
+        : null;
+    if (host && io) io.observe(host);
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tryPlay();
+    };
+
+    video.addEventListener('loadeddata', tryPlay);
+    video.addEventListener('canplay', tryPlay);
+    document.addEventListener('visibilitychange', onVis);
+    tryPlay();
+
+    return () => {
+      video.removeEventListener('loadeddata', tryPlay);
+      video.removeEventListener('canplay', tryPlay);
+      document.removeEventListener('visibilitychange', onVis);
+      io?.disconnect();
+    };
+  }, [file]);
+
+  return (
+    <video
+      ref={ref}
+      className="stacked-card-video"
+      muted
+      loop
+      playsInline
+      autoPlay
+      preload="auto"
+      title={title}
+    >
+      <source src={mediaFileUrl(file)} type="video/mp4" />
+    </video>
+  );
+}
+
+/** Seven cards, left → right in the fan. Videos: repo-root `media/` (Vite) or `frontend/public/media/`. */
+const TRUSTED_FOUNDER_FAN_MEDIA: readonly TrustedFounderFanItem[] = [
+  { kind: 'video', file: 'WilliamEliezerReview.mp4', title: 'William Eliezer review' },
+  { kind: 'video', file: 'rev2.mp4', title: 'Review 2' },
+  { kind: 'video', file: 'rev3.mp4', title: 'Review 3' },
+  { kind: 'video', file: 'rev4.mp4', title: 'Review 4' },
+  { kind: 'video', file: 'rev5.mp4', title: 'Review 5' },
+  { kind: 'video', file: 'rev6.mp4', title: 'Review 6' },
+  { kind: 'video', file: 'rtc.mp4', title: 'RTC' },
+];
+
+type OrbitItem =
+  | {
+      key: string;
+      kind: 'work';
+      slug: string;
+      title: string;
+      mediaType: string;
+      url: string;
+    }
+  | { key: string; kind: 'fallback'; url: string; alt?: string };
+
+function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
+  if (SEE_MORE_LOGO_COUNT > 0) {
+    const order = resolvedSeeMoreLogoSlotOrder();
+    return order.map((idx, i) => ({
+      key: `see-more-logo-slot-${i}-Logo-${String(idx).padStart(2, '0')}`,
+      kind: 'fallback' as const,
+      url: seeMoreLogoUrl(idx),
+      alt: `Client logo ${String(idx).padStart(2, '0')}`,
+    }));
+  }
+
+  const list = Array.isArray(works) ? works : [];
+  const fromApi: OrbitItem[] = list
+    .filter((w) => String(w.slug || '').trim() && String(w.main_media_url || '').trim())
+    .slice(0, ORBIT_CARD_COUNT)
+    .map((w, i) => ({
+      key: `work-${String(w.slug)}-${i}`,
+      kind: 'work' as const,
+      slug: String(w.slug).trim(),
+      title: String(w.title || w.slug).trim(),
+      mediaType: String(w.main_media_type || 'image'),
+      url: String(w.main_media_url).trim(),
+    }));
+  const out: OrbitItem[] = [...fromApi];
+  let wi = 0;
+  while (out.length < ORBIT_CARD_COUNT && wi < WEARABLE_GALLERY_IMAGES.length) {
+    const url = WEARABLE_GALLERY_IMAGES[wi];
+    wi += 1;
+    out.push({ key: `fallback-${wi}`, kind: 'fallback', url });
+  }
+  let w = 0;
+  while (out.length < ORBIT_CARD_COUNT) {
+    out.push({
+      key: `fallback-pad-${w}`,
+      kind: 'fallback',
+      url: WEARABLE_GALLERY_IMAGES[w % WEARABLE_GALLERY_IMAGES.length],
+    });
+    w += 1;
+  }
+  return out.slice(0, ORBIT_CARD_COUNT);
+}
+
+const DEFAULT_WEARABLE_LINE = 'Our work';
 
 type TeamIntroSettings = {
   eyebrow?: string;
@@ -80,6 +308,24 @@ export function HomePage() {
   const orbitRef = useRef<HTMLDivElement>(null);
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
+
+  const { data: worksProjects } = useQuery({
+    queryKey: ['works-projects'],
+    queryFn: () => apiFetch<WorksProject[]>('/api/works-projects.php'),
+  });
+  const orbitItems = useMemo(() => buildOrbitItems(worksProjects), [worksProjects]);
+  const orbitItemsKey = useMemo(() => orbitItems.map((i) => i.key).join('|'), [orbitItems]);
+  const prevOrbitItemsKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (prevOrbitItemsKey.current === null) {
+      prevOrbitItemsKey.current = orbitItemsKey;
+      return;
+    }
+    if (prevOrbitItemsKey.current === orbitItemsKey) return;
+    prevOrbitItemsKey.current = orbitItemsKey;
+    document.dispatchEvent(new CustomEvent('kamaan:see-more-orbit-items'));
+  }, [orbitItemsKey]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -190,9 +436,6 @@ export function HomePage() {
                     </span>
                   ))}
                 </span>
-                <span className="subtitle" aria-hidden="true" data-react-wearable-subtitle="">
-                  it&apos;s wearable
-                </span>
               </h4>
             </div>
           </div>
@@ -220,32 +463,56 @@ export function HomePage() {
 
       <div className="see-more-section">
         <div className="see-more-stage">
-          <div className="see-more-orbit">
-            <div className="orbit-track" aria-hidden="true">
-              <div className="orbit-card card-1">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-2">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-3">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-4">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-5">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-6">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-7">
-                <span>GIF</span>
-              </div>
-              <div className="orbit-card card-8">
-                <span>GIF</span>
-              </div>
+          <div
+            className={
+              SEE_MORE_LOGO_COUNT > 0 ? 'see-more-orbit see-more-orbit--client-logos' : 'see-more-orbit'
+            }
+          >
+            <div className="orbit-track">
+              {orbitItems.map((item) => (
+                <div key={item.key} className="orbit-card">
+                  {item.kind === 'work' ? (
+                    <Link
+                      to={`/case-study/${encodeURIComponent(item.slug)}`}
+                      className="orbit-card__link"
+                      title={item.title}
+                    >
+                      <div className="orbit-card__inner">
+                        {item.mediaType === 'video' ? (
+                          <video
+                            className="orbit-card__img"
+                            muted
+                            playsInline
+                            preload="metadata"
+                            loop
+                            aria-label={item.title}
+                          >
+                            <source src={item.url} type="video/mp4" />
+                          </video>
+                        ) : (
+                          <img
+                            src={item.url}
+                            alt={item.title}
+                            className="orbit-card__img"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        )}
+                      </div>
+                    </Link>
+                  ) : (
+                    <div className="orbit-card__inner">
+                      <img
+                        src={item.url}
+                        alt={item.alt ?? ''}
+                        className="orbit-card__img"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
             <button className="spinning-cta" type="button" aria-label="See more work">
               <span className="center-text">
@@ -254,6 +521,16 @@ export function HomePage() {
                 work
               </span>
             </button>
+          </div>
+          <div className="see-more-bottom-cta reveal">
+            <p className="see-more-bottom-cta__label">Book a free discovery call</p>
+            <Link to="/contact" className="see-more-bottom-cta__btn">
+              <span className="see-more-bottom-cta__btn-text">Book a call</span>
+              <span className="see-more-bottom-cta__btn-icons" aria-hidden="true">
+                <span className="see-more-bottom-cta__avatar" />
+                <span className="see-more-bottom-cta__phone">📞</span>
+              </span>
+            </Link>
           </div>
         </div>
       </div>
@@ -361,16 +638,21 @@ export function HomePage() {
               </span>
             </p>
           </div>
-          <div className="trusted-cards-wrap" aria-label="Founder stories in motion">
+          <div className="trusted-cards-wrap" aria-label="Founder stories">
             <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
-              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="stacked-card social-fan__card" role="listitem" tabIndex={0}>
-                  <video className="stacked-card-video" muted loop playsInline autoPlay preload="auto">
-                    <source
-                      src={i % 2 === 0 ? '/media/showreel-120fps.mp4' : '/media/buisnessmeeting.mp4'}
-                      type="video/mp4"
+              {TRUSTED_FOUNDER_FAN_MEDIA.map((item, i) => (
+                <div key={`trusted-founder-${i}`} className="stacked-card social-fan__card" role="listitem" tabIndex={0}>
+                  {item.kind === 'video' ? (
+                    <TrustedFounderFanVideo file={item.file} title={item.title} />
+                  ) : (
+                    <img
+                      className="stacked-card-video"
+                      src={item.src}
+                      alt={item.alt}
+                      loading="lazy"
+                      decoding="async"
                     />
-                  </video>
+                  )}
                 </div>
               ))}
             </div>
@@ -438,3 +720,4 @@ export function HomePage() {
     </>
   );
 }
+

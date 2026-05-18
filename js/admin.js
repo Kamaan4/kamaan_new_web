@@ -757,17 +757,19 @@
   if (blogBlockForm) {
     blogBlockForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (blogBlockProjectSelector && blogBlockProjectSelector.value) {
-        activeWorksProjectId = blogBlockProjectSelector.value;
-      }
-      if (!activeWorksProjectId) {
-        alert('Please select which project/case study this media belongs to.');
+      var fromSelect =
+        blogBlockProjectSelector && String(blogBlockProjectSelector.value || '').trim();
+      var fromActive = String(activeWorksProjectId || '').trim();
+      var pid = fromSelect || fromActive;
+      if (!pid) {
+        alert('Please select which project/case study this media belongs to (dropdown: Case study / project).');
         return;
       }
-      if (blogBlockProjectId) blogBlockProjectId.value = activeWorksProjectId;
+      activeWorksProjectId = pid;
+      if (blogBlockProjectId) blogBlockProjectId.value = pid;
+      if (blogBlockProjectSelector) blogBlockProjectSelector.value = pid;
       var fd = new FormData(blogBlockForm);
       fd.append('action', 'add-block');
-      fd.append('project_id', activeWorksProjectId);
       fetch(WORKS_PROJECTS_API_URL, {
         method: 'POST',
         credentials: 'same-origin',

@@ -122,6 +122,13 @@ export default defineConfig(({ mode }) => {
 
   const serverProxy: Record<string, { target: string; changeOrigin: boolean; ws?: boolean; rewrite?: (p: string) => string }> = {};
   if (billingProxyEnabled) {
+    /** CRA HMR: client uses page port (5173); forward /billing/ws → webpack-dev-server /ws on CRA. */
+    serverProxy['/billing/ws'] = {
+      target: billingWebTarget,
+      changeOrigin: true,
+      ws: true,
+      rewrite: () => '/ws',
+    };
     serverProxy['/billing/api'] = {
       target: billingApiTarget,
       changeOrigin: true,
@@ -138,12 +145,20 @@ export default defineConfig(({ mode }) => {
       ws: true,
     };
     console.info(
-      `[vite] Billing dev proxy: /billing → ${billingWebTarget}, /billing/api → ${billingApiTarget} (VITE_BILLING_DEV_PROXY=0 to disable)`
+      `[vite] Billing dev proxy: /billing → ${billingWebTarget}, /billing/api → ${billingApiTarget}, /billing/ws → CRA /ws (VITE_BILLING_DEV_PROXY=0 to disable)`
     );
   }
   if (proxyTarget) {
     serverProxy['/api'] = { target: proxyTarget, changeOrigin: true };
   }
+
+  const devHostRaw = (env.VITE_DEV_HOST || '').trim().toLowerCase();
+  let serverHost: boolean | string = true;
+  if (devHostRaw === '127.0.0.1' || devHostRaw === 'localhost') serverHost = devHostRaw;
+  else if (devHostRaw === 'false' || devHostRaw === '0' || devHostRaw === 'no') serverHost = false;
+
+  const devPort = Number.parseInt(env.VITE_DEV_PORT || '5173', 10);
+  const vitePort = Number.isFinite(devPort) && devPort > 0 ? devPort : 5173;
 
   return {
     plugins: [react(), repoRootStatics(siteRoot, { logApiHint })],
@@ -154,7 +169,9 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
     },
     server: {
-      port: 5173,
+      port: vitePort,
+      /** true = 0.0.0.0 (LAN). Override: VITE_DEV_HOST=127.0.0.1 | localhost | false */
+      host: mode === 'development' ? serverHost : false,
       fs: { allow: ['..'] },
       proxy: serverProxy,
     },

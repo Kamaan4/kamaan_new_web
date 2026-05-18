@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData, contactDiffLogs, valuesEqual } from "./client-activity";
 import { computeClientFinancialSnapshot, type InvoiceFinancialRow } from "./client-financials";
 import type { ClientType, ClientStatus, InvoiceStatus, PaymentTerms, Prisma } from "@prisma/client";
@@ -192,7 +193,7 @@ const clientDetailInclude = {
   internalNotesUpdatedBy: { select: { id: true, email: true, name: true } },
 };
 
-router.get("/clients", requireAuth, async (req: Request, res: Response) => {
+router.get("/clients", requireAuth, attachPermissions, requirePermission("clients.view"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const companyId = user.companyId as string;
@@ -422,7 +423,7 @@ router.get("/clients", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.get("/clients/:id/overview", requireAuth, async (req: Request, res: Response) => {
+router.get("/clients/:id/overview", requireAuth, attachPermissions, requirePermission("clients.view"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -508,7 +509,7 @@ router.get("/clients/:id/overview", requireAuth, async (req: Request, res: Respo
   }
 });
 
-router.get("/clients/:id", requireAuth, async (req: Request, res: Response) => {
+router.get("/clients/:id", requireAuth, attachPermissions, requirePermission("clients.view"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -546,7 +547,7 @@ router.get("/clients/:id", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.post("/clients", requireAuth, async (req: Request, res: Response) => {
+router.post("/clients", requireAuth, attachPermissions, requirePermission("clients.create"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const body = req.body || {};
@@ -606,7 +607,7 @@ router.post("/clients", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.put("/clients/:id", requireAuth, async (req: Request, res: Response) => {
+router.put("/clients/:id", requireAuth, attachPermissions, requirePermission("clients.edit"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -752,7 +753,7 @@ router.put("/clients/:id", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/clients/:id/notes", requireAuth, async (req: Request, res: Response) => {
+router.patch("/clients/:id/notes", requireAuth, attachPermissions, requirePermission("clients.internal_notes"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -805,7 +806,7 @@ router.patch("/clients/:id/notes", requireAuth, async (req: Request, res: Respon
   }
 });
 
-router.patch("/clients/:id/billing", requireAuth, async (req: Request, res: Response) => {
+router.patch("/clients/:id/billing", requireAuth, attachPermissions, requirePermission("clients.edit"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -880,7 +881,7 @@ router.patch("/clients/:id/billing", requireAuth, async (req: Request, res: Resp
 });
 
 // Status-only update (reactivate, etc.) with activity log
-router.patch("/clients/:id/status", requireAuth, async (req: Request, res: Response) => {
+router.patch("/clients/:id/status", requireAuth, attachPermissions, requirePermission("clients.edit"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -931,7 +932,7 @@ router.patch("/clients/:id/status", requireAuth, async (req: Request, res: Respo
   }
 });
 
-router.get("/clients/:id/activity", requireAuth, async (req: Request, res: Response) => {
+router.get("/clients/:id/activity", requireAuth, attachPermissions, requirePermission("clients.view"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -955,7 +956,7 @@ router.get("/clients/:id/activity", requireAuth, async (req: Request, res: Respo
   }
 });
 
-router.delete("/clients/:id", requireAuth, async (req: Request, res: Response) => {
+router.delete("/clients/:id", requireAuth, attachPermissions, requirePermission("clients.delete"), async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;

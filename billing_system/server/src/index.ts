@@ -24,6 +24,7 @@ import crmContactsRouter from "./crm-contacts";
 import emsRouter from "./ems";
 import workspaceNotificationsRouter from "./workspace-notifications";
 import directMessagesRouter from './direct-messages';
+import companyCustomRolesRouter from "./company-custom-roles";
 
 const app = express();
 
@@ -93,6 +94,7 @@ app.use("/api", crmContactsRouter);
 app.use("/api", emsRouter);
 app.use("/api", workspaceNotificationsRouter);
 app.use("/api", directMessagesRouter);
+app.use("/api", companyCustomRolesRouter);
 
 app.get("/health", async (_req, res) => {
   try {
@@ -113,8 +115,19 @@ app.get("/{*path}", (_req, res) => {
   res.sendFile(path.join(frontendBuildPath, "index.html"));
 });
 
-const port =
-  Number(process.env.BILLING_SERVER_PORT || process.env.PORT || '4000') || 4000;
+/** Avoid shared root `.env` `PORT` (meant for Kamaan) in dev; PaaS still sets `PORT` in production. */
+function resolveBillingPort(): number {
+  if (process.env.BILLING_SERVER_PORT) {
+    const n = Number.parseInt(process.env.BILLING_SERVER_PORT, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  if (process.env.NODE_ENV === "production" && process.env.PORT) {
+    const n = Number.parseInt(process.env.PORT, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 4000;
+}
+const port = resolveBillingPort();
 const host = "0.0.0.0";
 app.listen(port, host, () => {
   console.log(`Server running on port ${port}`);

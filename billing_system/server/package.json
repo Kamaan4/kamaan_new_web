@@ -11,6 +11,7 @@
     "start": "node dist/index.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
+    "prisma:bootstrap-shared-db": "node scripts/bootstrap-shared-kamaan-db.js",
     "prisma:generate": "prisma generate",
     "db:seed": "ts-node --transpile-only prisma/seed.ts",
     "prisma:baseline-existing": "node scripts/baseline-existing-db.js",

@@ -1,0 +1,43 @@
+/** Stable permission keys for RBAC (company custom roles). */
+
+export type PermissionCatalogEntry = {
+  key: string;
+  label: string;
+  group: string;
+};
+
+export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
+  { group: "Clients", key: "clients.view", label: "View clients & client detail" },
+  { group: "Clients", key: "clients.create", label: "Create clients" },
+  { group: "Clients", key: "clients.edit", label: "Edit client profile & billing address" },
+  { group: "Clients", key: "clients.delete", label: "Delete clients" },
+  { group: "Clients", key: "clients.internal_notes", label: "View / edit internal notes" },
+  { group: "Clients", key: "clients.billing_plans", label: "Manage billing plans" },
+  { group: "Clients", key: "clients.billable_items", label: "Manage billable items" },
+  { group: "Quotes & invoices", key: "quotes.view", label: "View quotes" },
+  { group: "Quotes & invoices", key: "quotes.manage", label: "Create / edit / send quotes" },
+  { group: "Quotes & invoices", key: "invoices.view", label: "View invoices & drafts" },
+  { group: "Quotes & invoices", key: "invoices.manage", label: "Create / edit / send invoices" },
+  { group: "Catalog", key: "products.view", label: "View products" },
+  { group: "Catalog", key: "products.manage", label: "Manage products" },
+  { group: "Finance", key: "bank_accounts.view", label: "View bank accounts" },
+  { group: "Finance", key: "bank_accounts.manage", label: "Manage bank accounts" },
+  { group: "CRM", key: "crm.view", label: "Open CRM workspace" },
+  { group: "CRM", key: "crm.manage", label: "Edit CRM pipeline & contacts" },
+  { group: "EMS", key: "ems.view", label: "Open EMS workspace" },
+  { group: "EMS", key: "ems.supervise", label: "EMS supervise / agent activity" },
+  { group: "EMS", key: "ems.manage", label: "Manage shifts, calendar, hiring" },
+  { group: "Tasks", key: "tasks.view", label: "Tasks / home overview" },
+  { group: "Tasks", key: "tasks.kanban", label: "Kanban boards" },
+  { group: "Tasks", key: "tasks.chat", label: "Team chat & direct messages" },
+  { group: "Admin", key: "admin.users", label: "Manage user accounts" },
+  { group: "Admin", key: "admin.roles", label: "Manage roles & permissions" },
+  { group: "Settings", key: "settings.company", label: "Company settings" },
+];
+
+export const ALL_PERMISSION_KEYS: string[] = PERMISSION_CATALOG.map((p) => p.key);
+
+/** Keys granted to legacy `USER` rows with no custom role (backward compatible). */
+export const LEGACY_USER_DEFAULT_PERMISSION_KEYS: string[] = ALL_PERMISSION_KEYS.filter(
+  (k) => !k.startsWith("admin.") && !k.startsWith("ems.supervise")
+);

@@ -49,6 +49,7 @@ model Company {
   emsCandidates       EmsCandidate[]
   agentScreenshots    AgentScreenshot[]
   workspaceNotifications WorkspaceNotification[]
+  companyCustomRoles CompanyCustomRole[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -99,6 +100,10 @@ model User {
   googleSub    String?  @unique
   name         String?
   role         UserRole @default(USER)
+
+  /// Optional RBAC template for `USER` accounts (OWNER/ADMIN ignore this for access).
+  companyCustomRoleId String?
+  companyCustomRole   CompanyCustomRole? @relation(fields: [companyCustomRoleId], references: [id], onDelete: SetNull)
 
   company   Company @relation(fields: [companyId], references: [id])
   companyId String
@@ -226,6 +231,37 @@ enum UserRole {
   OWNER
   ADMIN
   USER
+}
+
+/// Company-defined role with a permission checklist (`CompanyCustomRolePermission`).
+model CompanyCustomRole {
+  id          String   @id @default(cuid())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  name        String
+  description String?
+
+  permissions CompanyCustomRolePermission[]
+  users       User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model CompanyCustomRolePermission {
+  id String @id @default(cuid())
+
+  role   CompanyCustomRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  roleId String
+
+  /// Stable key, e.g. `clients.edit` (see `permission-catalog.ts`).
+  permissionKey String
+
+  @@unique([roleId, permissionKey])
+  @@index([roleId])
 }
 
 model Team {
