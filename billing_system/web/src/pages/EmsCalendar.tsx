@@ -26,6 +26,12 @@ const BG = "#0f111a";
 const CELL_BG = "#151a26";
 const GRID_LINE = "rgba(148,163,184,0.12)";
 const HOLIDAY_PREFIX = "[HOLIDAY]";
+/** Muted holiday cues — visible but not as loud as selection/today accent */
+const HOLIDAY_DAY_COLOR = "rgba(226, 183, 128, 0.88)";
+const HOLIDAY_DAY_SELECTED = "rgba(251, 191, 129, 0.95)";
+const HOLIDAY_CELL_BG = "rgba(249, 115, 22, 0.06)";
+const HOLIDAY_RING = "rgba(251, 146, 60, 0.32)";
+const HOLIDAY_DOT = "rgba(251, 146, 60, 0.5)";
 
 function monthBounds(year: number, monthIndex: number) {
   const from = new Date(year, monthIndex, 1, 0, 0, 0, 0);
@@ -273,8 +279,8 @@ export default function EmsCalendar() {
             STRATEGIC CAPACITY VIEW
           </Typography>
           <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.75)", display: "block", mt: 1, maxWidth: 520 }}>
-            <Box component="span" sx={{ color: "#fdba74", fontWeight: 700 }}>
-              Orange dot
+            <Box component="span" sx={{ color: "rgba(251, 191, 129, 0.85)", fontWeight: 600 }}>
+              Soft highlight
             </Box>{" "}
             = company holiday (everyone sees it; only admins can add or remove).
           </Typography>
@@ -366,6 +372,20 @@ export default function EmsCalendar() {
                   const hasHoliday = (remindersByYmd.get(cell.ymd) ?? []).some((r) => isHolidayReminder(r));
                   const isSelected = selectedYmd === cell.ymd;
                   const isToday = cell.ymd === todayYmd;
+                  const dayColor = !cell.inMonth
+                    ? "rgba(148,163,184,0.35)"
+                    : hasHoliday
+                      ? isSelected
+                        ? HOLIDAY_DAY_SELECTED
+                        : HOLIDAY_DAY_COLOR
+                      : isToday || isSelected
+                        ? ACCENT
+                        : "#f8fafc";
+                  const cellRing = isSelected
+                    ? hasHoliday
+                      ? `inset 0 0 0 1px ${HOLIDAY_RING}`
+                      : `inset 0 0 0 2px ${ACCENT}`
+                    : "none";
                   return (
                     <Box
                       key={cell.ymd}
@@ -378,31 +398,53 @@ export default function EmsCalendar() {
                         p: 1,
                         cursor: "pointer",
                         position: "relative",
-                        bgcolor: cell.inMonth ? "transparent" : "rgba(0,0,0,0.2)",
-                        boxShadow: isSelected ? `inset 0 0 0 2px ${ACCENT}` : "none",
-                        transition: "box-shadow 0.15s ease",
-                        "&:hover": { bgcolor: cell.inMonth ? "rgba(99,102,241,0.06)" : "rgba(0,0,0,0.28)" },
+                        bgcolor: !cell.inMonth
+                          ? "rgba(0,0,0,0.2)"
+                          : hasHoliday
+                            ? HOLIDAY_CELL_BG
+                            : "transparent",
+                        boxShadow: cellRing,
+                        transition: "box-shadow 0.15s ease, background-color 0.15s ease",
+                        "&:hover": {
+                          bgcolor: !cell.inMonth
+                            ? "rgba(0,0,0,0.28)"
+                            : hasHoliday
+                              ? "rgba(249, 115, 22, 0.09)"
+                              : "rgba(99,102,241,0.06)",
+                        },
                       }}
                     >
                       <Typography
                         sx={{
-                          fontWeight: 800,
+                          fontWeight: hasHoliday ? 600 : 800,
                           fontSize: "0.95rem",
-                          color: !cell.inMonth ? "rgba(148,163,184,0.35)" : isToday || isSelected ? ACCENT : "#f8fafc",
+                          color: dayColor,
                         }}
                       >
                         {cell.date.getDate()}
                       </Typography>
-                      {hasReminder ? (
+                      {hasReminder && !hasHoliday ? (
                         <Box
                           sx={{
                             position: "absolute",
                             top: 10,
                             right: 10,
-                            width: 6,
-                            height: 6,
+                            width: 5,
+                            height: 5,
                             borderRadius: "50%",
-                            bgcolor: hasHoliday ? "#f97316" : ACCENT,
+                            bgcolor: ACCENT,
+                          }}
+                        />
+                      ) : hasHoliday ? (
+                        <Box
+                          sx={{
+                            position: "absolute",
+                            top: 10,
+                            right: 10,
+                            width: 4,
+                            height: 4,
+                            borderRadius: "50%",
+                            bgcolor: HOLIDAY_DOT,
                           }}
                         />
                       ) : null}
@@ -520,8 +562,8 @@ export default function EmsCalendar() {
                       sx={{
                         borderRadius: 2,
                         mb: 1,
-                        bgcolor: hol ? "rgba(249,115,22,0.1)" : "rgba(99,102,241,0.12)",
-                        border: hol ? "1px solid rgba(249,115,22,0.35)" : "1px solid rgba(99,102,241,0.25)",
+                        bgcolor: hol ? "rgba(249,115,22,0.06)" : "rgba(99,102,241,0.12)",
+                        border: hol ? "1px solid rgba(251,146,60,0.22)" : "1px solid rgba(99,102,241,0.25)",
                       }}
                     >
                       <ListItemText

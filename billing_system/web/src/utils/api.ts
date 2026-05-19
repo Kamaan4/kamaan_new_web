@@ -54,6 +54,21 @@ export async function apiRequest<T>(
   return JSON.parse(text) as T;
 }
 
+export async function apiRequestForm<T>(endpoint: string, formData: FormData, method = 'POST'): Promise<T> {
+  const token = sessionStorage.getItem('token') ?? localStorage.getItem('token');
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const response = await fetch(`${getApiBase()}${endpoint}`, { method, headers, body: formData });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Request failed' }));
+    throw new ApiError(error.message || 'Request failed', error.code);
+  }
+  const text = await response.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
 // Auth endpoints
 export const authApi = {
   signup: (data: { name?: string; email: string; password: string; companyName: string; currency?: string }) =>
@@ -421,10 +436,37 @@ export type WorkspaceNotificationRow = {
   actor: { id: string; name: string | null; email: string } | null;
 };
 
+export function dmPeerIdFromNotification(n: WorkspaceNotificationRow): string | null {
+  const ref = n.taskLocalRef?.trim();
+  if (!ref?.startsWith('dm:')) return null;
+  const peer = ref.slice(3).trim();
+  return peer || null;
+}
+
+export function dmUnreadCountsByPeer(rows: WorkspaceNotificationRow[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const n of rows) {
+    if (n.readAt || n.type !== 'DIRECT_MESSAGE') continue;
+    const peer = dmPeerIdFromNotification(n);
+    if (!peer) continue;
+    counts[peer] = (counts[peer] ?? 0) + 1;
+  }
+  return counts;
+}
+
 export const workspaceNotificationsApi = {
   list: () => apiRequest<WorkspaceNotificationRow[]>('/workspace-notifications'),
   markRead: (id: string) =>
     apiRequest<void>(`/workspace-notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+  markAllRead: () => apiRequest<void>('/workspace-notifications/read-all', { method: 'PATCH' }),
+  markDmRead: (peerUserId: string) =>
+    apiRequest<void>(`/workspace-notifications/read-dm?peerUserId=${encodeURIComponent(peerUserId)}`, {
+      method: 'PATCH',
+    }),
+  unreadCount: async () => {
+    const rows = await apiRequest<WorkspaceNotificationRow[]>('/workspace-notifications');
+    return rows.filter((n) => !n.readAt).length;
+  },
   notifyTaskAssigned: (data: { recipientUserId: string; taskTitle: string; taskLocalRef?: string | null }) =>
     apiRequest<WorkspaceNotificationRow>('/workspace-notifications/task-assigned', {
       method: 'POST',
@@ -470,17 +512,93 @@ export const companyRolesApi = {
     }),
 };
 
+export type HomeSpaceSharingDto = {
+  workspaceEnabled: boolean;
+  defaultPermission: string;
+  users: Record<string, { enabled: boolean; permission: string }>;
+  pendingInvites: string[];
+};
+
+export type HomeSpaceApiRow = {
+  id: string;
+  spaceKey: string;
+  name: string;
+  payload: unknown;
+  ownerUserId: string;
+  ownerName: string;
+  isOwner: boolean;
+  workspaceEnabled: boolean;
+  defaultPermission: string;
+  sharing: HomeSpaceSharingDto;
+};
+
+export const homeSpacesApi = {
+  list: () => apiRequest<HomeSpaceApiRow[]>('/home-spaces'),
+  getSharing: (spaceKey: string) =>
+    apiRequest<HomeSpaceSharingDto>(`/home-spaces/${encodeURIComponent(spaceKey)}/sharing`),
+  saveSharing: (
+    spaceKey: string,
+    body: {
+      workspaceEnabled: boolean;
+      defaultPermission: string;
+      users: Record<string, { enabled: boolean; permission: string }>;
+      name: string;
+      payload?: unknown;
+    }
+  ) =>
+    apiRequest<HomeSpaceSharingDto>(`/home-spaces/${encodeURIComponent(spaceKey)}/sharing`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+};
+
+export type GroupMessageAttachment = {
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+};
+
+export type GroupMessageRow = {
+  id: string;
+  text: string;
+  createdAt: string;
+  senderUserId: string;
+  senderName: string;
+  senderDisplayId: string;
+  senderEmail: string;
+  attachment: GroupMessageAttachment | null;
+};
+
 export const groupChatApi = {
-  list: () => apiRequest<any[]>('/group-messages'),
-  send: (text: string) =>
-    apiRequest<any>('/group-messages', {
+  list: () => apiRequest<GroupMessageRow[]>('/group-messages'),
+  send: (text: string, file?: File | null) => {
+    if (file) {
+      const fd = new FormData();
+      fd.append('text', text);
+      fd.append('file', file);
+      return apiRequestForm<GroupMessageRow>('/group-messages', fd);
+    }
+    return apiRequest<GroupMessageRow>('/group-messages', {
       method: 'POST',
       body: JSON.stringify({ text }),
-    }),
+    });
+  },
+  attachmentUrl: (messageId: string) => {
+    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+    return `${getApiBase()}/group-messages/attachments/${encodeURIComponent(messageId)}?token=${encodeURIComponent(token)}`;
+  },
   streamUrl: () => {
     const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
     return `${getApiBase()}/group-messages/stream?token=${encodeURIComponent(token)}`;
   },
+};
+
+export type DirectMessageAttachment = {
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
 };
 
 export type DirectMessageRow = {
@@ -492,16 +610,29 @@ export type DirectMessageRow = {
   senderName: string;
   senderDisplayId: string;
   senderEmail: string;
+  attachment: DirectMessageAttachment | null;
 };
 
 export const directMessagesApi = {
   list: (peerUserId: string) =>
     apiRequest<DirectMessageRow[]>(`/direct-messages?peerUserId=${encodeURIComponent(peerUserId)}`),
-  send: (peerUserId: string, text: string) =>
-    apiRequest<DirectMessageRow>('/direct-messages', {
+  send: (peerUserId: string, text: string, file?: File | null) => {
+    if (file) {
+      const fd = new FormData();
+      fd.append('peerUserId', peerUserId);
+      fd.append('text', text);
+      fd.append('file', file);
+      return apiRequestForm<DirectMessageRow>('/direct-messages', fd);
+    }
+    return apiRequest<DirectMessageRow>('/direct-messages', {
       method: 'POST',
       body: JSON.stringify({ peerUserId, text }),
-    }),
+    });
+  },
+  attachmentUrl: (messageId: string) => {
+    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+    return `${getApiBase()}/direct-messages/attachments/${encodeURIComponent(messageId)}?token=${encodeURIComponent(token)}`;
+  },
   streamUrl: (peerUserId: string) => {
     const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
     return `${getApiBase()}/direct-messages/stream?peerUserId=${encodeURIComponent(peerUserId)}&token=${encodeURIComponent(token)}`;

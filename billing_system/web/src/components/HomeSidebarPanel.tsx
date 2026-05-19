@@ -48,7 +48,14 @@ import {
   VisibilityOff,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
-import { teamsApi, usersApi, type ColleagueRow } from "../utils/api";
+import {
+  dmPeerIdFromNotification,
+  dmUnreadCountsByPeer,
+  teamsApi,
+  usersApi,
+  workspaceNotificationsApi,
+  type ColleagueRow,
+} from "../utils/api";
 import { readAllTasksCount, subscribeAllTasksCount } from "../utils/homeTaskStorage";
 import {
   buildAllTasksItemUrl,
@@ -64,6 +71,8 @@ import {
 import { CRM_TASK_PATHS } from "../workspace";
 import SpaceContextMenu, { type SpaceContextTarget, type SpaceMenuAction } from "./SpaceContextMenu";
 import ShareSpaceDialog, { type ShareSpaceDialogTarget } from "./ShareSpaceDialog";
+import { homeSpacesApi } from "../utils/api";
+import { buildSidebarCustomSpaces, filterOwnedSpacesForStorage } from "../utils/homeSpaceSharing";
 
 export type HomeSidebarPaths = {
   allTasks: string;
@@ -110,7 +119,7 @@ type BookmarkEntry = { label: string; path: string };
 const TASK_FILTER_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "All tasks (no filter)" },
   { value: "my", label: "Assigned to me" },
-  { value: "inbox", label: "Inbox (unassigned)" },
+  { value: "inbox", label: "Inbox" },
   { value: "replies", label: "Replies (has comments)" },
   { value: "assigned", label: "Assigned comments (mine)" },
   { value: "today", label: "Today & overdue" },
@@ -249,7 +258,7 @@ function loadCustomSpaces(): CustomSpace[] {
 
 function saveCustomSpaces(rows: CustomSpace[]) {
   try {
-    localStorage.setItem(CUSTOM_SPACES_KEY, JSON.stringify(rows));
+    localStorage.setItem(CUSTOM_SPACES_KEY, JSON.stringify(filterOwnedSpacesForStorage(rows)));
   } catch {
     /* ignore */
   }
@@ -302,7 +311,9 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
   const [teams, setTeams] = React.useState<Array<{ id: string; name: string }>>([]);
   const [colleagues, setColleagues] = React.useState<ColleagueRow[]>([]);
   const [colleaguesLoadFailed, setColleaguesLoadFailed] = React.useState(false);
-  const [customSpaces, setCustomSpaces] = React.useState<CustomSpace[]>(() => loadCustomSpaces());
+  const [customSpaces, setCustomSpaces] = React.useState<CustomSpace[]>(() =>
+    filterOwnedSpacesForStorage(loadCustomSpaces())
+  );
   const [expandedFiles, setExpandedFiles] = React.useState<Record<string, boolean>>({});
   const [builtinSpaceMeta, setBuiltinSpaceMeta] = React.useState<BuiltinSpaceMeta>(() => loadBuiltinSpaceMeta());
   const [spaceContextMenu, setSpaceContextMenu] = React.useState<null | {
@@ -325,9 +336,99 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
   const [svHref, setSvHref] = React.useState("");
   const [taskSearchOpen, setTaskSearchOpen] = React.useState(false);
   const [taskSearchDraft, setTaskSearchDraft] = React.useState("");
+  const [inboxUnread, setInboxUnread] = React.useState(0);
+  const [dmUnreadByPeer, setDmUnreadByPeer] = React.useState<Record<string, number>>({});
+  const [dmPopup, setDmPopup] = React.useState<null | { peerUserId: string; senderName: string; preview: string }>(
+    null
+  );
+  const dmNotifInitRef = React.useRef(false);
+  const dmNotifSeenIdsRef = React.useRef<Set<string>>(new Set());
   const close = () => onCloseMobile?.();
 
+  const dmUnreadTotal = React.useMemo(
+    () => Object.values(dmUnreadByPeer).reduce((sum, n) => sum + n, 0),
+    [dmUnreadByPeer]
+  );
+
+  const refreshNotifications = React.useCallback(() => {
+    if (!user) {
+      setInboxUnread(0);
+      setDmUnreadByPeer({});
+      return;
+    }
+    workspaceNotificationsApi
+      .list()
+      .then((rows) => {
+        setInboxUnread(rows.filter((n) => !n.readAt).length);
+        const dmRows = rows.filter((n) => !n.readAt && n.type === "DIRECT_MESSAGE");
+        setDmUnreadByPeer(dmUnreadCountsByPeer(rows));
+
+        if (!dmNotifInitRef.current) {
+          dmNotifSeenIdsRef.current = new Set(dmRows.map((n) => n.id));
+          dmNotifInitRef.current = true;
+          return;
+        }
+
+        for (const n of dmRows) {
+          if (dmNotifSeenIdsRef.current.has(n.id)) continue;
+          dmNotifSeenIdsRef.current.add(n.id);
+          const peerId = dmPeerIdFromNotification(n);
+          if (!peerId || peerId === dmPeerId) continue;
+          const senderName =
+            n.actor?.name?.trim() || n.actor?.email?.split("@")[0] || n.title.replace(/ sent you a message/i, "") || "Someone";
+          setDmPopup({
+            peerUserId: peerId,
+            senderName,
+            preview: (n.body || "New message").slice(0, 120),
+          });
+          break;
+        }
+      })
+      .catch(() => {
+        setInboxUnread(0);
+        setDmUnreadByPeer({});
+      });
+  }, [user?.id, dmPeerId]);
+
+  React.useEffect(() => {
+    refreshNotifications();
+    const id = window.setInterval(refreshNotifications, 8000);
+    const onChanged = () => refreshNotifications();
+    window.addEventListener("workspace-notifications-changed", onChanged);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("workspace-notifications-changed", onChanged);
+    };
+  }, [refreshNotifications]);
+
+  React.useEffect(() => {
+    if (dmPeerId) refreshNotifications();
+  }, [dmPeerId, refreshNotifications]);
+
   React.useEffect(() => subscribeAllTasksCount(() => setAllTasksCount(readAllTasksCount())), []);
+
+  const refreshSharedSpaces = React.useCallback(() => {
+    if (!user?.id) return;
+    homeSpacesApi
+      .list()
+      .then((rows) => {
+        setCustomSpaces(buildSidebarCustomSpaces(loadCustomSpaces(), rows, user.id));
+      })
+      .catch(() => {
+        /* keep local-only spaces */
+      });
+  }, [user?.id]);
+
+  React.useEffect(() => {
+    refreshSharedSpaces();
+    const intervalId = window.setInterval(refreshSharedSpaces, 30_000);
+    const onFocus = () => refreshSharedSpaces();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refreshSharedSpaces]);
 
   const loadSidebarData = React.useCallback(async () => {
     setColleaguesLoadFailed(false);
@@ -1000,13 +1101,57 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
       <ShareSpaceDialog
         open={Boolean(spaceSharingDialog)}
         target={spaceSharingDialog}
-        onClose={() => setSpaceSharingDialog(null)}
+        onClose={() => {
+          setSpaceSharingDialog(null);
+          if (!user?.id) return;
+          refreshSharedSpaces();
+        }}
         allTasksPath={paths.allTasks}
+        getSpacePayload={(spaceKey) => {
+          if (spaceKey === "builtin:all-tasks") return {};
+          const hit = customSpaces.find((s) => s.id === spaceKey);
+          return hit ?? null;
+        }}
       />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={3200} onClose={() => setToast(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
         <Alert severity="success" onClose={() => setToast(null)} sx={{ width: "100%" }}>
           {toast}
+        </Alert>
+      </Snackbar>
+
+      <Snackbar
+        open={Boolean(dmPopup)}
+        autoHideDuration={8000}
+        onClose={() => setDmPopup(null)}
+        anchorOrigin={{ vertical: "top", horizontal: "right" }}
+        sx={{ mt: 7 }}
+      >
+        <Alert
+          severity="info"
+          variant="filled"
+          onClose={() => setDmPopup(null)}
+          onClick={() => {
+            if (!dmPopup) return;
+            navigate(CRM_TASK_PATHS.directMessage(dmPopup.peerUserId));
+            setDmPopup(null);
+            close();
+          }}
+          sx={{
+            width: "100%",
+            maxWidth: 360,
+            cursor: "pointer",
+            bgcolor: "#4f46e5",
+            boxShadow: "0 8px 24px rgba(99,102,241,0.45)",
+            "& .MuiAlert-message": { width: "100%" },
+          }}
+        >
+          <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.25 }}>
+            {dmPopup?.senderName}
+          </Typography>
+          <Typography variant="body2" sx={{ opacity: 0.95 }}>
+            {dmPopup?.preview}
+          </Typography>
         </Alert>
       </Snackbar>
 
@@ -1125,6 +1270,27 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
               <MailOutline sx={{ fontSize: 18 }} />
             </ListItemIcon>
             <ListItemText primary="Inbox" primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 500 }} />
+            {inboxUnread > 0 ? (
+              <Typography
+                component="span"
+                sx={{
+                  ml: 0.5,
+                  minWidth: 20,
+                  height: 20,
+                  px: 0.75,
+                  borderRadius: 10,
+                  bgcolor: "#7c3aed",
+                  color: "#fff",
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {inboxUnread > 99 ? "99+" : inboxUnread}
+              </Typography>
+            ) : null}
           </ListItemButton>
           <ListItemButton
             selected={navSelected("replies")}
@@ -1252,9 +1418,36 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
         </List>
 
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.5, pt: 1.25, pb: 0.25 }}>
-          <Typography variant="caption" sx={{ fontWeight: 700, color: "#202124" }}>
-            Direct Messages
-          </Typography>
+          <Stack direction="row" alignItems="center" spacing={0.75}>
+            <Typography
+              variant="caption"
+              sx={{
+                fontWeight: 700,
+                color: dmUnreadTotal > 0 ? "#4f46e5" : "#202124",
+              }}
+            >
+              Direct Messages
+            </Typography>
+            {dmUnreadTotal > 0 ? (
+              <Box
+                sx={{
+                  minWidth: 18,
+                  height: 18,
+                  px: 0.5,
+                  borderRadius: 9,
+                  bgcolor: "#6366f1",
+                  color: "#fff",
+                  fontSize: "0.65rem",
+                  fontWeight: 700,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {dmUnreadTotal > 99 ? "99+" : dmUnreadTotal}
+              </Box>
+            ) : null}
+          </Stack>
           <IconButton
             size="small"
             onClick={() => navigateGroupCompose("")}
@@ -1270,6 +1463,8 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
             const label = colleagueLabel(c);
             const isYou = c.id === user?.id;
             const primary = isYou ? `${label} — You` : label;
+            const unread = dmUnreadByPeer[c.id] ?? 0;
+            const hasUnread = unread > 0 && dmPeerId !== c.id;
             return (
               <ListItemButton
                 key={c.id}
@@ -1282,9 +1477,16 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
                   borderRadius: 1,
                   mb: 0.125,
                   py: 0.5,
-                  color: mutedColor,
-                  ...(isYou ? { bgcolor: "rgba(0,0,0,0.04)" } : {}),
-                  "&.Mui-selected": { bgcolor: activeBg, color: activeColor },
+                  color: hasUnread ? "#4f46e5" : mutedColor,
+                  ...(isYou && !hasUnread ? { bgcolor: "rgba(0,0,0,0.04)" } : {}),
+                  ...(hasUnread
+                    ? {
+                        bgcolor: "rgba(99, 102, 241, 0.14)",
+                        border: "1px solid rgba(99, 102, 241, 0.35)",
+                        "&:hover": { bgcolor: "rgba(99, 102, 241, 0.2)" },
+                      }
+                    : {}),
+                  "&.Mui-selected": { bgcolor: activeBg, color: activeColor, border: "none" },
                 }}
               >
                 <ListItemIcon sx={{ minWidth: 36 }}>
@@ -1292,7 +1494,22 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
                     {colleagueInitial(c)}
                   </Avatar>
                 </ListItemIcon>
-                <ListItemText primary={primary} primaryTypographyProps={{ fontSize: "0.8125rem", noWrap: true }} />
+                <ListItemText
+                  primary={primary}
+                  primaryTypographyProps={{ fontSize: "0.8125rem", noWrap: true, fontWeight: hasUnread ? 700 : 500 }}
+                />
+                {hasUnread ? (
+                  <Box
+                    sx={{
+                      minWidth: 8,
+                      height: 8,
+                      borderRadius: "50%",
+                      bgcolor: "#6366f1",
+                      flexShrink: 0,
+                      ml: 0.5,
+                    }}
+                  />
+                ) : null}
               </ListItemButton>
             );
           })}

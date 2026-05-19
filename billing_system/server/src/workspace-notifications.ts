@@ -5,6 +5,7 @@ import { AuthRequest, requireAuth } from "./auth";
 const router = Router();
 
 const TASK_ASSIGNED = "TASK_ASSIGNED";
+const DIRECT_MESSAGE = "DIRECT_MESSAGE";
 
 router.get("/workspace-notifications", requireAuth, async (req: AuthRequest, res: Response) => {
   try {
@@ -32,6 +33,44 @@ router.get("/workspace-notifications", requireAuth, async (req: AuthRequest, res
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load notifications" });
+  }
+});
+
+/** Mark DM notifications from a given peer as read (opening that chat). */
+router.patch("/workspace-notifications/read-dm", requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.user!;
+    const peerUserId = typeof req.query.peerUserId === "string" ? req.query.peerUserId.trim() : "";
+    if (!peerUserId) return res.status(400).json({ message: "peerUserId is required" });
+
+    await prisma.workspaceNotification.updateMany({
+      where: {
+        userId: u.id,
+        companyId: u.companyId,
+        type: DIRECT_MESSAGE,
+        taskLocalRef: `dm:${peerUserId}`,
+        readAt: null,
+      },
+      data: { readAt: new Date() },
+    });
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update notifications" });
+  }
+});
+
+router.patch("/workspace-notifications/read-all", requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.user!;
+    await prisma.workspaceNotification.updateMany({
+      where: { userId: u.id, companyId: u.companyId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to clear notifications" });
   }
 });
 

@@ -1,23 +1,47 @@
 import React from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
-import { groupChatApi } from "../utils/api";
+import { Box, Stack, Typography } from "@mui/material";
+import { Image as ImageIcon } from "@mui/icons-material";
+import ChatMessageBubble from "../components/chat/ChatMessageBubble";
+import ChatPanel from "../components/chat/ChatPanel";
+import type { ChatMessageRow } from "../components/chat/chatTypes";
+import { groupChatApi, type GroupMessageRow } from "../utils/api";
 import { useAuth } from "../context/AuthContext";
+
+function toChatRow(m: GroupMessageRow): ChatMessageRow {
+  return {
+    id: m.id,
+    text: m.text,
+    createdAt: m.createdAt,
+    senderUserId: m.senderUserId,
+    senderName: m.senderName,
+    senderDisplayId: m.senderDisplayId,
+    senderEmail: m.senderEmail,
+    attachment: m.attachment,
+  };
+}
 
 export default function GroupChat() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [messages, setMessages] = React.useState<any[]>([]);
+  const [messages, setMessages] = React.useState<GroupMessageRow[]>([]);
   const [text, setText] = React.useState("");
+  const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const loadMessages = React.useCallback(async () => {
     try {
+      setLoading(true);
       const data = await groupChatApi.list();
       setMessages(data);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load group messages");
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load group messages");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -35,112 +59,81 @@ export default function GroupChat() {
     const es = new EventSource(groupChatApi.streamUrl());
     es.addEventListener("message", (ev) => {
       try {
-        const parsed = JSON.parse((ev as MessageEvent).data);
+        const parsed = JSON.parse((ev as MessageEvent).data) as GroupMessageRow;
         setMessages((prev) => {
           if (prev.some((m) => m.id === parsed.id)) return prev;
           return [...prev, parsed];
         });
       } catch {
-        // ignore malformed event payloads
+        /* ignore */
       }
     });
-    es.onerror = () => {
-      // Keep existing data; browser auto-retries SSE.
-    };
     return () => es.close();
   }, [loadMessages]);
 
   const sendMessage = async () => {
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean && !pendingFile) return;
     try {
       setSending(true);
       setError(null);
-      await groupChatApi.send(clean);
+      const sent = await groupChatApi.send(clean, pendingFile);
+      setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
       setText("");
-    } catch (err: any) {
-      setError(err?.message || "Failed to send message");
+      setPendingFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to send message");
     } finally {
       setSending(false);
     }
   };
 
-  return (
-    <Box>
-      <Typography variant="h4" sx={{ mb: 0.5, color: "#0f172a", fontWeight: 700 }}>
-        Group Section
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Team group chat: everyone in your company can text and everyone can see messages.
-      </Typography>
-
-      {error ? (
-        <Alert severity="error" sx={{ mb: 1.5 }}>
-          {error}
-        </Alert>
-      ) : null}
-
-      <Paper variant="outlined" sx={{ p: 1.5, borderColor: "#e8eaed", mb: 1.5, maxHeight: 460, overflowY: "auto" }}>
-        <Stack spacing={1}>
-          {messages.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
-              No messages yet
-            </Typography>
-          ) : (
-            messages.map((m) => {
-              const mine = m.senderUserId === user?.id;
-              const senderLabel = m.senderName || "User";
-              const senderMeta = m.senderDisplayId
-                ? `(${m.senderDisplayId})`
-                : m.senderEmail
-                ? `(${m.senderEmail})`
-                : "";
-              return (
-                <Box
-                  key={m.id}
-                  sx={{
-                    alignSelf: mine ? "flex-end" : "flex-start",
-                    maxWidth: "75%",
-                    bgcolor: mine ? "rgba(99,102,241,0.12)" : "#f8fafc",
-                    border: "1px solid rgba(148,163,184,0.28)",
-                    borderRadius: 1.5,
-                    px: 1.25,
-                    py: 0.8,
-                  }}
-                >
-                  <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
-                    {senderLabel} {senderMeta}
-                  </Typography>
-                  <Typography variant="body2">{m.text}</Typography>
-                  <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.25 }}>
-                    {new Date(m.createdAt).toLocaleString()}
-                  </Typography>
-                </Box>
-              );
-            })
-          )}
-        </Stack>
-      </Paper>
-
-      <Stack direction="row" spacing={1}>
-        <TextField
-          fullWidth
-          size="small"
-          placeholder="Type your message..."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              sendMessage();
-            }
-          }}
-        />
-        <Button variant="contained" onClick={sendMessage} disabled={sending || !text.trim()}>
-          Send
-        </Button>
+  const emptyState =
+    messages.length === 0 ? (
+      <Stack alignItems="center" justifyContent="center" sx={{ py: 6, color: "text.secondary" }}>
+        <ImageIcon sx={{ fontSize: 40, mb: 1, opacity: 0.4 }} />
+        <Typography variant="body2">No messages yet — say hello or share a file.</Typography>
       </Stack>
+    ) : null;
+
+  return (
+    <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", width: "100%" }}>
+    <ChatPanel
+      title="Group Section"
+      subtitle="Team group chat · everyone in your company can see messages"
+      headerAvatarId="group-section"
+      error={error}
+      onDismissError={() => setError(null)}
+      loading={loading}
+      messageCount={messages.length}
+      emptyState={emptyState}
+      messages={
+        messages.length > 0 ? (
+          <>
+            {messages.map((m) => (
+              <ChatMessageBubble
+                key={m.id}
+                message={toChatRow(m)}
+                mine={m.senderUserId === user?.id}
+                attachmentHref={groupChatApi.attachmentUrl}
+              />
+            ))}
+          </>
+        ) : null
+      }
+      pendingFile={pendingFile}
+      onClearPendingFile={() => {
+        setPendingFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }}
+      text={text}
+      onTextChange={setText}
+      onSend={sendMessage}
+      sending={sending}
+      fileInputRef={fileInputRef}
+      onFileSelect={setPendingFile}
+    />
     </Box>
   );
 }
-

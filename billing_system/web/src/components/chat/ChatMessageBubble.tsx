@@ -1,0 +1,148 @@
+import React from "react";
+import { Avatar, Box, Stack, Typography, useTheme } from "@mui/material";
+import { Description, InsertDriveFile } from "@mui/icons-material";
+import type { ChatMessageRow } from "./chatTypes";
+import { avatarColor, formatBytes, formatTime, initials, isImageMime } from "./chatUtils";
+
+type Props = {
+  message: ChatMessageRow;
+  mine: boolean;
+  showSenderName?: boolean;
+  attachmentHref: (messageId: string) => string;
+};
+
+function AttachmentBlock({
+  message,
+  mine,
+  attachmentHref,
+}: {
+  message: ChatMessageRow;
+  mine: boolean;
+  attachmentHref: (messageId: string) => string;
+}) {
+  const att = message.attachment;
+  if (!att) return null;
+  const href = attachmentHref(message.id);
+  const fileBg = mine ? "rgba(255,255,255,0.15)" : "rgba(15,23,42,0.06)";
+  const fileBorder = mine ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.28)";
+  const fileText = mine ? "#ffffff" : "#0f172a";
+  const fileMuted = mine ? "rgba(255,255,255,0.85)" : "#64748b";
+
+  if (isImageMime(att.mimeType)) {
+    return (
+      <Box
+        component="a"
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        sx={{ display: "block", mt: message.text ? 0.75 : 0, borderRadius: 1.5, overflow: "hidden" }}
+      >
+        <Box
+          component="img"
+          src={href}
+          alt={att.name}
+          sx={{ maxWidth: "100%", maxHeight: 220, display: "block", borderRadius: 1.5 }}
+        />
+      </Box>
+    );
+  }
+
+  const Icon = att.mimeType === "application/pdf" ? Description : InsertDriveFile;
+  return (
+    <Box
+      component="a"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        mt: message.text ? 0.75 : 0,
+        px: 1.25,
+        py: 1,
+        borderRadius: 1.5,
+        bgcolor: fileBg,
+        border: `1px solid ${fileBorder}`,
+        textDecoration: "none",
+        color: fileText,
+        "&:hover": { bgcolor: mine ? "rgba(255,255,255,0.22)" : "rgba(99,102,241,0.08)" },
+      }}
+    >
+      <Icon sx={{ fontSize: 28, color: mine ? "#ffffff" : "#6366f1" }} />
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" fontWeight={600} noWrap sx={{ color: fileText }}>
+          {att.name}
+        </Typography>
+        <Typography variant="caption" sx={{ color: fileMuted }}>
+          {formatBytes(att.sizeBytes)} · Click to open
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
+export default function ChatMessageBubble({ message, mine, showSenderName = true, attachmentHref }: Props) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const bubbleBg = mine ? "#4f46e5" : isDark ? "#1e293b" : "#ffffff";
+  const bubbleText = mine ? "#ffffff" : isDark ? "#f1f5f9" : "#0f172a";
+  const bubbleBorder = mine ? "none" : isDark ? "1px solid rgba(148,163,184,0.22)" : "1px solid #e2e8f0";
+  const muted = isDark ? "#94a3b8" : "#64748b";
+
+  return (
+    <Stack
+      direction="row"
+      spacing={1}
+      justifyContent={mine ? "flex-end" : "flex-start"}
+      alignItems="flex-end"
+      sx={{ mb: 1.25 }}
+    >
+      {!mine ? (
+        <Avatar sx={{ width: 32, height: 32, fontSize: "0.75rem", bgcolor: avatarColor(message.senderUserId) }}>
+          {initials(message.senderName)}
+        </Avatar>
+      ) : null}
+      <Box sx={{ maxWidth: { xs: "88%", sm: "72%" }, minWidth: 0 }}>
+        {!mine && showSenderName ? (
+          <Typography variant="caption" sx={{ display: "block", color: muted, mb: 0.35, ml: 0.5 }}>
+            {message.senderName}
+          </Typography>
+        ) : null}
+        <Box
+          sx={{
+            px: 1.5,
+            py: 1,
+            borderRadius: mine ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
+            backgroundColor: bubbleBg,
+            backgroundImage: mine ? "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)" : "none",
+            border: bubbleBorder,
+            boxShadow: mine ? "0 4px 14px rgba(99,102,241,0.25)" : "0 1px 3px rgba(15,23,42,0.06)",
+          }}
+        >
+          {message.text ? (
+            <Typography
+              variant="body2"
+              component="div"
+              sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word", color: bubbleText, fontWeight: 400 }}
+            >
+              {message.text}
+            </Typography>
+          ) : null}
+          <AttachmentBlock message={message} mine={mine} attachmentHref={attachmentHref} />
+        </Box>
+        <Typography
+          variant="caption"
+          sx={{ display: "block", mt: 0.35, color: muted, textAlign: mine ? "right" : "left", px: 0.5 }}
+        >
+          {formatTime(message.createdAt)}
+        </Typography>
+      </Box>
+      {mine ? (
+        <Avatar sx={{ width: 32, height: 32, fontSize: "0.75rem", bgcolor: avatarColor(message.senderUserId) }}>
+          {initials(message.senderName)}
+        </Avatar>
+      ) : null}
+    </Stack>
+  );
+}

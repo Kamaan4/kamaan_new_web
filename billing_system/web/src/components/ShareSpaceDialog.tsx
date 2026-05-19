@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Alert,
   Avatar,
   Box,
   Button,
@@ -32,9 +33,9 @@ import { buildSpaceDeepLink } from "../utils/homeSpaceItems";
 import {
   avatarColorForId,
   defaultSpaceSharingConfig,
+  fetchSpaceSharing,
   initialsForUser,
-  loadSpaceSharing,
-  saveSpaceSharing,
+  persistSpaceSharing,
   SPACE_SHARE_PERMISSION_LABELS,
   type SpaceSharePermission,
   type SpaceSharingConfig,
@@ -59,6 +60,8 @@ type Props = {
   target: ShareSpaceDialogTarget | null;
   onClose: () => void;
   allTasksPath?: string;
+  /** Full space document to store on the server when sharing (required for custom spaces). */
+  getSpacePayload?: (spaceKey: string) => unknown;
 };
 
 function PermissionSelect({
@@ -86,7 +89,13 @@ function PermissionSelect({
   );
 }
 
-export default function ShareSpaceDialog({ open, target, onClose, allTasksPath = "/app/tasks/all-tasks" }: Props) {
+export default function ShareSpaceDialog({
+  open,
+  target,
+  onClose,
+  allTasksPath = "/app/tasks/all-tasks",
+  getSpacePayload,
+}: Props) {
   const { user, company } = useAuth();
   const isAdminOrOwner = user?.role === "ADMIN" || user?.role === "OWNER";
 
@@ -98,16 +107,24 @@ export default function ShareSpaceDialog({ open, target, onClose, allTasksPath =
   const [loadingUsers, setLoadingUsers] = React.useState(false);
   const [userLoadError, setUserLoadError] = React.useState<string | null>(null);
   const [copyHint, setCopyHint] = React.useState<string | null>(null);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const spaceId = target?.spaceId ?? "";
 
   React.useEffect(() => {
     if (!open || !spaceId) return;
-    setConfig(loadSpaceSharing(spaceId));
     setInviteDraft("");
     setCopyHint(null);
+    setSaveError(null);
     setWorkspaceOpen(true);
     setPeopleOpen(true);
+    let cancelled = false;
+    fetchSpaceSharing(spaceId).then((cfg) => {
+      if (!cancelled) setConfig(cfg);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, spaceId]);
 
   React.useEffect(() => {
@@ -136,7 +153,14 @@ export default function ShareSpaceDialog({ open, target, onClose, allTasksPath =
 
   const persist = (next: SpaceSharingConfig) => {
     setConfig(next);
-    if (spaceId) saveSpaceSharing(spaceId, next);
+    if (!spaceId || !target) return;
+    const payload = getSpacePayload?.(spaceId);
+    void persistSpaceSharing(spaceId, next, {
+      name: target.spaceName,
+      payload: spaceId === "builtin:all-tasks" ? {} : payload ?? { id: spaceId, name: target.spaceName },
+    }).catch((e: unknown) => {
+      setSaveError(e instanceof Error ? e.message : "Could not save sharing");
+    });
   };
 
   const shareableUsers = React.useMemo(() => {
@@ -224,6 +248,11 @@ export default function ShareSpaceDialog({ open, target, onClose, allTasksPath =
         </Box>
 
         <Box sx={{ px: 3, pb: 2 }}>
+          {saveError ? (
+            <Alert severity="error" sx={{ mb: 1.5 }} onClose={() => setSaveError(null)}>
+              {saveError}
+            </Alert>
+          ) : null}
           <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
             <TextField
               fullWidth

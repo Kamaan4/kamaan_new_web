@@ -28,8 +28,8 @@ const COLORS: Record<AttendanceDayStatus, { fill: string; dot: string; label: st
     label: "Absent",
   },
   holiday: {
-    fill: "linear-gradient(180deg, rgba(192, 132, 252, 0.96) 0%, rgba(147, 51, 234, 0.96) 100%)",
-    dot: "#c084fc",
+    fill: "linear-gradient(180deg, rgba(251, 191, 129, 0.32) 0%, rgba(217, 119, 6, 0.22) 100%)",
+    dot: "rgba(251, 167, 92, 0.75)",
     label: "Holiday",
   },
   not_joined: {

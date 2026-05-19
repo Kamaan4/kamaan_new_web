@@ -107,6 +107,8 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const workspace = workspaceFromPathname(location.pathname);
+  const isFullHeightChat =
+    /\/tasks\/dm\//.test(location.pathname) || /\/tasks\/group\/?$/.test(location.pathname);
   const [taskHomeRailOpen, setTaskHomeRailOpen] = React.useState(() => {
     try {
       return sessionStorage.getItem(TASK_HOME_RAIL_KEY) !== "0";
@@ -431,7 +433,14 @@ export default function Layout() {
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: shellTokens.pageBg }}>
+    <Box
+      sx={{
+        display: "flex",
+        minHeight: "100vh",
+        ...(isFullHeightChat ? { height: "100vh", maxHeight: "100dvh", overflow: "hidden" } : {}),
+        bgcolor: shellTokens.pageBg,
+      }}
+    >
       <Box component="nav" sx={{ width: { md: expandedDrawerWidth }, flexShrink: { md: 0 }, transition: "width 0.2s ease" }}>
         <Drawer
           variant="temporary"
@@ -464,7 +473,7 @@ export default function Layout() {
         </Drawer>
       </Box>
 
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
         <Box
           component="header"
           sx={{
@@ -663,12 +672,21 @@ export default function Layout() {
                 sx={{
                   flex: 1,
                   minWidth: 0,
-                  overflow: "auto",
-                  px: { xs: 2, sm: 2.5, md: 3, lg: 4 },
-                  py: { xs: 2, sm: 2.5, md: 3 },
+                  minHeight: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: isFullHeightChat ? "hidden" : "auto",
+                  px: isFullHeightChat ? { xs: 1, sm: 1.5, md: 2 } : { xs: 2, sm: 2.5, md: 3, lg: 4 },
+                  py: isFullHeightChat ? { xs: 1, sm: 1.5, md: 2 } : { xs: 2, sm: 2.5, md: 3 },
                 }}
               >
-                <Outlet />
+                {isFullHeightChat ? (
+                  <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                    <Outlet />
+                  </Box>
+                ) : (
+                  <Outlet />
+                )}
               </Box>
             </Box>
           ) : (

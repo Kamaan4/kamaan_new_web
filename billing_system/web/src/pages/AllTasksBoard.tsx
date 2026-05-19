@@ -26,11 +26,6 @@ import {
   Typography,
   InputAdornment,
   Alert,
-  CircularProgress,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemText,
 } from "@mui/material";
 import {
   AutoAwesome,
@@ -52,12 +47,8 @@ import {
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
 import { ALL_TASKS_STORAGE_KEY, dispatchAllTasksUpdated } from "../utils/homeTaskStorage";
-import {
-  usersApi,
-  workspaceNotificationsApi,
-  type ColleagueRow,
-  type WorkspaceNotificationRow,
-} from "../utils/api";
+import { usersApi, workspaceNotificationsApi, type ColleagueRow } from "../utils/api";
+import NotificationInbox from "../components/NotificationInbox";
 
 const STATUSES = [
   { key: "TO DO", label: "TO DO", header: "#e8eaed", text: "#1d2125" },
@@ -189,7 +180,7 @@ function emptySidebarViewHint(
   const profile = user?.name?.trim() || user?.email || "your account";
   switch (viewFilter) {
     case "inbox":
-      return "No unassigned tasks here. The list below shows tasks with no assignee; assignment alerts from teammates appear in Notifications above.";
+      return "Your notification inbox is above.";
     case "my":
       return `“My Tasks” compares the Assignee field to your profile (${profile}). Creating a task from this view pre-fills assignee for you.`;
     case "assigned":
@@ -252,10 +243,6 @@ export default function AllTasksBoard() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<AllTaskCard | null>(null);
   const [colleagues, setColleagues] = React.useState<ColleagueRow[]>([]);
-  const [inboxNotifications, setInboxNotifications] = React.useState<WorkspaceNotificationRow[]>([]);
-  const [inboxNotifLoading, setInboxNotifLoading] = React.useState(false);
-  const [inboxNotifError, setInboxNotifError] = React.useState<string | null>(null);
-
   React.useEffect(() => {
     localStorage.setItem(ALL_TASKS_STORAGE_KEY, JSON.stringify(tasks));
     dispatchAllTasksUpdated();
@@ -271,32 +258,6 @@ export default function AllTasksBoard() {
       .then(setColleagues)
       .catch(() => setColleagues([]));
   }, [user?.id]);
-
-  React.useEffect(() => {
-    if (!user || viewFilter !== "inbox") {
-      setInboxNotifError(null);
-      return;
-    }
-    let cancelled = false;
-    setInboxNotifLoading(true);
-    workspaceNotificationsApi
-      .list()
-      .then((rows) => {
-        if (!cancelled) {
-          setInboxNotifications(rows);
-          setInboxNotifError(null);
-        }
-      })
-      .catch((e: Error) => {
-        if (!cancelled) setInboxNotifError(e.message || "Could not load notifications");
-      })
-      .finally(() => {
-        if (!cancelled) setInboxNotifLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, viewFilter]);
 
   const moveCard = (status: StatusKey, taskId: string) => {
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
@@ -497,7 +458,7 @@ export default function AllTasksBoard() {
     viewFilter === "my"
       ? "Showing tasks assigned to you"
       : viewFilter === "inbox"
-        ? "Unassigned tasks · teammate alerts above"
+        ? "Notifications and activity"
         : viewFilter === "replies"
           ? "Showing tasks with comments"
           : viewFilter === "assigned" || viewFilter === "assigned-comments"
@@ -525,10 +486,9 @@ export default function AllTasksBoard() {
   const assigneeExtraMenuItem =
     editing && assigneeMenuValue && !colleagueMenuSet.has(assigneeMenuValue) ? assigneeMenuValue : null;
 
-  const showViewEmptyHint =
-    SIDEBAR_TASK_VIEWS.has(viewFilter) &&
-    displayTasks.length === 0 &&
-    !(viewFilter === "inbox" && inboxNotifications.length > 0);
+  const isInboxView = viewFilter === "inbox";
+
+  const showViewEmptyHint = SIDEBAR_TASK_VIEWS.has(viewFilter) && displayTasks.length === 0 && !isInboxView;
   const viewEmptyHintText = showViewEmptyHint ? emptySidebarViewHint(viewFilter, user) : "";
 
   const dialogTitle = editing?.title?.trim() ? editing.title : "New task";
@@ -541,19 +501,29 @@ export default function AllTasksBoard() {
         <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} sx={{ mb: 1 }}>
           <Box>
             <Typography variant="h5" sx={{ fontWeight: 700, color: "#1d2125", letterSpacing: "-0.02em" }}>
-              All Tasks
+              {isInboxView ? "Inbox" : "All Tasks"}
             </Typography>
-            {filterCaption ? (
+            {!isInboxView && filterCaption ? (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25 }}>
                 {filterCaption}
               </Typography>
+            ) : isInboxView ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25 }}>
+                Notifications and activity
+              </Typography>
             ) : null}
           </Box>
-          <Button variant="contained" size="small" startIcon={<Add />} onClick={() => openCreate("TO DO")} sx={{ textTransform: "none", fontWeight: 600 }}>
-            New task
-          </Button>
+          {!isInboxView ? (
+            <Button variant="contained" size="small" startIcon={<Add />} onClick={() => openCreate("TO DO")} sx={{ textTransform: "none", fontWeight: 600 }}>
+              New task
+            </Button>
+          ) : null}
         </Stack>
 
+        {isInboxView ? (
+          <NotificationInbox />
+        ) : (
+          <>
         <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} sx={{ mb: 1.5 }}>
           <Tabs
             value={viewTab}
@@ -675,94 +645,6 @@ export default function AllTasksBoard() {
             Filters apply to list, board, and due dates
           </Typography>
         </Paper>
-
-        {viewFilter === "inbox" && user ? (
-          <Paper
-            elevation={0}
-            sx={{ border: "1px solid #e8eaed", borderRadius: 2, mb: 1.5, bgcolor: "#fff", overflow: "hidden" }}
-          >
-            <Box
-              sx={{
-                px: 1.5,
-                py: 1,
-                borderBottom: "1px solid #f1f2f4",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#1d2125" }}>
-                Notifications
-              </Typography>
-              {inboxNotifLoading ? <CircularProgress size={18} sx={{ color: "#7c3aed" }} /> : null}
-            </Box>
-            {inboxNotifError ? (
-              <Alert severity="warning" sx={{ m: 1.5 }}>
-                {inboxNotifError}
-              </Alert>
-            ) : inboxNotifications.length === 0 && !inboxNotifLoading ? (
-              <Typography variant="body2" color="text.secondary" sx={{ px: 1.5, py: 1.5 }}>
-                No alerts yet. When someone sets a task assignee to a teammate&apos;s name or email, they get an alert
-                here.
-              </Typography>
-            ) : (
-              <List dense disablePadding>
-                {inboxNotifications.map((n) => {
-                  const unread = !n.readAt;
-                  const mark = () => {
-                    void workspaceNotificationsApi
-                      .markRead(n.id)
-                      .then(() =>
-                        setInboxNotifications((prev) =>
-                          prev.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x))
-                        )
-                      )
-                      .catch(() => {});
-                  };
-                  return (
-                    <ListItem
-                      key={n.id}
-                      disablePadding
-                      secondaryAction={
-                        unread ? (
-                          <Button size="small" sx={{ textTransform: "none", mr: 1, mt: 0.5 }} onClick={mark}>
-                            Mark read
-                          </Button>
-                        ) : null
-                      }
-                    >
-                      <ListItemButton
-                        onClick={() => {
-                          if (unread) mark();
-                          const q = n.body?.trim() || "";
-                          navigate(`/app/tasks/all-tasks?view=my${q ? `&q=${encodeURIComponent(q)}` : ""}`);
-                        }}
-                        sx={{ alignItems: "flex-start", py: 1.25, px: 1.5, pr: unread ? 10 : 1.5 }}
-                      >
-                        <ListItemText
-                          primary={n.title}
-                          primaryTypographyProps={{ fontWeight: unread ? 700 : 500, fontSize: "0.875rem" }}
-                          secondary={
-                            <span>
-                              {n.body ? (
-                                <Typography component="span" variant="body2" display="block" sx={{ mb: 0.25 }}>
-                                  {n.body}
-                                </Typography>
-                              ) : null}
-                              <Typography component="span" variant="caption" color="text.secondary">
-                                {new Date(n.createdAt).toLocaleString()}
-                              </Typography>
-                            </span>
-                          }
-                        />
-                      </ListItemButton>
-                    </ListItem>
-                  );
-                })}
-              </List>
-            )}
-          </Paper>
-        ) : null}
 
         {showViewEmptyHint && viewEmptyHintText ? (
           <Alert severity="info" sx={{ mb: 1.5 }}>
@@ -1005,6 +887,8 @@ export default function AllTasksBoard() {
               );
             })()}
           </Paper>
+        )}
+          </>
         )}
       </Box>
 

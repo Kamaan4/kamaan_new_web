@@ -43,6 +43,8 @@ export type CustomSpaceV2 = {
   /** Single character shown on the space icon */
   icon?: string;
   description?: string;
+  /** Set when this space is shared from another user (not persisted to localStorage). */
+  sharedFromUserId?: string;
 };
 
 export type BuiltinSpaceId = "builtin:all-tasks";

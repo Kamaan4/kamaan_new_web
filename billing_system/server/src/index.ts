@@ -25,6 +25,7 @@ import emsRouter from "./ems";
 import workspaceNotificationsRouter from "./workspace-notifications";
 import directMessagesRouter from './direct-messages';
 import companyCustomRolesRouter from "./company-custom-roles";
+import homeSpacesRouter from "./home-spaces";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 
 const app = express();
@@ -96,6 +97,7 @@ app.use("/api", emsRouter);
 app.use("/api", workspaceNotificationsRouter);
 app.use("/api", directMessagesRouter);
 app.use("/api", companyCustomRolesRouter);
+app.use("/api", homeSpacesRouter);
 
 app.get("/health", async (_req, res) => {
   try {

@@ -50,6 +50,7 @@ model Company {
   agentScreenshots    AgentScreenshot[]
   workspaceNotifications WorkspaceNotification[]
   companyCustomRoles CompanyCustomRole[]
+  homeSpaces         HomeSpace[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -126,6 +127,8 @@ model User {
   trackedDevices        TrackedDevice[]
   workspaceNotificationsReceived WorkspaceNotification[] @relation("WorkspaceNotificationRecipient")
   workspaceNotificationsSent     WorkspaceNotification[] @relation("WorkspaceNotificationActor")
+  ownedHomeSpaces                HomeSpace[]             @relation("HomeSpaceOwner")
+  homeSpaceMemberships           HomeSpaceMember[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -310,13 +313,62 @@ model GroupMessage {
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
 
-  text String
+  text String @default("")
   senderName String
   senderDisplayId String
+
+  attachmentPath         String?
+  attachmentOriginalName String?
+  attachmentMimeType     String?
+  attachmentSizeBytes    Int?
 
   createdAt DateTime @default(now())
 
   @@index([companyId, createdAt])
+  @@index([userId])
+}
+
+/// Task Home sidebar space (synced for sharing across company users).
+model HomeSpace {
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  owner   User   @relation("HomeSpaceOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerUserId String
+
+  /// Client id e.g. `sp-…` or `builtin:all-tasks`
+  spaceKey String
+  name     String
+  payload  Json
+
+  workspaceEnabled  Boolean @default(true)
+  defaultPermission String  @default("full-edit")
+
+  members HomeSpaceMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, ownerUserId, spaceKey])
+  @@index([companyId])
+}
+
+model HomeSpaceMember {
+  id      String    @id @default(cuid())
+  space   HomeSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  spaceId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  enabled    Boolean @default(true)
+  permission String  @default("full-edit")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([spaceId, userId])
   @@index([userId])
 }
 
@@ -333,9 +385,14 @@ model DirectMessage {
   recipient User @relation("DirectMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
   recipientUserId String
 
-  text String
+  text String @default("")
   senderName String
   senderDisplayId String
+
+  attachmentPath         String?
+  attachmentOriginalName String?
+  attachmentMimeType     String?
+  attachmentSizeBytes    Int?
 
   createdAt DateTime @default(now())
 

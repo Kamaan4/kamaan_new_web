@@ -1,4 +1,6 @@
-/** Per-space sharing (localStorage) — who can access a Home sidebar space. */
+/** Per-space sharing — synced to server so other company users see shared spaces. */
+
+import { homeSpacesApi, type HomeSpaceApiRow, type HomeSpaceSharingDto } from "./api";
 
 export type SpaceSharePermission = "full-edit" | "edit" | "comment" | "view";
 
@@ -33,6 +35,27 @@ export function defaultSpaceSharingConfig(): SpaceSharingConfig {
   };
 }
 
+function parseSpaceSharePermission(value: string | undefined): SpaceSharePermission {
+  if (value === "full-edit" || value === "edit" || value === "comment" || value === "view") return value;
+  return "full-edit";
+}
+
+export function sharingDtoToConfig(dto: HomeSpaceSharingDto): SpaceSharingConfig {
+  const users: Record<string, SpaceUserShare> = {};
+  for (const [userId, row] of Object.entries(dto.users || {})) {
+    users[userId] = {
+      enabled: row.enabled !== false,
+      permission: parseSpaceSharePermission(row.permission),
+    };
+  }
+  return {
+    workspaceEnabled: dto.workspaceEnabled !== false,
+    defaultPermission: parseSpaceSharePermission(dto.defaultPermission),
+    users,
+    pendingInvites: Array.isArray(dto.pendingInvites) ? dto.pendingInvites : [],
+  };
+}
+
 function readAll(): Record<string, SpaceSharingConfig> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -61,6 +84,86 @@ export function saveSpaceSharing(spaceId: string, config: SpaceSharingConfig): v
   const all = readAll();
   all[spaceId] = config;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+}
+
+/** Load sharing from API (falls back to local cache). */
+export async function fetchSpaceSharing(spaceKey: string): Promise<SpaceSharingConfig> {
+  try {
+    const remote = sharingDtoToConfig(await homeSpacesApi.getSharing(spaceKey));
+    saveSpaceSharing(spaceKey, remote);
+    return remote;
+  } catch {
+    return loadSpaceSharing(spaceKey);
+  }
+}
+
+/** Persist sharing + space payload so invited users receive the space on their sidebar. */
+export async function persistSpaceSharing(
+  spaceKey: string,
+  config: SpaceSharingConfig,
+  opts: { name: string; payload?: unknown }
+): Promise<void> {
+  saveSpaceSharing(spaceKey, config);
+  await homeSpacesApi.saveSharing(spaceKey, {
+    workspaceEnabled: config.workspaceEnabled,
+    defaultPermission: config.defaultPermission,
+    users: config.users,
+    name: opts.name,
+    payload: opts.payload ?? {},
+  });
+}
+
+export type SharedSpaceMeta = {
+  /** Set on spaces shared by someone else — never persist these to localStorage. */
+  sharedFromUserId?: string;
+};
+
+/** Rebuild sidebar spaces: owned (local) + currently shared from server (replaces stale shared rows). */
+export function buildSidebarCustomSpaces<T extends { id: string } & SharedSpaceMeta>(
+  localSpaces: T[],
+  serverRows: HomeSpaceApiRow[],
+  currentUserId: string
+): T[] {
+  const remoteShared = serverRows.filter(
+    (r) => r.ownerUserId !== currentUserId && r.spaceKey !== "builtin:all-tasks"
+  );
+  const remoteSharedKeys = new Set(remoteShared.map((r) => r.spaceKey));
+
+  const owned = localSpaces.filter((s) => {
+    if (s.sharedFromUserId) return false;
+    if (remoteSharedKeys.has(s.id)) return false;
+    const row = serverRows.find((r) => r.spaceKey === s.id);
+    if (row && row.ownerUserId !== currentUserId) return false;
+    return true;
+  });
+
+  const shared: T[] = [];
+  for (const row of remoteShared) {
+    const p = row.payload;
+    if (!p || typeof p !== "object") continue;
+    shared.push({
+      ...(p as object),
+      id: row.spaceKey,
+      name: row.name,
+      sharedFromUserId: row.ownerUserId,
+    } as unknown as T);
+  }
+
+  return [...owned, ...shared];
+}
+
+/** @deprecated Use buildSidebarCustomSpaces */
+export function mergeSharedSpacesFromServer<T extends { id: string } & SharedSpaceMeta>(
+  localSpaces: T[],
+  serverRows: HomeSpaceApiRow[],
+  currentUserId: string
+): T[] {
+  return buildSidebarCustomSpaces(localSpaces, serverRows, currentUserId);
+}
+
+/** Only the current user's spaces belong in localStorage. */
+export function filterOwnedSpacesForStorage<T extends { sharedFromUserId?: string }>(rows: T[]): T[] {
+  return rows.filter((s) => !s.sharedFromUserId);
 }
 
 export function listSpaceSharingSummary(): Array<{ spaceId: string; sharedUserCount: number; workspaceEnabled: boolean }> {
