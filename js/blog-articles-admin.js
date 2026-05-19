@@ -62,6 +62,8 @@
     if (editorReady || !contentField || typeof window.tinymce === 'undefined') return;
     window.tinymce.init({
       selector: '#article-content-html',
+      base_url: 'https://cdn.jsdelivr.net/npm/tinymce@6.8.5',
+      suffix: '.min',
       menubar: false,
       branding: false,
       height: 420,

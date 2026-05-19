@@ -72,15 +72,15 @@ function App() {
               }
             >
               <Route path="dashboard" element={<Dashboard />} />
-              <Route path="home" element={<Navigate to="/app/tasks/overview" replace />} />
+              <Route path="home" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="home/group" element={<Navigate to="/app/tasks/group" replace />} />
               <Route path="home/all-tasks" element={<Navigate to="/app/tasks/all-tasks" replace />} />
-              <Route path="tasks/overview" element={<Dashboard />} />
+              <Route path="tasks/overview" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="tasks/all-tasks" element={<AllTasksBoard />} />
               <Route path="tasks/group" element={<GroupChat />} />
               <Route path="tasks/dm/:peerUserId" element={<DirectChat />} />
               {/* Backward-compatible aliases for older deep links */}
-              <Route path="crm/tasks/overview" element={<Navigate to="/app/tasks/overview" replace />} />
+              <Route path="crm/tasks/overview" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="crm/tasks/all-tasks" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="crm/tasks/group" element={<Navigate to="/app/tasks/group" replace />} />
               <Route path="clients" element={<Clients />} />

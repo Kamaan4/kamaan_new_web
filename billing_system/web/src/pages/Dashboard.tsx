@@ -500,7 +500,7 @@ export default function Dashboard() {
             Dashboard
           </Typography>
           <Typography variant="body2" sx={{ color: flowPage.textMuted, mt: 0.5 }}>
-            Agency overview — default landing on login
+            Agency overview — revenue, invoices, and project health
           </Typography>
         </Box>
       </Stack>

@@ -637,7 +637,15 @@ async function adminAuthHandler(req: Request, res: Response): Promise<void> {
       });
       res.json({ ok: true, username: user.username });
     } catch (e) {
-      res.status(500).json({ error: 'Database connection failed.' });
+      console.error('[admin-auth] login failed:', e);
+      const msg = e instanceof Error ? e.message : String(e);
+      const hint =
+        msg.includes('admin_users') || msg.includes('does not exist')
+          ? 'Admin tables missing — ensure DATABASE_URL is set and migrations ran.'
+          : msg.includes('session') || msg.includes('connect-pg-simple')
+            ? 'Session store error — check DATABASE_URL and SESSION_SECRET on the server.'
+            : 'Login failed on the server.';
+      res.status(500).json({ error: hint });
     } finally {
       client.release();
     }

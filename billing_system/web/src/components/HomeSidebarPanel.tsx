@@ -785,7 +785,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
             addQuickFile(t.spaceId, "Form", { label: "Form", layout: "list" });
             break;
           case "dashboard":
-            addQuickView(t.spaceId, "Dashboard", "board", { href: "/app/tasks/overview" });
+            addQuickView(t.spaceId, "Dashboard", "board", { href: "/app/dashboard" });
             break;
           case "whiteboard":
             addQuickFile(t.spaceId, "Whiteboard", { label: "Board", layout: "board" });

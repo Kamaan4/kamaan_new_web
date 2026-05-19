@@ -31,11 +31,11 @@ export function readStoredWorkspace(): WorkspaceId | null {
 export const WORKSPACE_LABELS: Record<WorkspaceId, { title: string; subtitle: string }> = {
   task: {
     title: "Task",
-    subtitle: "Overview, Kanban, and clients",
+    subtitle: "All tasks, Kanban, and collaboration",
   },
   billing: {
     title: "Billing",
-    subtitle: "Quotes, invoices, products, and payments",
+    subtitle: "Overview, quotes, invoices, products, and payments",
   },
   crm: {
     title: "CRM",
@@ -57,6 +57,7 @@ export function workspaceFromPathname(pathname: string): WorkspaceId {
     if (stored) return stored;
   }
   if (
+    pathname.startsWith("/app/dashboard") ||
     pathname.startsWith("/app/quotes") ||
     pathname.startsWith("/app/drafts") ||
     pathname.startsWith("/app/invoices") ||
@@ -65,11 +66,7 @@ export function workspaceFromPathname(pathname: string): WorkspaceId {
   ) {
     return "billing";
   }
-  if (
-    pathname.startsWith("/app/dashboard") ||
-    pathname.startsWith("/app/sales/") ||
-    pathname.startsWith("/app/space/")
-  ) {
+  if (pathname.startsWith("/app/sales/") || pathname.startsWith("/app/space/")) {
     return "task";
   }
   if (pathname.startsWith("/app/clients")) {
@@ -87,15 +84,15 @@ export function defaultPathForWorkspace(id: WorkspaceId): string {
     case "ems":
       return "/app/ems";
     case "billing":
-      return "/app/invoices";
+      return "/app/dashboard";
     case "task":
-      return "/app/tasks/overview";
+      return "/app/tasks/all-tasks";
   }
 }
 
 /** CRM → Task → Overview and related task hub routes */
 export const CRM_TASK_PATHS = {
-  overview: "/app/tasks/overview",
+  overview: "/app/tasks/all-tasks",
   allTasks: "/app/tasks/all-tasks",
   group: "/app/tasks/group",
   /** 1:1 chat: `/app/tasks/dm/:peerUserId` */

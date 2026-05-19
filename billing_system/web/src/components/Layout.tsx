@@ -69,6 +69,7 @@ const PRIMARY_NAV_PERMISSION: Record<string, string> = {
   "task-overview": "tasks.view",
   "task-kanban": "tasks.kanban",
   "task-settings": "settings.company",
+  "bill-overview": "invoices.view",
   "bill-quotes": "quotes.view",
   "bill-drafts": "invoices.view",
   "bill-invoices": "invoices.view",
@@ -132,13 +133,14 @@ export default function Layout() {
   };
 
   const taskFlatNav: PrimaryNavItem[] = [
-    { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/overview" },
+    { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
     { key: "task-kanban", text: "Kanban", icon: <ViewKanban fontSize="small" />, path: "/app/sales/kanban" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
 
   const billingFlatNav: PrimaryNavItem[] = [
+    { key: "bill-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/dashboard" },
     { key: "bill-quotes", text: "Quotes", icon: <Description fontSize="small" />, path: "/app/quotes/new" },
     { key: "bill-drafts", text: "Drafts", icon: <EditNote fontSize="small" />, path: "/app/drafts" },
     { key: "bill-invoices", text: "Invoices", icon: <Receipt fontSize="small" />, path: "/app/invoices" },
@@ -216,15 +218,16 @@ export default function Layout() {
     }
     if (ws === "billing") {
       if (pathname.startsWith("/app/settings")) return "bill-settings";
+      if (pathname.startsWith("/app/dashboard")) return "bill-overview";
       if (pathname.startsWith("/app/quotes")) return "bill-quotes";
       if (pathname.startsWith("/app/drafts")) return "bill-drafts";
       if (pathname.startsWith("/app/invoices")) return "bill-invoices";
       if (pathname.startsWith("/app/products")) return "bill-products";
       if (pathname.startsWith("/app/bank-accounts")) return "bill-payment";
-      return "bill-invoices";
+      return "bill-overview";
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
-    if (pathname.startsWith("/app/dashboard") || pathname.startsWith("/app/tasks/") || pathname.startsWith("/app/crm/tasks")) return "task-overview";
+    if (pathname.startsWith("/app/tasks/all-tasks") || pathname === "/app/tasks/overview") return "task-overview";
     if (pathname.startsWith("/app/sales/kanban") || pathname.startsWith("/app/space/")) return "task-kanban";
     if (pathname.startsWith("/app/clients")) return "task-overview";
     return "task-overview";
@@ -248,6 +251,7 @@ export default function Layout() {
     else if (p.startsWith("/app/settings")) {
       /* keep stored workspace for sidebar */
     } else if (
+      p.startsWith("/app/dashboard") ||
       p.startsWith("/app/quotes") ||
       p.startsWith("/app/drafts") ||
       p.startsWith("/app/invoices") ||
