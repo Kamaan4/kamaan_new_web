@@ -7,7 +7,8 @@
     "start": "node dist/index.js",
     "build": "tsc",
     "migrate": "tsx src/migrate.ts",
-    "seed:works-orbit": "tsx scripts/seed-works-orbit.ts"
+    "seed:works-orbit": "tsx scripts/seed-works-orbit.ts",
+    "seed:admin": "tsx scripts/seed-admin-password.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

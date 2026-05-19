@@ -26,6 +26,14 @@ app.get('/healthz', (_req, res) => {
   res.json({ ok: true });
 });
 
+app.use(
+  '/healthz/db',
+  createProxyMiddleware({
+    target: kamaanTarget,
+    changeOrigin: true,
+  })
+);
+
 function billingProxy() {
   return createProxyMiddleware({
     target: billingTarget,

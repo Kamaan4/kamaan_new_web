@@ -627,9 +627,6 @@ async function adminAuthHandler(req: Request, res: Response): Promise<void> {
         res.status(401).json({ error: 'Invalid username or password.' });
         return;
       }
-      await new Promise<void>((resolve, reject) => {
-        req.session.regenerate((err) => (err ? reject(err) : resolve()));
-      });
       req.session.adminUserId = user.id;
       req.session.adminUsername = user.username;
       await new Promise<void>((resolve, reject) => {
@@ -639,12 +636,13 @@ async function adminAuthHandler(req: Request, res: Response): Promise<void> {
     } catch (e) {
       console.error('[admin-auth] login failed:', e);
       const msg = e instanceof Error ? e.message : String(e);
-      const hint =
-        msg.includes('admin_users') || msg.includes('does not exist')
-          ? 'Admin tables missing — ensure DATABASE_URL is set and migrations ran.'
-          : msg.includes('session') || msg.includes('connect-pg-simple')
-            ? 'Session store error — check DATABASE_URL and SESSION_SECRET on the server.'
-            : 'Login failed on the server.';
+      let hint = 'Login failed on the server.';
+      if (msg.includes('admin_users') || (msg.includes('relation') && msg.includes('does not exist'))) {
+        hint = 'Admin tables missing — redeploy so migrations run, or set DATABASE_URL on Render.';
+      } else if (msg.includes('session') || msg.includes('connect-pg-simple') || msg.includes('"sess"')) {
+        hint =
+          'Session store error — redeploy latest code (fixes session table). Ensure SESSION_SECRET is set on Render.';
+      }
       res.status(500).json({ error: hint });
     } finally {
       client.release();

@@ -26,8 +26,19 @@ app.get('/healthz', (_req, res) => {
 app.get('/healthz/db', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
+    const admin = await pool.query<{ n: string }>(
+      `SELECT COUNT(*)::text AS n FROM admin_users WHERE is_active = 1`
+    );
+    const sess = await pool.query<{ ok: string | null }>(
+      `SELECT to_regclass('public.session')::text AS ok`
+    );
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.json({ ok: true, db: true });
+    res.json({
+      ok: true,
+      db: true,
+      adminUsers: Number(admin.rows[0]?.n ?? 0),
+      sessionTable: Boolean(sess.rows[0]?.ok),
+    });
   } catch (e) {
     res.status(500).json({ ok: false, db: false, error: String(e) });
   }
