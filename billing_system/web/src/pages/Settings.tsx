@@ -12,7 +12,7 @@ import {
   Divider,
 } from '@mui/material';
 import { Save, Business, Person, Image, CloudUpload } from '@mui/icons-material';
-import { agentApi, apiRequest, getApiBase } from '../utils/api';
+import { agentApi, apiRequest, getApiBase, getAuthToken } from '../utils/api';
 
 interface CompanySettings {
   id: string;
@@ -127,7 +127,7 @@ export default function Settings() {
   };
 
   const uploadFile = async (type: 'logo' | 'signature', file: File) => {
-    const token = localStorage.getItem('token');
+    const token = getAuthToken();
     const fd = new FormData();
     fd.append('file', file);
     const endpoint = type === 'logo' ? '/company/upload-logo' : '/company/upload-signature';

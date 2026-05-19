@@ -47,7 +47,7 @@ import {
   PieChart,
   DeleteOutline,
 } from "@mui/icons-material";
-import { apiRequest, getApiBase } from "../utils/api";
+import { apiRequest, invoicePdfUrl } from "../utils/api";
 import {
   classifyInvoice,
   GROUP_ORDER,
@@ -92,11 +92,6 @@ interface Invoice {
   tags?: string | null;
   client: Client | null;
   items: InvoiceItem[];
-}
-
-function openPdfUrl(id: string, token: string) {
-  const url = `${getApiBase()}/invoices/${id}/pdf?token=${encodeURIComponent(token)}`;
-  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 function stringAvatar(name: string) {
@@ -228,12 +223,12 @@ export default function Invoices() {
   }, [invoices]);
 
   const openPdf = (id: string) => {
-    const token = localStorage.getItem("token");
-    if (!token) {
+    const url = invoicePdfUrl(id);
+    if (!url) {
       setError("Please log in to download PDF");
       return;
     }
-    openPdfUrl(id, token);
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const fmt = (cents: number, currency: string) =>

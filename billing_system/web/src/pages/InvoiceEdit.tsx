@@ -43,7 +43,7 @@ import {
   Person,
   Note,
 } from '@mui/icons-material';
-import { apiRequest, getApiBase, ApiError } from '../utils/api';
+import { apiRequest, ApiError, invoicePdfUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { fmt, CURRENCY_DETAILS } from '../utils/invoiceCurrency';
 import InvoiceDraftCreateOrder from './InvoiceDraftCreateOrder';
@@ -427,12 +427,11 @@ export default function InvoiceEdit() {
 
   const openPdf = () => {
     if (!invoice) return;
-    const token = localStorage.getItem('token');
-    if (!token) {
+    const url = invoicePdfUrl(invoice.id);
+    if (!url) {
       setError('Please log in to generate PDF');
       return;
     }
-    const url = `${getApiBase()}/invoices/${invoice.id}/pdf?token=${encodeURIComponent(token)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 

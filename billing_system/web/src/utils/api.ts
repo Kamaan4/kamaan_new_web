@@ -7,6 +7,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Same lookup as apiRequest — session first (current login), then localStorage (legacy). */
+export function getAuthToken(): string | null {
+  return sessionStorage.getItem('token') ?? localStorage.getItem('token');
+}
+
+export function invoicePdfUrl(invoiceId: string): string | null {
+  const token = getAuthToken();
+  if (!token) return null;
+  return `${getApiBase()}/invoices/${encodeURIComponent(invoiceId)}/pdf?token=${encodeURIComponent(token)}`;
+}
+
 export function getApiBase(): string {
   if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
   const pub = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
@@ -23,7 +34,7 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = sessionStorage.getItem('token') ?? localStorage.getItem('token');
+  const token = getAuthToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -55,7 +66,7 @@ export async function apiRequest<T>(
 }
 
 export async function apiRequestForm<T>(endpoint: string, formData: FormData, method = 'POST'): Promise<T> {
-  const token = sessionStorage.getItem('token') ?? localStorage.getItem('token');
+  const token = getAuthToken();
   const headers: Record<string, string> = {};
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
