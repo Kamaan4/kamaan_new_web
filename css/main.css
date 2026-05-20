@@ -1091,6 +1091,8 @@ html[data-kamaan-route="/team"] body {
   opacity: 0;
   z-index: 2;
   will-change: opacity;
+  /* Single-slide gallery: clip peeking strips at the edges */
+  isolation: isolate;
 }
 
 #wearable-gallery-move-container {
@@ -1138,6 +1140,7 @@ html[data-kamaan-route="/team"] body {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 42%;
   display: block;
   pointer-events: none;
 }
@@ -1151,6 +1154,28 @@ html[data-kamaan-route="/team"] body {
 @media (max-width: 767.98px) {
   .wearable-scroll-section {
     height: 460vh;
+  }
+
+  #wearable-copy {
+    left: max(var(--wearable-pad), env(safe-area-inset-left, 0px));
+  }
+
+  #wearable-title .split-line {
+    font-size: clamp(44px, 12vw, 96px);
+    line-height: 1.12;
+  }
+
+  #wearable-copy.is-docked #wearable-title .split-line {
+    font-size: clamp(48px, 13vw, 104px);
+  }
+
+  #wearable-copy.is-docked #wearable-copy-motion {
+    transform-origin: left top;
+  }
+
+  .wearable-gallery-item-inner img {
+    object-fit: cover;
+    object-position: center 40%;
   }
 }
 
@@ -4460,10 +4485,14 @@ a.services-v2-field-btn {
   }
 
   #wearable-title .split-line {
-    font-size: clamp(30px, 9.5vw, 72px);
+    font-size: clamp(40px, 11.5vw, 88px);
     white-space: normal;
     max-width: 100%;
     overflow-wrap: break-word;
+  }
+
+  #wearable-copy.is-docked #wearable-title .split-line {
+    font-size: clamp(44px, 12.5vw, 92px);
   }
 
   .see-more-section {

@@ -1408,8 +1408,9 @@ export function initKamaanMainPage(): () => void {
       const layoutGallerySlides = () => {
         const ww = galleryWrap.clientWidth;
         if (ww < 16) return;
-        const gap = Math.round(Math.min(14, Math.max(8, ww * 0.02)));
-        const slideW = Math.max(40, (ww - gap) / 2);
+        const gap = Math.round(Math.min(12, Math.max(6, ww * 0.015)));
+        // One full-width slide in view (avoids narrow side strips / “cut” look).
+        const slideW = Math.max(120, ww);
         galleryMove.style.gap = `${gap}px`;
         galleryMove.querySelectorAll('.wearable-gallery-item').forEach((el) => {
           el.style.flexBasis = `${slideW}px`;
@@ -1444,7 +1445,7 @@ export function initKamaanMainPage(): () => void {
         const view = galleryWrap.getBoundingClientRect();
         if (view.width < 8) return;
         const centerX = view.left + view.width * 0.5;
-        const focusHalfWidth = view.width * 0.22;
+        const focusHalfWidth = view.width * 0.48;
         let bestIdx = 0;
         let bestDist = Infinity;
 
@@ -1467,12 +1468,13 @@ export function initKamaanMainPage(): () => void {
 
           const t = Math.min(1, dist / Math.max(focusHalfWidth, 1));
           const ease = t * t * t;
-          const scale = 1.09 - 0.34 * ease;
-          const brightness = 1.15 - 0.55 * ease;
-          const sat = 0.78 + 0.22 * (1 - ease);
-          const opacity = 1 - 0.68 * ease;
+          // Never scale above 1 — zoom was clipping portrait photos at the bottom.
+          const scale = 1 - 0.05 * ease;
+          const brightness = 1.08 - 0.4 * ease;
+          const sat = 0.85 + 0.15 * (1 - ease);
+          const opacity = 1 - 0.55 * ease;
 
-          itemInner.style.transform = `scale(${scale})`;
+          itemInner.style.transform = scale < 0.999 ? `scale(${scale})` : '';
           itemInner.style.filter = `brightness(${brightness}) saturate(${sat})`;
           itemInner.style.opacity = String(opacity);
           item.classList.toggle('is-active', i === bestIdx);
@@ -1482,8 +1484,15 @@ export function initKamaanMainPage(): () => void {
       const pad = () =>
         getComputedStyle(wearableSection).getPropertyValue('--wearable-pad').trim() || '24px';
 
-      /** Extra space below the sliding gallery (dock layout) — keeps cards off the viewport edge */
-      const wearableMainBottomInset = 'clamp(18px, 3.8vh, 48px)';
+      const isWearableMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
+      /** Space reserved for docked “Our work” heading above the gallery */
+      const wearableGalleryTopChrome = () =>
+        isWearableMobile() ? 'clamp(108px, 16vh, 152px)' : 'clamp(112px, 18vh, 180px)';
+      const wearableMainBottomInset = () =>
+        isWearableMobile() ? 'clamp(10px, 2vh, 24px)' : 'clamp(18px, 3.8vh, 48px)';
+      const wearableDockCopyTop = () =>
+        isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 4vh, 56px)';
+      const wearableDockCopyScale = () => (isWearableMobile() ? 1 : 0.52);
 
       const lineText = (wearableSection.getAttribute('data-wearable-line') || 'Our work').trim();
       const subtitleText = (wearableSection.getAttribute('data-wearable-subtitle') || "it's wearable").trim();
@@ -1500,12 +1509,16 @@ export function initKamaanMainPage(): () => void {
       const charInners = gsap.utils.toArray('#wearable-line1 .char-inner');
 
       gsap.set(charInners, { y: '1.08em', opacity: 0 });
-      gsap.set(copyMotion, { transformOrigin: '12% 100%', scale: 0.82, y: 48 });
+      gsap.set(copyMotion, {
+        transformOrigin: isWearableMobile() ? 'left top' : '12% 100%',
+        scale: isWearableMobile() ? 1 : 0.82,
+        y: isWearableMobile() ? 0 : 48
+      });
       gsap.set(copyRoot, {
-        left: '50%',
-        top: '46%',
-        xPercent: -50,
-        yPercent: -50
+        left: isWearableMobile() ? pad() : '50%',
+        top: isWearableMobile() ? 'clamp(14px, 3vh, 32px)' : '46%',
+        xPercent: isWearableMobile() ? 0 : -50,
+        yPercent: isWearableMobile() ? 0 : -50
       });
 
       const smallW = Math.min(window.innerWidth * 0.42, 280);
@@ -1652,7 +1665,7 @@ export function initKamaanMainPage(): () => void {
         copyRoot,
         {
           left: () => pad(),
-          top: 'clamp(18px, 4vh, 56px)',
+          top: () => wearableDockCopyTop(),
           xPercent: 0,
           yPercent: 0,
           duration: 0.22,
@@ -1663,7 +1676,7 @@ export function initKamaanMainPage(): () => void {
       tl.to(
         copyMotion,
         {
-          scale: 0.52,
+          scale: () => wearableDockCopyScale(),
           y: 0,
           transformOrigin: 'left top',
           duration: 0.22,
@@ -1675,12 +1688,12 @@ export function initKamaanMainPage(): () => void {
         mainEl,
         {
           left: () => pad(),
-          top: 'clamp(112px, 18vh, 180px)',
+          top: () => wearableGalleryTopChrome(),
           xPercent: 0,
           yPercent: 0,
           width: () => `calc(100% - 2 * ${pad()})`,
           height: () =>
-            `calc(100% - clamp(112px, 18vh, 180px) - 2 * ${pad()} - ${wearableMainBottomInset})`,
+            `calc(100% - ${wearableGalleryTopChrome()} - 2 * ${pad()} - ${wearableMainBottomInset()})`,
           scale: 1,
           duration: 0.26,
           ease: 'power2.inOut'
