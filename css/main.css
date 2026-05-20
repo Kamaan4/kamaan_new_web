@@ -2983,6 +2983,7 @@ html[data-kamaan-route="/team"] body {
 }
 
 .dynamic-footer-card {
+  position: relative;
   min-height: 118px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -2991,13 +2992,33 @@ html[data-kamaan-route="/team"] body {
   text-decoration: none;
   color: var(--footer-text-color);
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
   font-size: 1.45rem;
   letter-spacing: -0.02em;
 }
 
+.dynamic-footer-card__arrow {
+  align-self: flex-end;
+  margin: 0 0 auto 0;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.72);
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.dynamic-footer-card__label {
+  margin-top: auto;
+}
+
 .dynamic-footer-card:hover {
   border-color: rgba(255, 255, 255, 0.22);
+}
+
+.dynamic-footer-card:hover .dynamic-footer-card__arrow {
+  color: #fff;
+  transform: translate(2px, -2px);
 }
 
 .dynamic-footer-contact {
@@ -3038,12 +3059,24 @@ html[data-kamaan-route="/team"] body {
 .dynamic-footer-btn {
   grid-column: 1 / -1;
   border: 0;
-  border-radius: 9px;
-  padding: 11px 14px;
-  background: color-mix(in srgb, var(--footer-glow-color) 72%, #ffffff 28%);
-  color: #09110d;
-  font-weight: 700;
+  border-radius: 999px;
+  padding: 12px 22px;
+  background: var(--accent-orange, #ff4d1c);
+  color: #fff;
+  font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dynamic-footer-btn:hover {
+  background: #ff6a42;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 32px rgba(255, 77, 28, 0.45);
+}
+
+.dynamic-footer-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
 }
 
 @media (max-width: 900px) {
