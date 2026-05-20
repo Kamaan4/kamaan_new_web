@@ -16,16 +16,16 @@ CREATE TABLE IF NOT EXISTS admin_auth_config (
 -- @end
 CREATE TABLE IF NOT EXISTS footer_theme_settings (
   id SMALLINT PRIMARY KEY,
-  gradient_start VARCHAR(7) NOT NULL DEFAULT '#0f2f2c',
-  gradient_end VARCHAR(7) NOT NULL DEFAULT '#0f1720',
-  glow_color VARCHAR(7) NOT NULL DEFAULT '#a8f29a',
-  surface_color VARCHAR(7) NOT NULL DEFAULT '#121a20',
+  gradient_start VARCHAR(7) NOT NULL DEFAULT '#000000',
+  gradient_end VARCHAR(7) NOT NULL DEFAULT '#000000',
+  glow_color VARCHAR(7) NOT NULL DEFAULT '#1a1a1a',
+  surface_color VARCHAR(7) NOT NULL DEFAULT '#141414',
   text_color VARCHAR(7) NOT NULL DEFAULT '#e9f1ea',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- @end
 INSERT INTO footer_theme_settings (id, gradient_start, gradient_end, glow_color, surface_color, text_color)
-VALUES (1, '#0f2f2c', '#0f1720', '#a8f29a', '#121a20', '#e9f1ea')
+VALUES (1, '#000000', '#000000', '#1a1a1a', '#141414', '#e9f1ea')
 ON CONFLICT (id) DO UPDATE SET
   gradient_start = EXCLUDED.gradient_start,
   gradient_end = EXCLUDED.gradient_end,

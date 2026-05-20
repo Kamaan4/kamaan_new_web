@@ -22,10 +22,10 @@ function normalizeColor(input: string, fallback: string): string {
 
 function defaultFooterPayload() {
   return {
-    gradient_start: '#0f2f2c',
-    gradient_end: '#0f1720',
-    glow_color: '#a8f29a',
-    surface_color: '#121a20',
+    gradient_start: '#000000',
+    gradient_end: '#000000',
+    glow_color: '#1a1a1a',
+    surface_color: '#141414',
     text_color: '#e9f1ea',
   };
 }
@@ -59,10 +59,10 @@ async function footerThemeHandler(req: Request, res: Response): Promise<void> {
   if (req.method === 'POST') {
     if (!requireAdminSession(req, res)) return;
     const b = req.body as Record<string, string>;
-    const gradientStart = normalizeColor(String(b.gradient_start ?? ''), '#0f2f2c');
-    const gradientEnd = normalizeColor(String(b.gradient_end ?? ''), '#0f1720');
-    const glowColor = normalizeColor(String(b.glow_color ?? ''), '#a8f29a');
-    const surfaceColor = normalizeColor(String(b.surface_color ?? ''), '#121a20');
+    const gradientStart = normalizeColor(String(b.gradient_start ?? ''), '#000000');
+    const gradientEnd = normalizeColor(String(b.gradient_end ?? ''), '#000000');
+    const glowColor = normalizeColor(String(b.glow_color ?? ''), '#1a1a1a');
+    const surfaceColor = normalizeColor(String(b.surface_color ?? ''), '#141414');
     const textColor = normalizeColor(String(b.text_color ?? ''), '#e9f1ea');
     try {
       await pool.query(

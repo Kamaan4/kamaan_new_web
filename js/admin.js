@@ -94,10 +94,10 @@
         return res.json();
       })
       .then(function (data) {
-        footerThemeForm.elements.gradient_start.value = data.gradient_start || '#0f2f2c';
-        footerThemeForm.elements.gradient_end.value = data.gradient_end || '#0f1720';
-        footerThemeForm.elements.glow_color.value = data.glow_color || '#a8f29a';
-        footerThemeForm.elements.surface_color.value = data.surface_color || '#121a20';
+        footerThemeForm.elements.gradient_start.value = data.gradient_start || '#000000';
+        footerThemeForm.elements.gradient_end.value = data.gradient_end || '#000000';
+        footerThemeForm.elements.glow_color.value = data.glow_color || '#1a1a1a';
+        footerThemeForm.elements.surface_color.value = data.surface_color || '#141414';
         footerThemeForm.elements.text_color.value = data.text_color || '#e9f1ea';
       })
       .catch(function (err) {

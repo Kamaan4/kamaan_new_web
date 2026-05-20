@@ -2922,7 +2922,7 @@ html[data-kamaan-route="/team"] body {
 .bottom-nav-links a:hover { color: rgba(255,255,255,0.8); }
 
 .dynamic-footer + .bottom-nav {
-  background: linear-gradient(120deg, var(--footer-gradient-start, #0f2f2c), var(--footer-gradient-end, #0f1720));
+  background: linear-gradient(120deg, var(--footer-gradient-start, #000000), var(--footer-gradient-end, #000000));
   border-top: 1px solid rgba(255,255,255,0.08);
 }
 
@@ -2942,10 +2942,10 @@ html[data-kamaan-route="/team"] body {
    DYNAMIC FOOTER
 -------------------------------------------- */
 .dynamic-footer {
-  --footer-gradient-start: #0f2f2c;
-  --footer-gradient-end: #0f1720;
-  --footer-glow-color: #a8f29a;
-  --footer-surface-color: #121a20;
+  --footer-gradient-start: #000000;
+  --footer-gradient-end: #000000;
+  --footer-glow-color: #1a1a1a;
+  --footer-surface-color: #141414;
   --footer-text-color: #e9f1ea;
   position: relative;
   overflow: hidden;

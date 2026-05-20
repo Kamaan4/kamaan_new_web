@@ -15,10 +15,10 @@ export function useFooterTheme(footerId = 'dynamic-footer') {
           root.style.setProperty(k, v);
           footer.style.setProperty(k, v);
         };
-        set('--footer-gradient-start', data.gradient_start || '#0f2f2c');
-        set('--footer-gradient-end', data.gradient_end || '#0f1720');
-        set('--footer-glow-color', data.glow_color || '#a8f29a');
-        set('--footer-surface-color', data.surface_color || '#121a20');
+        set('--footer-gradient-start', data.gradient_start || '#000000');
+        set('--footer-gradient-end', data.gradient_end || '#000000');
+        set('--footer-glow-color', data.glow_color || '#1a1a1a');
+        set('--footer-surface-color', data.surface_color || '#141414');
         set('--footer-text-color', data.text_color || '#e9f1ea');
       })
       .catch(() => {});
