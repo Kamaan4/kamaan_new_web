@@ -1,111 +1,137 @@
 import { Helmet } from 'react-helmet-async';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
+import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
 import {
-  SERVICE_CATEGORY_LABELS,
-  getOfferingsByCategory,
+  getRelatedServiceOfferings,
   getServiceOffering,
+  getServiceOfferingPageContent,
   getServiceOfferingPath,
-  type ServiceCategory,
 } from '@/lib/serviceOfferings';
-
-const CATEGORY_IDS: Record<ServiceCategory, string> = {
-  design: 'service-design',
-  develop: 'service-develop',
-  market: 'service-market',
-  manage: 'service-manage',
-};
 
 export function ServiceOfferingPage() {
   usePurgeSpaScrollOnUnmount();
   const { category = '', slug = '' } = useParams();
   const offering = getServiceOffering(category, slug);
-  const cat = offering?.category;
-  const siblings = cat ? getOfferingsByCategory(cat).filter((o) => o.slug !== slug) : [];
+  const relatedRows = offering ? getRelatedServiceOfferings(offering) : [];
 
   useEffect(() => {
-    document.body.classList.add('services-page-body');
-    return () => document.body.classList.remove('services-page-body');
+    document.body.classList.add('services-page-body', 'service-offering-page-body');
+    return () => {
+      document.body.classList.remove('services-page-body', 'service-offering-page-body');
+    };
   }, []);
+
+  useLayoutEffect(() => {
+    purgeSpaScrollSurface();
+  }, [category, slug]);
 
   if (!offering) {
     return (
-      <main className="service-offering-main">
-        <p className="service-offering-error">This service page could not be found.</p>
-        <Link to="/services" className="service-offering-back">
-          ← Back to Services
-        </Link>
+      <main className="service-offering-page">
+        <div className="service-offering-page__inner">
+          <p className="service-offering-error">This service page could not be found.</p>
+          <Link to="/services" className="service-offering-back">
+            ← Back to Services
+          </Link>
+        </div>
       </main>
     );
   }
 
-  const categoryLabel = SERVICE_CATEGORY_LABELS[offering.category];
-  const servicesAnchor = `#${CATEGORY_IDS[offering.category]}`;
+  const page = getServiceOfferingPageContent(offering);
+  const eyebrow = offering.title.toUpperCase();
 
   return (
     <>
       <Helmet>
         <title>
-          {offering.title} — {categoryLabel} — Kamaan
+          {offering.title} — Kamaan
         </title>
         <meta name="description" content={offering.summary} />
       </Helmet>
 
-      <main className="service-offering-main">
-        <nav className="service-offering-nav" aria-label="Breadcrumb">
-          <Link to="/services">Services</Link>
-          <span aria-hidden="true">/</span>
-          <Link to={`/services${servicesAnchor}`}>{categoryLabel}</Link>
-          <span aria-hidden="true">/</span>
-          <span>{offering.title}</span>
-        </nav>
-
-        <header className="service-offering-hero reveal">
-          <p className="service-offering-eyebrow">{categoryLabel}</p>
-          <h1>{offering.title}</h1>
-          <p className="service-offering-lead">{offering.intro}</p>
-        </header>
-
-        <div className="service-offering-body reveal">
-          {offering.body.map((paragraph) => (
-            <p key={paragraph.slice(0, 48)}>{paragraph}</p>
-          ))}
-        </div>
-
-        <section className="service-offering-deliverables reveal" aria-labelledby="deliverables-heading">
-          <h2 id="deliverables-heading">What you get</h2>
-          <ul>
-            {offering.deliverables.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
-
-        {siblings.length > 0 ? (
-          <section className="service-offering-related reveal" aria-labelledby="related-heading">
-            <h2 id="related-heading">More in {categoryLabel}</h2>
-            <div className="services-v2-fields service-offering-related-grid">
-              {siblings.map((s) => (
-                <Link key={s.slug} to={getServiceOfferingPath(s)} className="services-v2-field-btn">
-                  {s.title}
-                </Link>
+      <main className="service-offering-page">
+        <div className="service-offering-page__viewport">
+          <div className="service-offering-page__inner">
+          <header className="service-offering-hero reveal">
+            <p className="service-offering-eyebrow">{eyebrow}</p>
+            <h1 className="service-offering-headline">{page.headline}</h1>
+            <div className="service-offering-sublines">
+              {page.sublines.filter(Boolean).map((line) => (
+                <p key={line}>{line}</p>
               ))}
             </div>
-          </section>
-        ) : null}
+            <Link to="/contact" className="service-offering-cta-primary">
+              Start a Project <span aria-hidden="true">↗</span>
+            </Link>
+          </header>
 
-        <footer className="service-offering-cta reveal">
-          <p>Ready to scope {offering.title.toLowerCase()}?</p>
-          <div className="service-offering-cta-actions">
-            <Link to="/contact" className="services-v2-contact-btn">
-              Let&apos;s connect
-            </Link>
-            <Link to={`/services${servicesAnchor}`} className="service-offering-back">
-              ← All {categoryLabel} services
-            </Link>
+          <section className="service-offering-pillars reveal" aria-label="How we deliver this service">
+            {page.pillars.map((pillar) => (
+              <article key={pillar.label} className="service-offering-pillar">
+                <h2 className="service-offering-pillar__label">{pillar.label}</h2>
+                <p className="service-offering-pillar__text">{pillar.description}</p>
+              </article>
+            ))}
+          </section>
+
+          {relatedRows.length > 0 ? (
+            <section className="service-offering-related reveal" aria-labelledby="related-heading">
+              <h2 id="related-heading" className="service-offering-related__heading">
+                RELATED SERVICES
+              </h2>
+              <div className="service-offering-related__grid">
+                {relatedRows.map(({ offering: s, title, summary }) => {
+                  const cardTitle = title ?? s.title;
+                  const cardSummary = summary ?? s.summary;
+                  const path = getServiceOfferingPath(s);
+                  return (
+                    <Link
+                      key={`${s.category}-${s.slug}`}
+                      to={path}
+                      className="service-offering-related-card"
+                      aria-label={`${cardTitle} — ${cardSummary}`}
+                    >
+                      <h3>{cardTitle}</h3>
+                      <p>{cardSummary}</p>
+                      <span className="service-offering-related-card__explore">
+                        Explore <span aria-hidden="true">↗</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+              <div className="service-offering-related__cta">
+                <Link to="/contact" className="service-offering-cta-primary">
+                  Start a Project <span aria-hidden="true">↗</span>
+                </Link>
+              </div>
+            </section>
+          ) : null}
           </div>
-        </footer>
+
+          <footer className="service-offering-footer" aria-label="Site footer">
+            <div className="service-offering-footer__brand">
+              <p className="service-offering-footer__logo">KAMAAN SOLUTIONS</p>
+              <p className="service-offering-footer__tagline">
+                We remove the gap between strategy, design, and launch.
+              </p>
+            </div>
+            <div className="service-offering-footer__contact">
+              <a href="mailto:hello@kamaansolutions.com">hello@kamaansolutions.com</a>
+              <a href="https://kamaansolutions.com" target="_blank" rel="noopener noreferrer">
+                kamaansolutions.com
+              </a>
+            </div>
+            <nav className="service-offering-footer__nav" aria-label="Footer">
+              <Link to="/services">Services</Link>
+              <Link to="/works">Works</Link>
+              <Link to="/contact">Contact</Link>
+            </nav>
+          </footer>
+        </div>
       </main>
     </>
   );

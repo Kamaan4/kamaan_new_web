@@ -1405,12 +1405,16 @@ export function initKamaanMainPage(): () => void {
         ctx.putImageData(id, 0, 0);
       };
 
+      const isWearableMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
+
       const layoutGallerySlides = () => {
         const ww = galleryWrap.clientWidth;
         if (ww < 16) return;
-        const gap = Math.round(Math.min(12, Math.max(6, ww * 0.015)));
-        // One full-width slide in view (avoids narrow side strips / “cut” look).
-        const slideW = Math.max(120, ww);
+        const gap = isWearableMobile()
+          ? Math.round(Math.min(12, Math.max(6, ww * 0.015)))
+          : Math.round(Math.min(14, Math.max(8, ww * 0.02)));
+        // Mobile: one full-width slide; desktop: two partial slides (original).
+        const slideW = isWearableMobile() ? Math.max(120, ww) : Math.max(40, (ww - gap) / 2);
         galleryMove.style.gap = `${gap}px`;
         galleryMove.querySelectorAll('.wearable-gallery-item').forEach((el) => {
           el.style.flexBasis = `${slideW}px`;
@@ -1445,7 +1449,7 @@ export function initKamaanMainPage(): () => void {
         const view = galleryWrap.getBoundingClientRect();
         if (view.width < 8) return;
         const centerX = view.left + view.width * 0.5;
-        const focusHalfWidth = view.width * 0.48;
+        const focusHalfWidth = isWearableMobile() ? view.width * 0.48 : view.width * 0.22;
         let bestIdx = 0;
         let bestDist = Infinity;
 
@@ -1468,13 +1472,14 @@ export function initKamaanMainPage(): () => void {
 
           const t = Math.min(1, dist / Math.max(focusHalfWidth, 1));
           const ease = t * t * t;
-          // Never scale above 1 — zoom was clipping portrait photos at the bottom.
-          const scale = 1 - 0.05 * ease;
-          const brightness = 1.08 - 0.4 * ease;
-          const sat = 0.85 + 0.15 * (1 - ease);
-          const opacity = 1 - 0.55 * ease;
+          const mobile = isWearableMobile();
+          const scale = mobile ? 1 - 0.05 * ease : 1.09 - 0.34 * ease;
+          const brightness = mobile ? 1.08 - 0.4 * ease : 1.15 - 0.55 * ease;
+          const sat = mobile ? 0.85 + 0.15 * (1 - ease) : 0.78 + 0.22 * (1 - ease);
+          const opacity = mobile ? 1 - 0.55 * ease : 1 - 0.68 * ease;
 
-          itemInner.style.transform = scale < 0.999 ? `scale(${scale})` : '';
+          itemInner.style.transform =
+            mobile && scale >= 0.999 ? '' : `scale(${scale})`;
           itemInner.style.filter = `brightness(${brightness}) saturate(${sat})`;
           itemInner.style.opacity = String(opacity);
           item.classList.toggle('is-active', i === bestIdx);
@@ -1484,7 +1489,6 @@ export function initKamaanMainPage(): () => void {
       const pad = () =>
         getComputedStyle(wearableSection).getPropertyValue('--wearable-pad').trim() || '24px';
 
-      const isWearableMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
       /** Space reserved for docked “Our work” heading above the gallery */
       const wearableGalleryTopChrome = () =>
         isWearableMobile() ? 'clamp(108px, 16vh, 152px)' : 'clamp(112px, 18vh, 180px)';

@@ -52,12 +52,14 @@ export function RootLayout() {
     };
   }, [pathname]);
 
+  const isServiceOfferingPage = /^\/services\/[^/]+\/[^/]+$/.test(pathname);
+
   return (
     <>
       <SiteNav />
       <Outlet />
-      {pathname.startsWith('/team/founder') ? null : <DynamicFooter />}
-      <BottomNav />
+      {pathname.startsWith('/team/founder') || isServiceOfferingPage ? null : <DynamicFooter />}
+      {isServiceOfferingPage ? null : <BottomNav />}
     </>
   );
 }
