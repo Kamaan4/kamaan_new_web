@@ -3520,7 +3520,10 @@ html[data-kamaan-route="/team"] body {
 .services-v2-frame-visual {
   position: relative;
   min-height: min(82vh, 820px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  padding: 6px 14px 6px 6px;
+  box-sizing: border-box;
 }
 
 .services-v2-frame-copy {
@@ -3532,6 +3535,9 @@ html[data-kamaan-route="/team"] body {
 .services-v2-visual-panel {
   position: absolute;
   inset: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   opacity: 0;
   transform: translateY(16px);
   pointer-events: none;
@@ -3572,8 +3578,13 @@ html[data-kamaan-route="/team"] body {
 }
 
 .services-v2-visual {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   border-radius: 14px;
   aspect-ratio: 16 / 12;
+  overflow: hidden;
   box-shadow: 0 24px 52px rgba(0,0,0,0.14);
   transition: transform 0.35s ease, filter 0.3s ease;
 }
@@ -3586,12 +3597,14 @@ html[data-kamaan-route="/team"] body {
 
 .services-v2-gallery-track {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   transform: translate3d(0, 0, 0);
   transition: transform 0.28s ease-out;
   will-change: transform;
-  padding-right: 2px;
 }
 
 .services-v2-visual-grid .tile-lg {
@@ -4509,7 +4522,10 @@ a.services-v2-field-btn {
   }
   .services-v2-visual-panel {
     display: block;
+    width: 100%;
+    max-width: 100%;
     margin-bottom: clamp(8px, 2vw, 12px);
+    overflow: visible;
   }
   .services-v2-visual-panel[data-service-visual='manage'] {
     margin-bottom: 0;
@@ -4550,10 +4566,11 @@ a.services-v2-field-btn {
   .services-v2-block { grid-template-columns: 1fr; gap: 16px; }
   .services-v2-visual-grid { gap: 10px; }
   .services-v2-gallery-track {
-    grid-template-columns: 1.55fr 1fr;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
     gap: 12px;
     align-items: start;
-    padding-right: 0;
+    width: 100%;
+    max-width: 100%;
   }
   .services-v2-visual-grid .tile-lg {
     aspect-ratio: 16 / 11;
