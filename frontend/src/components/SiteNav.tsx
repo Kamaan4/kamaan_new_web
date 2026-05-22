@@ -1,14 +1,19 @@
 import { Link, useLocation } from 'react-router-dom';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export function SiteNav() {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
+  const mobilePanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (mobilePanelRef.current) mobilePanelRef.current.inert = !menuOpen;
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -37,10 +42,10 @@ export function SiteNav() {
       />
 
       <div
+        ref={mobilePanelRef}
         id={menuId}
         className={`nav-mobile-panel${menuOpen ? ' is-open' : ''}`}
         aria-hidden={!menuOpen}
-        {...(!menuOpen ? { inert: true as const } : {})}
       >
         <ul className="nav-mobile-links">
           <li>

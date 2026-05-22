@@ -2139,9 +2139,10 @@ html[data-kamaan-route="/team"] body {
    TEAM INTRO ORBIT
 -------------------------------------------- */
 .team-intro-section {
+  --team-intro-bg: var(--we-solve-expanded, #f0efe8);
   position: relative;
   z-index: 2;
-  background: #f0efe8;
+  background: var(--team-intro-bg);
   padding: clamp(72px, 12vw, 130px) clamp(18px, 4vw, 44px);
   border-bottom: 1px solid rgba(0,0,0,0.08);
 }
@@ -2163,7 +2164,7 @@ html[data-kamaan-route="/team"] body {
 .team-intro-type-stack {
   position: relative;
   z-index: 1;
-  background: #f0efe8;
+  background: var(--team-intro-bg);
   padding: clamp(20px, 3.5vw, 40px) clamp(22px, 4vw, 52px);
   margin: 0 auto;
   max-width: min(100%, 980px);
@@ -2195,13 +2196,12 @@ html[data-kamaan-route="/team"] body {
   font-weight: 400;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  --team-intro-outline: clamp(1.25px, 0.22vw, 2.25px);
-  -webkit-text-stroke: var(--team-intro-outline) rgba(13, 13, 13, 0.88);
-  text-shadow:
-    0.5px 0.5px 0 rgba(13, 13, 13, 0.1),
-    -0.5px -0.5px 0 rgba(255, 255, 255, 0.3);
+  color: var(--team-intro-bg);
+  -webkit-text-fill-color: var(--team-intro-bg);
+  --team-intro-outline: clamp(2px, 0.38vw, 3.5px);
+  -webkit-text-stroke: var(--team-intro-outline) var(--black);
+  paint-order: stroke fill;
+  text-shadow: none;
   position: relative;
   z-index: 1;
 }

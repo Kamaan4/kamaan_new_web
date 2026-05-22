@@ -1513,7 +1513,7 @@ export function initKamaanMainPage(): () => void {
       galleryMove &&
       inner
     ) {
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
       const splitLineToChars = (container, text, srLabel) => {
         container.textContent = '';
