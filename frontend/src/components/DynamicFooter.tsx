@@ -15,10 +15,10 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             target="_blank"
             rel="noopener noreferrer"
           >
+            <span className="dynamic-footer-card__label">Upwork</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
               ↗
             </span>
-            <span className="dynamic-footer-card__label">Upwork</span>
           </a>
           <a
             className="dynamic-footer-card"
@@ -26,10 +26,10 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             target="_blank"
             rel="noopener noreferrer"
           >
+            <span className="dynamic-footer-card__label">Fiverr</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
               ↗
             </span>
-            <span className="dynamic-footer-card__label">Fiverr</span>
           </a>
           <a
             className="dynamic-footer-card"
@@ -37,16 +37,16 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             target="_blank"
             rel="noopener noreferrer"
           >
+            <span className="dynamic-footer-card__label">LinkedIn</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
               ↗
             </span>
-            <span className="dynamic-footer-card__label">LinkedIn</span>
           </a>
           <Link className="dynamic-footer-card" to="/contact">
+            <span className="dynamic-footer-card__label">Book a meeting</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
               ↗
             </span>
-            <span className="dynamic-footer-card__label">Book a meeting</span>
           </Link>
         </div>
         <div className="dynamic-footer-contact">

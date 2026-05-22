@@ -14,10 +14,10 @@ export function BottomNav() {
           <Link to="/services">Services</Link>
         </li>
         <li>
-          <Link to="/blog">Blog</Link>
+          <Link to="/team">Team</Link>
         </li>
         <li>
-          <Link to="/team">Team</Link>
+          <Link to="/blog">Blog</Link>
         </li>
         <li>
           <Link to="/contact">Contact</Link>

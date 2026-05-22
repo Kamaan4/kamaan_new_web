@@ -48,6 +48,39 @@ const SEE_MORE_LOGO_INDEX_CREST = 5;
  */
 const SEE_MORE_LOGO_SLOT_ORDER: readonly number[] | null = null;
 
+type WeSolveCard = {
+  number: string;
+  headline: string;
+  href: string;
+  body?: string;
+  strikes?: readonly string[];
+};
+
+const WE_SOLVE_CARDS: readonly WeSolveCard[] = [
+  {
+    number: '01',
+    headline: 'Big idea, no designers? → We turn vision into reality.',
+    body: 'Your flexible design partner. Scalable and integrated.',
+    strikes: ['Hiring overhead', 'Slow ramp-up', 'Talent gaps'],
+    href: '/services',
+  },
+  {
+    number: '02',
+    headline: 'Poor UX?',
+    href: '/services/design/ui-ux-design',
+  },
+  {
+    number: '03',
+    headline: 'Great designs lost in code?',
+    href: '/services/develop/web-app-development',
+  },
+  {
+    number: '04',
+    headline: 'Weak branding?',
+    href: '/services/design/brand-identity',
+  },
+];
+
 function seeMoreLogoUrl(index1Based: number): string {
   const ext = SEE_MORE_LOGO_EXT.replace(/^\./, '');
   const nn = String(index1Based).padStart(2, '0');
@@ -277,6 +310,55 @@ function TeamIntroCta({ href, label }: { href: string; label: string }) {
     <Link className={className} id={id} to={href.startsWith('/') ? href : `/${href}`}>
       {label}
     </Link>
+  );
+}
+
+function WeSolveSection() {
+  const [active, setActive] = useState(0);
+
+  return (
+    <section className="we-solve-section" aria-labelledby="we-solve-title">
+      <h2 id="we-solve-title" className="we-solve-title reveal">
+        We solve
+      </h2>
+      <div
+        className="we-solve-grid reveal"
+        onMouseLeave={() => setActive(0)}
+      >
+        {WE_SOLVE_CARDS.map((card, index) => {
+          const isExpanded = active === index;
+          return (
+            <Link
+              key={card.number}
+              to={card.href}
+              className={`we-solve-card${isExpanded ? ' is-expanded' : ''}`}
+              onMouseEnter={() => setActive(index)}
+              onFocus={() => setActive(index)}
+            >
+              <span className="we-solve-card__number" aria-hidden="true">
+                {card.number}
+              </span>
+              <p className="we-solve-card__headline">{card.headline}</p>
+              {isExpanded && card.body ? (
+                <p className="we-solve-card__body">{card.body}</p>
+              ) : null}
+              {isExpanded && card.strikes ? (
+                <p className="we-solve-card__strikes">
+                  {card.strikes.map((item) => (
+                    <s key={item}>{item}</s>
+                  ))}
+                </p>
+              ) : null}
+              {!isExpanded ? (
+                <span className="we-solve-card__arrow" aria-hidden="true">
+                  ↘
+                </span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -535,96 +617,7 @@ export function HomePage() {
         </div>
       </div>
 
-      <section className="ship-section">
-        <h2 className="reveal">
-          What we ship.
-          <br />
-          Our ways to move fast
-        </h2>
-
-        <div className="ship-cards">
-          <div className="services-row reveal">
-            <div className="service-card" style={{ background: 'var(--black)', color: 'var(--cream)' }}>
-              <div className="service-icon">⬡</div>
-              <div className="service-name">Brand Identity</div>
-              <div className="service-desc">
-                Logo systems, color palettes, typography, and brand guidelines that hold up across every touchpoint —
-                digital, print, and beyond.
-              </div>
-              <div className="service-clients">Shaal · Maraya Rituals · Amena</div>
-            </div>
-            <div className="service-card" style={{ background: '#f0ebe0', color: 'var(--black)' }}>
-              <div className="service-icon" style={{ color: 'var(--accent-orange)' }}>
-                ◈
-              </div>
-              <div className="service-name">Web Design & Dev</div>
-              <div className="service-desc">
-                High-converting websites and platforms built with precision. From marketing sites to complex SaaS
-                dashboards and e-commerce stores.
-              </div>
-              <div className="service-clients" style={{ color: 'var(--gray-mid)' }}>
-                Helvetic Padel · EbbnFlow · Interior Moderna
-              </div>
-            </div>
-            <div className="service-card" style={{ background: '#1e1e1e', color: 'var(--cream)' }}>
-              <div className="service-icon">◎</div>
-              <div className="service-name">Pitch Decks</div>
-              <div className="service-desc">
-                Investor-grade decks that communicate traction, vision, and differentiation — structured to help
-                founders raise faster.
-              </div>
-              <div className="service-clients">Wasssl · Digital Aura · EbbnFlow</div>
-            </div>
-          </div>
-
-          <div className="ship-card-sub reveal" style={{ marginTop: 16 }}>
-            <div>
-              <div
-                style={{
-                  fontSize: '11px',
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: 'rgba(255,255,255,0.4)',
-                  marginBottom: 12,
-                }}
-              >
-                How we work
-              </div>
-              <h3>Investor-proof decks that raise faster.</h3>
-              <p
-                style={{
-                  color: 'rgba(255,255,255,0.5)',
-                  fontSize: 13,
-                  marginTop: 10,
-                  maxWidth: 360,
-                  lineHeight: 1.6,
-                }}
-              >
-                We&apos;ve helped founders close pre-seed to Series A rounds with decks that don&apos;t just look good
-                — they tell the right story to the right room.
-              </p>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
-              <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: 12, textAlign: 'right' }}>Avg. turnaround</div>
-              <div
-                style={{
-                  color: 'var(--cream)',
-                  fontFamily: "'Playfair Display', serif",
-                  fontSize: 48,
-                  fontWeight: 900,
-                  lineHeight: 1,
-                  letterSpacing: -2,
-                }}
-              >
-                5 days
-              </div>
-              <Link to="/contact" className="ship-card-btn" style={{ textDecoration: 'none', display: 'inline-block' }}>
-                Start a deck →
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <WeSolveSection />
 
       <section className="trusted-section">
         <div className="trusted-layout">

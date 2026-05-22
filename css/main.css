@@ -14,6 +14,8 @@
   --card-dark: #2a2a2a;
   --card-medium: #888880;
   --card-light: #d4cfc6;
+  --we-solve-pink: #fdeef4;
+  --we-solve-card: #ffffff;
   /* Fixed site nav height — synced from JS (main.js) so pins sit below the bar, not under it. */
   --site-nav-height: 64px;
   --gsap-scroll-video-top-gap: 70px;
@@ -1592,126 +1594,121 @@ html[data-kamaan-route="/team"] body {
 }
 
 /* --------------------------------------------
-   WHAT WE SHIP
+   WE SOLVE
 -------------------------------------------- */
-.ship-section {
-  padding: 100px 40px;
-  max-width: 1100px;
+.we-solve-section {
+  padding: clamp(72px, 8vw, 120px) clamp(24px, 5vw, 48px);
+  max-width: 1280px;
   margin: 0 auto;
 }
 
-.ship-section h2 {
-  font-family: 'Playfair Display', serif;
-  font-size: clamp(36px, 5vw, 64px);
-  font-weight: 900;
-  letter-spacing: -1.5px;
-  line-height: 1.1;
-  margin-bottom: 48px;
-}
-
-.ship-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.ship-card-main {
-  border-radius: 16px;
-  background: var(--black);
-  aspect-ratio: 16/8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ship-card-main span {
-  color: rgba(255,255,255,0.3);
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.ship-card-sub {
-  background: var(--gray-dark);
-  border-radius: 16px;
-  padding: 36px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  min-height: 160px;
-}
-
-.ship-card-sub h3 {
-  font-family: 'Playfair Display', serif;
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--cream);
-  max-width: 280px;
-  line-height: 1.2;
-  letter-spacing: -0.5px;
-}
-
-.ship-card-btn {
-  background: rgba(255,255,255,0.12);
-  color: var(--cream);
-  border: none;
-  padding: 10px 22px;
-  border-radius: 100px;
-  font-size: 12px;
+.we-solve-title {
   font-family: 'DM Sans', sans-serif;
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  transition: background 0.2s;
+  font-size: clamp(40px, 6vw, 72px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--black);
+  margin-bottom: clamp(32px, 4vw, 48px);
 }
 
-.ship-card-btn:hover { background: rgba(255,255,255,0.22); }
-
-/* Services row */
-.services-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+.we-solve-grid {
+  display: flex;
   gap: 12px;
-  margin-bottom: 0;
+  align-items: stretch;
+  min-height: clamp(280px, 32vw, 360px);
 }
 
-.service-card {
-  border-radius: 16px;
-  padding: 32px 28px;
+.we-solve-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 260px;
+  border-radius: 20px;
+  padding: clamp(20px, 2.5vw, 32px);
+  background: var(--we-solve-card);
+  color: var(--black);
+  text-decoration: none;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 220px;
+  transition:
+    flex 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.35s ease;
 }
 
-.service-icon {
-  font-size: 24px;
-  color: rgba(255,255,255,0.5);
+.we-solve-card:hover,
+.we-solve-card:focus-visible {
+  outline: none;
 }
 
-.service-name {
-  font-family: 'Playfair Display', serif;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
-  line-height: 1.2;
+.we-solve-card.is-expanded {
+  flex: 2.35 1 0;
+  background: var(--we-solve-pink);
+}
+
+.we-solve-card__number {
+  font-family: 'DM Sans', sans-serif;
+  font-size: clamp(52px, 7vw, 96px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  margin-bottom: auto;
+}
+
+.we-solve-card.is-expanded .we-solve-card__number {
+  color: rgba(0, 0, 0, 0.14);
+}
+
+.we-solve-card:not(.is-expanded) .we-solve-card__number {
+  color: var(--black);
+}
+
+.we-solve-card__headline {
+  font-family: 'DM Sans', sans-serif;
+  font-size: clamp(15px, 1.35vw, 18px);
+  font-weight: 500;
+  line-height: 1.35;
+  margin-top: 20px;
+}
+
+.we-solve-card.is-expanded .we-solve-card__headline {
+  font-size: clamp(22px, 2.5vw, 38px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+}
+
+.we-solve-card__body {
+  font-size: 14px;
+  color: var(--gray-dark);
+  margin-top: 14px;
+  line-height: 1.55;
+  max-width: 42ch;
+}
+
+.we-solve-card__strikes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
   margin-top: auto;
-}
-
-.service-desc {
+  padding-top: clamp(24px, 3vw, 40px);
   font-size: 13px;
-  line-height: 1.65;
-  color: rgba(255,255,255,0.55);
+  color: var(--gray-mid);
 }
 
-.service-card:nth-child(2) .service-desc { color: var(--gray-mid); }
-.service-card:nth-child(2) .service-name { color: var(--black); }
-.service-card:nth-child(2) .service-icon { color: var(--accent-orange); }
+.we-solve-card__strikes s {
+  text-decoration: line-through;
+  text-decoration-color: rgba(0, 0, 0, 0.35);
+}
 
-.service-clients {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: rgba(255,255,255,0.3);
-  text-transform: uppercase;
+.we-solve-card__arrow {
+  position: absolute;
+  right: clamp(16px, 2vw, 24px);
+  bottom: clamp(16px, 2vw, 24px);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--black);
 }
 
 /* --------------------------------------------
@@ -2992,24 +2989,28 @@ html[data-kamaan-route="/team"] body {
   text-decoration: none;
   color: var(--footer-text-color);
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
+  align-items: flex-end;
+  justify-content: flex-start;
   font-size: 1.45rem;
   letter-spacing: -0.02em;
 }
 
 .dynamic-footer-card__arrow {
-  align-self: flex-end;
-  margin: 0 0 auto 0;
-  font-size: 1.05rem;
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  font-size: 1.1rem;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.85);
   transition: color 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
 }
 
 .dynamic-footer-card__label {
-  margin-top: auto;
+  position: relative;
+  z-index: 1;
+  padding-right: 1.75rem;
+  max-width: calc(100% - 1.75rem);
 }
 
 .dynamic-footer-card:hover {
@@ -4438,10 +4439,21 @@ a.services-v2-field-btn {
     font-size: clamp(52px, 15vw, 180px);
   }
   .featured,
-  .ship-section { padding: 60px 24px; }
+  .we-solve-section { padding: 60px 24px; }
   .sidebar { display: none; }
   .cta-footer { padding: 60px 24px; }
-  .services-row { grid-template-columns: 1fr; }
+  .we-solve-grid {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .we-solve-card,
+  .we-solve-card.is-expanded {
+    flex: none;
+    min-height: 200px;
+  }
+  .we-solve-card:not(.is-expanded) {
+    min-height: 140px;
+  }
   .testimonials { grid-template-columns: 1fr; }
   .team-cards { grid-template-columns: 1fr; }
   .team-stats { flex-wrap: wrap; }

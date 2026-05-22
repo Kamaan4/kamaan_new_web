@@ -54,17 +54,17 @@ export function SiteNav() {
             </Link>
           </li>
           <li>
-            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined} onClick={close}>
-              Blog
-            </Link>
-          </li>
-          <li>
             <Link
               to="/team"
               aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
               onClick={close}
             >
               Team
+            </Link>
+          </li>
+          <li>
+            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined} onClick={close}>
+              Blog
             </Link>
           </li>
           <li>
@@ -101,13 +101,13 @@ export function SiteNav() {
             <Link to="/services">Services</Link>
           </li>
           <li>
-            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined}>
-              Blog
+            <Link to="/team" aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}>
+              Team
             </Link>
           </li>
           <li>
-            <Link to="/team" aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}>
-              Team
+            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined}>
+              Blog
             </Link>
           </li>
           <li>
