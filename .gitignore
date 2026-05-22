@@ -52,4 +52,5 @@ data/reels/
 data reels/
 
 # Site uploads / large assets (repo-root media served by Vite in dev)
-/media/
+/media/*
+!/media/logo.png

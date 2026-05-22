@@ -86,10 +86,19 @@ body.is-gsap-fullscreen-active .scroll-video-sticky {
 }
 
 .nav-logo {
-  font-family: 'Playfair Display', serif;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
+  line-height: 0;
+}
+
+.nav-logo-img {
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: min(200px, 48vw);
+  object-fit: contain;
 }
 
 .nav-links {

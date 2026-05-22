@@ -76,8 +76,8 @@ export function SiteNav() {
       </div>
 
       <div className="site-nav-inner">
-        <Link to="/" className="nav-logo" onClick={close}>
-          Kamaan
+        <Link to="/" className="nav-logo" onClick={close} aria-label="Kamaan home">
+          <img src="/media/logo.png" alt="" className="nav-logo-img" width={150} height={40} />
         </Link>
 
         <button
