@@ -19,14 +19,16 @@ const ORBIT_CARD_COUNT = 10;
  *
  * Use **one orbit tile per file** (`SEE_MORE_LOGO_COUNT` tiles).
  *
- * **Dentaria + Crest:** set `SEE_MORE_LOGO_INDEX_DENTARIA` / `SEE_MORE_LOGO_INDEX_CREST` (1-based logo index, same as the `NN` in `Logo-NN`).
- * They are placed in **consecutive** orbit slots first (`[Dentaria, Crest, …others]`) so no third logo sits between them
- * (the old “min/max + move middle” logic could still leave another file between the two on the ring).
+ * **Crest (+ optional pair):** set `SEE_MORE_LOGO_INDEX_DENTARIA` / `SEE_MORE_LOGO_INDEX_CREST` (1-based, must be in the pool).
+ * They are placed in **consecutive** slots first when both are set. Use `SEE_MORE_LOGO_EXCLUDE` to drop files (Logo-04 is excluded).
  *
- * Override the whole ring with `SEE_MORE_LOGO_SLOT_ORDER` (length = count, permutation of `1…N`), or set
+ * Override the ring with `SEE_MORE_LOGO_SLOT_ORDER` (length = pool size, values from the pool), or set
  * `SEE_MORE_LOGO_COUNT` to `0` for portfolio thumbnails + wearable fallbacks.
  */
-const SEE_MORE_LOGO_COUNT = 9;
+/** 1-based `Logo-NN` files to skip on the ring (e.g. `4` → no `Logo-04`). */
+const SEE_MORE_LOGO_EXCLUDE: readonly number[] = [4];
+const SEE_MORE_LOGO_POOL = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => !SEE_MORE_LOGO_EXCLUDE.includes(n));
+const SEE_MORE_LOGO_COUNT = SEE_MORE_LOGO_POOL.length;
 /** Optional subfolder under repo `media/`, e.g. `clients/` → `/media/clients/Logo-01 (1).svg` */
 const SEE_MORE_LOGO_PREFIX = '';
 /** File extension for orbit logos (`png`, `webp`, `svg`, …). */
@@ -40,13 +42,13 @@ const SEE_MORE_LOGO_BEFORE_EXT = ' (1)';
  * on the short arc). They are emitted first as `[first, second, …rest]` so slot 0 and slot 1 are always that pair.
  * Set either to `0` to skip and use `SEE_MORE_LOGO_SLOT_ORDER` or natural `1…N`.
  */
-const SEE_MORE_LOGO_INDEX_DENTARIA = 4;
+/** Set to `0` when that logo is excluded from `SEE_MORE_LOGO_POOL`. */
+const SEE_MORE_LOGO_INDEX_DENTARIA = 0;
 const SEE_MORE_LOGO_INDEX_CREST = 5;
 /**
- * Full clockwise slot order; when set, must be length `SEE_MORE_LOGO_COUNT` and ignored if invalid.
- * When `null`, order is built from the Dentaria/Crest pair above (or plain `1…N` if either index is `0`).
+ * Clockwise slot order (values must be in `SEE_MORE_LOGO_POOL`). `null` = pair-leading or pool order.
  */
-const SEE_MORE_LOGO_SLOT_ORDER: readonly number[] | null = null;
+const SEE_MORE_LOGO_SLOT_ORDER: readonly number[] | null = [5, 1, 2, 3, 6, 7, 8, 9];
 
 type WeSolveCard = {
   number: string;
@@ -98,36 +100,43 @@ function seeMoreLogoUrl(index1Based: number): string {
 }
 
 function defaultSeeMoreLogoSlotOrder(): number[] {
-  return Array.from({ length: SEE_MORE_LOGO_COUNT }, (_, i) => i + 1);
+  return [...SEE_MORE_LOGO_POOL];
 }
 
 /**
  * `first` and `second` are placed in orbit slots **0 and 1** (always neighbours on the circle). Remaining logos
  * follow in ascending numeric order so the rest of the ring stays predictable.
  */
-function seeMoreLogoOrderPairLeading(n: number, first: number, second: number): number[] {
-  if (n < 1 || first < 1 || second < 1 || first > n || second > n || first === second) {
+function seeMoreLogoOrderPairLeading(pool: readonly number[], first: number, second: number): number[] {
+  if (
+    first < 1 ||
+    second < 1 ||
+    first === second ||
+    !pool.includes(first) ||
+    !pool.includes(second)
+  ) {
     return defaultSeeMoreLogoSlotOrder();
   }
-  const others = Array.from({ length: n }, (_, i) => i + 1).filter((x) => x !== first && x !== second);
+  const others = pool.filter((x) => x !== first && x !== second);
   others.sort((a, b) => a - b);
   return [first, second, ...others];
 }
 
 function resolvedSeeMoreLogoSlotOrder(): number[] {
-  const n = SEE_MORE_LOGO_COUNT;
+  const pool = SEE_MORE_LOGO_POOL;
+  const n = pool.length;
   const seq = SEE_MORE_LOGO_SLOT_ORDER;
   if (seq && seq.length === n) {
-    const ok = seq.every((v) => Number.isInteger(v) && v >= 1 && v <= n);
+    const ok = seq.every((v) => pool.includes(v));
     if (ok) return [...seq];
   }
   if (
     SEE_MORE_LOGO_INDEX_DENTARIA > 0 &&
     SEE_MORE_LOGO_INDEX_CREST > 0 &&
-    SEE_MORE_LOGO_INDEX_DENTARIA <= n &&
-    SEE_MORE_LOGO_INDEX_CREST <= n
+    pool.includes(SEE_MORE_LOGO_INDEX_DENTARIA) &&
+    pool.includes(SEE_MORE_LOGO_INDEX_CREST)
   ) {
-    return seeMoreLogoOrderPairLeading(n, SEE_MORE_LOGO_INDEX_DENTARIA, SEE_MORE_LOGO_INDEX_CREST);
+    return seeMoreLogoOrderPairLeading(pool, SEE_MORE_LOGO_INDEX_DENTARIA, SEE_MORE_LOGO_INDEX_CREST);
   }
   return defaultSeeMoreLogoSlotOrder();
 }

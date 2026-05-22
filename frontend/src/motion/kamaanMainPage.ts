@@ -488,6 +488,9 @@ export function initKamaanMainPage(): () => void {
   let seeMoreLockedRingR = 0;
   let seeMoreFormationCooldownUntil = 0;
 
+  const isSeeMoreClientLogosOrbit = (orbit) =>
+    orbit instanceof Element && orbit.classList.contains('see-more-orbit--client-logos');
+
   const getSeeMoreOrbitTrack = () => {
     if (seeMoreOrbitTrackEl?.isConnected) return seeMoreOrbitTrackEl;
     const track = document.querySelector('.see-more-orbit .orbit-track');
@@ -518,19 +521,20 @@ export function initKamaanMainPage(): () => void {
     const w = orbit.getBoundingClientRect().width;
     if (!Number.isFinite(w) || w < 64) return null;
     const N = cards.length;
-    const fallback = Math.min(200, Math.max(72, w * 0.15));
-    let cardPx = fallback;
-    cards.forEach((card) => {
-      if (card instanceof HTMLElement) {
-        const cw = card.getBoundingClientRect().width;
-        if (cw > 12) cardPx = Math.max(cardPx, cw);
-      }
-    });
     const narrowUi =
       typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
-    const clientLogos = orbit.classList.contains('see-more-orbit--client-logos');
-    if (narrowUi && clientLogos) {
-      cardPx = Math.min(cardPx, w * 0.155, 82);
+    const clientLogos = isSeeMoreClientLogosOrbit(orbit);
+    const fallback = Math.min(200, Math.max(72, w * 0.15));
+    let cardPx = fallback;
+    if (clientLogos) {
+      cardPx = narrowUi ? Math.min(w * 0.155, 82) : Math.min(Math.max(104, w * 0.22), 240);
+    } else {
+      cards.forEach((card) => {
+        if (card instanceof HTMLElement) {
+          const cw = card.getBoundingClientRect().width;
+          if (cw > 12) cardPx = Math.max(cardPx, cw);
+        }
+      });
     }
     const sinHalf = Math.sin(Math.PI / Math.max(N, 1));
     const rChord = (cardPx * 1.1) / (2 * Math.max(sinHalf, 0.001));
@@ -566,6 +570,9 @@ export function initKamaanMainPage(): () => void {
       if (R > Rcap) R = Rcap;
       if (R < rChord) R = rChord;
     }
+    if (seeMoreLockedRingR > 0 && orbit.classList.contains('is-forming')) {
+      R = seeMoreLockedRingR;
+    }
     const lineGap = Math.min(160, Math.max(36, (w * 0.92 - cardPx * N) / Math.max(N - 1, 1)));
     const circle = (i) => {
       const angle = -Math.PI / 2 + (i / N) * 2 * Math.PI;
@@ -586,6 +593,17 @@ export function initKamaanMainPage(): () => void {
       const p = L.line(i);
       gsap.set(card, { '--x': `${p.x}px`, '--y': `${p.y}px`, '--r': `${p.r}deg` });
     });
+  };
+
+  const applySeeMoreCircleLayout = () => {
+    const L = layoutSeeMoreOrbitCards();
+    if (!L) return L;
+    seeMoreLockedRingR = L.R;
+    L.cards.forEach((card, i) => {
+      const c = L.circle(i);
+      gsap.set(card, { '--x': `${c.x}px`, '--y': `${c.y}px`, '--r': `${c.r}deg` });
+    });
+    return L;
   };
 
   const parseOrbitCssPx = (el, prop) => {
@@ -708,6 +726,38 @@ export function initKamaanMainPage(): () => void {
   };
 
   const SEE_MORE_FORMATION_DURATION = 1.65;
+  const SEE_MORE_CLIENT_CIRCLE_DURATION = 1.15;
+
+  /** Client logos: equal spacing on a fixed-radius ring (no horizontal line intro). */
+  const tweenSeeMoreClientCircleFormation = (L, onDone) => {
+    if (!L?.cards?.length) {
+      onDone?.();
+      return;
+    }
+    seeMoreLockedRingR = L.R;
+    const tl = gsap.timeline({ onComplete: onDone });
+    L.cards.forEach((card, i) => {
+      const to = L.circle(i);
+      const from = { x: to.x * 0.9, y: to.y * 0.9 };
+      gsap.set(card, {
+        '--x': `${from.x}px`,
+        '--y': `${from.y}px`,
+        '--r': `${to.r}deg`,
+      });
+      tl.to(
+        card,
+        {
+          '--x': `${to.x}px`,
+          '--y': `${to.y}px`,
+          '--r': `${to.r}deg`,
+          duration: SEE_MORE_CLIENT_CIRCLE_DURATION,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        },
+        0
+      );
+    });
+  };
 
   const tweenSeeMoreCardsOntoRing = (L, onDone) => {
     if (!L?.cards?.length) {
@@ -756,33 +806,48 @@ export function initKamaanMainPage(): () => void {
       return;
     }
     const { orbit } = L;
+    const clientLogos = isSeeMoreClientLogosOrbit(orbit);
     orbit.classList.remove('is-formed');
     seeMoreOrbitIntroDone = false;
+    seeMoreLockedRingR = 0;
     resetSeeMoreOrbitSpin();
     gsap.killTweensOf(L.cards);
 
     const finishFormation = () => {
       const Lf = layoutSeeMoreOrbitCards();
-      if (Lf) seeMoreLockedRingR = Lf.R;
-      easeSeeMoreCenterStuckCards(() => {
-        seeMoreFormationCooldownUntil = performance.now() + 4500;
+      if (Lf) {
+        seeMoreLockedRingR = Lf.R;
+        placeSeeMoreCardsOnRing(Lf, { animate: false });
+      }
+      const done = () => {
+        seeMoreFormationCooldownUntil = performance.now() + 5000;
         seeMoreOrbitIntroDone = true;
         seeMoreSpinRamp = 0;
         orbit.classList.remove('is-forming');
         orbit.classList.add('is-formed');
-      });
+      };
+      if (clientLogos) {
+        done();
+        return;
+      }
+      easeSeeMoreCenterStuckCards(done);
     };
 
     void (async () => {
       await waitForSeeMoreOrbitMedia(orbit);
       if (!orbit.classList.contains('is-forming')) return;
-      applySeeMoreLineLayout();
-      const L2 = layoutSeeMoreOrbitCards();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      if (!orbit.classList.contains('is-forming')) return;
+      const L2 = clientLogos ? applySeeMoreCircleLayout() : layoutSeeMoreOrbitCards();
       if (!L2) return;
+      if (!clientLogos) applySeeMoreLineLayout();
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (!orbit.classList.contains('is-forming')) return;
-          tweenSeeMoreCardsOntoRing(L2, finishFormation);
+          if (clientLogos) tweenSeeMoreClientCircleFormation(L2, finishFormation);
+          else tweenSeeMoreCardsOntoRing(L2, finishFormation);
         });
       });
     })();
@@ -792,7 +857,8 @@ export function initKamaanMainPage(): () => void {
     const o = document.querySelector('.see-more-orbit');
     if (!o || o.classList.contains('is-forming') || o.classList.contains('is-formed')) return;
     o.classList.add('is-forming');
-    applySeeMoreLineLayout();
+    if (isSeeMoreClientLogosOrbit(o)) applySeeMoreCircleLayout();
+    else applySeeMoreLineLayout();
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         runSeeMoreFormation();
@@ -836,8 +902,10 @@ export function initKamaanMainPage(): () => void {
     if (cards.length) gsap.killTweensOf(cards);
     orbit.classList.remove('is-formed', 'is-forming');
     seeMoreOrbitIntroDone = false;
+    seeMoreLockedRingR = 0;
     resetSeeMoreOrbitSpin();
-    applySeeMoreLineLayout();
+    if (isSeeMoreClientLogosOrbit(orbit)) applySeeMoreCircleLayout();
+    else applySeeMoreLineLayout();
     const sec = document.querySelector('.see-more-section');
     if (!sec) return;
     const r = sec.getBoundingClientRect();
@@ -858,13 +926,16 @@ export function initKamaanMainPage(): () => void {
       if (!seeMoreOrbitIntroDone) {
         const orbit = document.querySelector('.see-more-orbit');
         if (orbit?.classList.contains('is-forming')) return;
-        applySeeMoreLineLayout();
+        if (isSeeMoreClientLogosOrbit(orbit)) applySeeMoreCircleLayout();
+        else applySeeMoreLineLayout();
         return;
       }
       const L = layoutSeeMoreOrbitCards();
       if (!L) return;
-      placeSeeMoreCardsOnRing(L, { animate: true, duration: 0.35 });
-      easeSeeMoreCenterStuckCards();
+      if (seeMoreLockedRingR > 0 && Math.abs(L.R - seeMoreLockedRingR) < 22) return;
+      seeMoreLockedRingR = L.R;
+      placeSeeMoreCardsOnRing(L, { animate: true, duration: 0.4 });
+      if (!isSeeMoreClientLogosOrbit(L.orbit)) easeSeeMoreCenterStuckCards();
     }, 100);
   };
   if (seeMoreOrbitRoot) {
