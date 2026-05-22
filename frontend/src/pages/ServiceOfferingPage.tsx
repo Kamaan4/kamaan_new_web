@@ -111,26 +111,6 @@ export function ServiceOfferingPage() {
             </section>
           ) : null}
           </div>
-
-          <footer className="service-offering-footer" aria-label="Site footer">
-            <div className="service-offering-footer__brand">
-              <p className="service-offering-footer__logo">KAMAAN SOLUTIONS</p>
-              <p className="service-offering-footer__tagline">
-                We remove the gap between strategy, design, and launch.
-              </p>
-            </div>
-            <div className="service-offering-footer__contact">
-              <a href="mailto:hello@kamaansolutions.com">hello@kamaansolutions.com</a>
-              <a href="https://kamaansolutions.com" target="_blank" rel="noopener noreferrer">
-                kamaansolutions.com
-              </a>
-            </div>
-            <nav className="service-offering-footer__nav" aria-label="Footer">
-              <Link to="/services">Services</Link>
-              <Link to="/works">Works</Link>
-              <Link to="/contact">Contact</Link>
-            </nav>
-          </footer>
         </div>
       </main>
     </>

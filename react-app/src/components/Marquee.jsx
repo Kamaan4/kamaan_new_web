@@ -4,6 +4,12 @@ const clients = [
   'AWL', 'Crest Home Buyers', 'LIORE', 'NOIR BEAN',
 ];
 
+const MARQUEE_SEQUENCE_REPEATS = 4;
+
+function expandMarqueeSequence(items) {
+  return Array.from({ length: MARQUEE_SEQUENCE_REPEATS }, () => items).flat();
+}
+
 function buildItems(list, prefix) {
   const nodes = [];
   list.forEach((item, i) => {
@@ -13,27 +19,31 @@ function buildItems(list, prefix) {
   return nodes;
 }
 
+function MarqueeTrack({ items, prefix }) {
+  const sequence = expandMarqueeSequence(items);
+  return (
+    <div className="marquee-track">
+      <div className="marquee-group">{buildItems(sequence, `${prefix}-a`)}</div>
+      <div className="marquee-group" aria-hidden="true">
+        {buildItems(sequence, `${prefix}-b`)}
+      </div>
+    </div>
+  );
+}
+
 export default function Marquee({ variant }) {
   if (variant === 'alt') {
     const words = Array(12).fill('About me');
     return (
       <div className="marquee-alt">
-        <div className="marquee-track">
-          {buildItems(words, 'a')}
-          {buildItems(words, 'b')}
-          {buildItems(words, 'c')}
-        </div>
+        <MarqueeTrack items={words} prefix="alt" />
       </div>
     );
   }
 
   return (
     <div className="marquee-wrap">
-      <div className="marquee-track">
-        {buildItems(clients, 'a')}
-        {buildItems(clients, 'b')}
-        {buildItems(clients, 'c')}
-      </div>
+      <MarqueeTrack items={clients} prefix="clients" />
     </div>
   );
 }

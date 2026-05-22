@@ -165,16 +165,29 @@ a { color: inherit; }
 
 /* ── MARQUEE ── */
 .marquee-wrap {
-  background: var(--blue); overflow: hidden;
-  padding: 11px 0; border-top: 1px solid var(--blue);
+  background: var(--blue);
+  overflow: hidden;
+  padding: 11px 0;
+  border-top: 1px solid var(--blue);
   border-bottom: 1px solid rgba(0,0,0,0.1);
+  width: 100%;
 }
 .marquee-track {
   display: flex;
+  flex-wrap: nowrap;
   width: max-content;
-  animation: marquee 28s linear infinite;
+  gap: 0;
+  animation: marquee 48s linear infinite;
+  animation-play-state: running;
   will-change: transform;
   backface-visibility: hidden;
+}
+.marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
 }
 .marquee-track span {
   font-family: 'Barlow Condensed', sans-serif;
@@ -185,7 +198,7 @@ a { color: inherit; }
 .marquee-track span.dot { padding: 0; opacity: 0.5; }
 @keyframes marquee {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(calc(-100% / 3), 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 
 /* ── ABOUT MARQUEE ── */
@@ -572,13 +585,13 @@ a { color: inherit; }
   letter-spacing: 0.1em; color: var(--blue);
 }
 
-/* ── FOOTER ── */
-footer {
+/* ── FOOTER (legacy marketing block; global footer is SiteFooter in RootLayout) ── */
+.team-marketing-root footer {
   background: var(--white);
   border-top: 1px solid rgba(0,0,0,0.1);
   padding: 0;
 }
-.footer-top {
+.team-marketing-root .footer-top {
   display: grid;
   grid-template-columns: 260px 1fr 1fr 1fr;
   gap: 0;

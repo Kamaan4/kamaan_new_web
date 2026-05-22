@@ -7,11 +7,10 @@ import StorySection from '@/pages/team-marketing/marketing/StorySection';
 import ClientsSection from '@/pages/team-marketing/marketing/ClientsSection';
 import ServicesSection from '@/pages/team-marketing/marketing/ServicesSection';
 import HiringCTA from '@/pages/team-marketing/marketing/HiringCTA';
-import Footer from '@/pages/team-marketing/marketing/Footer';
 
 const STYLE_ID = 'kamaan-team-marketing-styles';
 
-/** Full-page operator / team marketing (from `react-app`). Route: `/team`. */
+/** Full-page operator / team marketing (from `react-app`). Route: `/team/founder`. */
 export function TeamMarketingPage() {
   useEffect(() => {
     const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
@@ -44,7 +43,6 @@ export function TeamMarketingPage() {
         <ClientsSection />
         <ServicesSection />
         <HiringCTA />
-        <Footer />
       </div>
     </>
   );

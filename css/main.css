@@ -1473,76 +1473,6 @@ html[data-kamaan-route="/team"] body {
   transition: box-shadow 0.35s ease;
 }
 
-.see-more-bottom-cta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 14px 20px;
-  padding: 14px 22px 14px 24px;
-  background: #f4f1ea;
-  border-radius: 999px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-  max-width: min(96vw, 520px);
-  flex-shrink: 0;
-}
-
-.see-more-bottom-cta__label {
-  margin: 0;
-  font-family: 'DM Sans', sans-serif;
-  font-size: clamp(14px, 3.2vw, 17px);
-  font-weight: 600;
-  color: #1a1a1a;
-  letter-spacing: -0.02em;
-}
-
-.see-more-bottom-cta__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px 12px 22px;
-  background: #0a0a0a;
-  color: #fafafa;
-  border-radius: 999px;
-  text-decoration: none;
-  font-family: 'DM Sans', sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.see-more-bottom-cta__btn:hover {
-  background: #1f1f1f;
-  transform: translateY(-1px);
-}
-
-.see-more-bottom-cta__btn-text {
-  white-space: nowrap;
-}
-
-.see-more-bottom-cta__btn-icons {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.see-more-bottom-cta__avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #6366f1, #ec4899);
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  flex-shrink: 0;
-}
-
-.see-more-bottom-cta__phone {
-  font-size: 14px;
-  line-height: 1;
-  opacity: 0.9;
-}
-
 .spinning-cta {
   width: auto;
   max-width: min(92vw, 520px);
@@ -1828,7 +1758,7 @@ html[data-kamaan-route="/team"] body {
 
 .we-solve-card__body {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: clamp(15px, 1.5vw, 17px);
   color: var(--gray-dark);
   line-height: 1.55;
   max-width: 56ch;
@@ -1837,17 +1767,21 @@ html[data-kamaan-route="/team"] body {
 .we-solve-card__strikes {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 28px;
+  gap: 14px 32px;
   margin-top: auto;
   padding-top: clamp(20px, 3vw, 32px);
   flex-shrink: 0;
-  font-size: 13px;
-  color: var(--gray-mid);
+  font-size: clamp(16px, 1.85vw, 20px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--black);
 }
 
 .we-solve-card__strikes s {
+  color: var(--black);
   text-decoration: line-through;
-  text-decoration-color: rgba(0, 0, 0, 0.35);
+  text-decoration-color: rgba(0, 0, 0, 0.45);
+  text-decoration-thickness: 1.5px;
 }
 
 .we-solve-card__arrow {
@@ -4896,12 +4830,6 @@ a.services-v2-field-btn {
     border-radius: 22px;
   }
   .see-more-orbit { width: min(94vw, 520px); }
-  .see-more-bottom-cta {
-    padding: 12px 16px;
-    border-radius: 20px;
-    flex-direction: column;
-    text-align: center;
-  }
 }
 
 /* See more + wearable handoff — phones (tighter ring, legible “Our work”, calmer CTA) */
@@ -4971,25 +4899,6 @@ a.services-v2-field-btn {
       0 2px 12px rgba(0, 0, 0, 0.88);
   }
 
-  .see-more-bottom-cta {
-    max-width: 100%;
-    margin-inline: 0;
-    padding: 10px 12px;
-    border-radius: 18px;
-    gap: 10px;
-  }
-
-  .see-more-bottom-cta__label {
-    font-size: 13px;
-    text-align: center;
-    width: 100%;
-  }
-
-  .see-more-bottom-cta__btn {
-    width: 100%;
-    justify-content: center;
-    padding: 11px 16px;
-  }
 }
 
 /* --- Case study detail (static hero image, reference palette) --- */

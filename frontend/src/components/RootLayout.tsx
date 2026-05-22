@@ -1,8 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { useLayoutEffect, useRef } from 'react';
 import { SiteNav } from '@/components/SiteNav';
-import { DynamicFooter } from '@/components/DynamicFooter';
-import { BottomNav } from '@/components/BottomNav';
+import { SiteFooter } from '@/components/SiteFooter';
 import { useFooterTheme } from '@/hooks/useFooterTheme';
 import { initKamaanMainPage } from '@/motion/kamaanMainPage';
 import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
@@ -52,14 +51,14 @@ export function RootLayout() {
     };
   }, [pathname]);
 
-  const isServiceOfferingPage = /^\/services\/[^/]+\/[^/]+$/.test(pathname);
+  const hideSiteFooter =
+    pathname.startsWith('/admin') || pathname === '/booking' || pathname.startsWith('/case-study');
 
   return (
     <>
       <SiteNav />
       <Outlet />
-      {pathname.startsWith('/team/founder') || isServiceOfferingPage ? null : <DynamicFooter />}
-      {isServiceOfferingPage ? null : <BottomNav />}
+      {!hideSiteFooter ? <SiteFooter /> : null}
     </>
   );
 }

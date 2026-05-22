@@ -15,6 +15,13 @@ const clients = [
   "NOIR BEAN",
 ];
 
+/** Repeat the list so one loop is always wider than the viewport (no red gap on large screens). */
+const MARQUEE_SEQUENCE_REPEATS = 4;
+
+function expandMarqueeSequence(items: string[]): string[] {
+  return Array.from({ length: MARQUEE_SEQUENCE_REPEATS }, () => items).flat();
+}
+
 function buildItems(list: string[], prefix: string) {
   const nodes: React.ReactNode[] = [];
   list.forEach((item, i) => {
@@ -28,6 +35,18 @@ function buildItems(list: string[], prefix: string) {
   return nodes;
 }
 
+function MarqueeTrack({ items, prefix }: { items: string[]; prefix: string }) {
+  const sequence = expandMarqueeSequence(items);
+  return (
+    <div className="marquee-track">
+      <div className="marquee-group">{buildItems(sequence, `${prefix}-a`)}</div>
+      <div className="marquee-group" aria-hidden="true">
+        {buildItems(sequence, `${prefix}-b`)}
+      </div>
+    </div>
+  );
+}
+
 type MarqueeProps = { variant?: "alt" };
 
 export default function Marquee({ variant }: MarqueeProps) {
@@ -35,22 +54,14 @@ export default function Marquee({ variant }: MarqueeProps) {
     const words = Array(12).fill("About me");
     return (
       <div className="marquee-alt">
-        <div className="marquee-track">
-          {buildItems(words, "a")}
-          {buildItems(words, "b")}
-          {buildItems(words, "c")}
-        </div>
+        <MarqueeTrack items={words} prefix="alt" />
       </div>
     );
   }
 
   return (
     <div className="marquee-wrap">
-      <div className="marquee-track">
-        {buildItems(clients, "a")}
-        {buildItems(clients, "b")}
-        {buildItems(clients, "c")}
-      </div>
+      <MarqueeTrack items={clients} prefix="clients" />
     </div>
   );
 }

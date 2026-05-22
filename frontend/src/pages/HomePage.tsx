@@ -626,16 +626,6 @@ export function HomePage() {
               </span>
             </button>
           </div>
-          <div className="see-more-bottom-cta reveal">
-            <p className="see-more-bottom-cta__label">Book a free discovery call</p>
-            <Link to="/contact" className="see-more-bottom-cta__btn">
-              <span className="see-more-bottom-cta__btn-text">Book a call</span>
-              <span className="see-more-bottom-cta__btn-icons" aria-hidden="true">
-                <span className="see-more-bottom-cta__avatar" />
-                <span className="see-more-bottom-cta__phone">📞</span>
-              </span>
-            </Link>
-          </div>
         </div>
       </div>
 
@@ -716,22 +706,6 @@ export function HomePage() {
           </div>
         </div>
       </section>
-
-      <div className="cta-footer">
-        <h2 className="reveal">
-          Interfaces people love.
-          <br />
-          <em>
-            Systems businesses
-            <br />
-            trust.
-          </em>
-        </h2>
-        <p className="reveal">Join founders who trust Kamaan to make their vision undeniable.</p>
-        <Link to="/contact" className="footer-cta-btn reveal">
-          Start a project ↗
-        </Link>
-      </div>
     </>
   );
 }

@@ -447,7 +447,7 @@ export function initKamaanMainPage(): () => void {
   }
 
   // --- Sidebar dots: active state based on scroll position ---
-  const sections = document.querySelectorAll('section, .see-more-section, .cta-footer');
+  const sections = document.querySelectorAll('section, .see-more-section, .dynamic-footer');
   const dots = document.querySelectorAll('.sidebar-dot');
   const updateSidebarDots = () => {
     const y = window.scrollY + window.innerHeight / 2;
