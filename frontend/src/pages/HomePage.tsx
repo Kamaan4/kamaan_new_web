@@ -51,35 +51,46 @@ const SEE_MORE_LOGO_SLOT_ORDER: readonly number[] | null = null;
 type WeSolveCard = {
   number: string;
   headline: string;
+  body: string;
+  strikes: readonly string[];
   href: string;
-  body?: string;
-  strikes?: readonly string[];
 };
 
 const WE_SOLVE_CARDS: readonly WeSolveCard[] = [
   {
     number: '01',
-    headline: 'Big idea, no designers? → We turn vision into reality.',
-    body: 'Your flexible design partner. Scalable and integrated.',
-    strikes: ['Hiring overhead', 'Slow ramp-up', 'Talent gaps'],
-    href: '/services',
+    headline: 'No design team? → We build yours, on demand.',
+    body: 'Senior designers embedded in your workflow, no hiring, no overhead.',
+    strikes: ['Recruitment delays', 'Onboarding cycles', 'Inconsistent output'],
+    href: '/services/design',
   },
   {
     number: '02',
-    headline: 'Poor UX?',
-    href: '/services/design/ui-ux-design',
+    headline: 'Dev and design out of sync? → One team, one handoff.',
+    body: 'Design and development under one roof, so nothing gets lost between the two.',
+    strikes: ['Broken briefs', 'Misread mockups', 'Rework cycles'],
+    href: '/services',
   },
   {
     number: '03',
-    headline: 'Great designs lost in code?',
-    href: '/services/develop/web-app-development',
+    headline: 'Ads spending but not converting? → Strategy before spend.',
+    body: 'We build the funnel, the creative, and the targeting before a single dirham goes live.',
+    strikes: ['Wasted ad budget', 'Low ROAS', 'No clear attribution'],
+    href: '/services/market/performance-marketing',
   },
   {
     number: '04',
-    headline: 'Weak branding?',
+    headline: 'Brand that blends in? → Identity that commands attention.',
+    body: 'Distinct visuals and tone that make your market stop, look, and remember.',
+    strikes: ['Generic logo', 'Forgettable style', 'Zero recognition'],
     href: '/services/design/brand-identity',
   },
 ];
+
+function weSolveCollapsedHeadline(headline: string): string {
+  const splitAt = headline.indexOf(' → ');
+  return splitAt >= 0 ? headline.slice(0, splitAt) : headline;
+}
 
 function seeMoreLogoUrl(index1Based: number): string {
   const ext = SEE_MORE_LOGO_EXT.replace(/^\./, '');
@@ -338,11 +349,11 @@ function WeSolveSection() {
               <span className="we-solve-card__number" aria-hidden="true">
                 {card.number}
               </span>
-              <p className="we-solve-card__headline">{card.headline}</p>
-              {isExpanded && card.body ? (
-                <p className="we-solve-card__body">{card.body}</p>
-              ) : null}
-              {isExpanded && card.strikes ? (
+              <p className="we-solve-card__headline">
+                {isExpanded ? card.headline : weSolveCollapsedHeadline(card.headline)}
+              </p>
+              {isExpanded ? <p className="we-solve-card__body">{card.body}</p> : null}
+              {isExpanded ? (
                 <p className="we-solve-card__strikes">
                   {card.strikes.map((item) => (
                     <s key={item}>{item}</s>

@@ -52,5 +52,9 @@ data/reels/
 data reels/
 
 # Site uploads / large assets (repo-root media served by Vite in dev)
+# Ignore by default; track branding + homepage clips (not the ~140MB showreel).
 /media/*
 !/media/logo.png
+!/media/Logo-*.svg
+!/media/rev*.mp4
+!/media/WilliamEliezerReview.mp4
