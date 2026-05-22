@@ -481,6 +481,35 @@ export function initKamaanMainPage(): () => void {
   let seeMoreOrbitIntroDone = false;
   let seeMoreFormationIo = null;
   let seeMoreOrbitResizeTimer = null;
+  let seeMoreOrbitRelayoutTimer = null;
+  let seeMoreOrbitAngle = 0;
+  let seeMoreSpinRamp = 0;
+  let seeMoreOrbitTrackEl = null;
+  let seeMoreLockedRingR = 0;
+  let seeMoreFormationCooldownUntil = 0;
+
+  const getSeeMoreOrbitTrack = () => {
+    if (seeMoreOrbitTrackEl?.isConnected) return seeMoreOrbitTrackEl;
+    const track = document.querySelector('.see-more-orbit .orbit-track');
+    seeMoreOrbitTrackEl = track instanceof HTMLElement ? track : null;
+    return seeMoreOrbitTrackEl;
+  };
+
+  const applySeeMoreOrbitSpin = (degrees) => {
+    const spin = Number.isFinite(degrees) ? degrees : 0;
+    const track = getSeeMoreOrbitTrack();
+    if (!track) return;
+    track.style.transform = `rotate(${spin}deg)`;
+    track.querySelectorAll('.orbit-card').forEach((c) => {
+      if (c instanceof HTMLElement) c.style.setProperty('--orbit-spin', `${spin}deg`);
+    });
+  };
+
+  const resetSeeMoreOrbitSpin = () => {
+    seeMoreOrbitAngle = 0;
+    seeMoreSpinRamp = 0;
+    applySeeMoreOrbitSpin(0);
+  };
 
   const layoutSeeMoreOrbitCards = () => {
     const orbit = document.querySelector('.see-more-orbit');
@@ -489,9 +518,14 @@ export function initKamaanMainPage(): () => void {
     const w = orbit.getBoundingClientRect().width;
     if (!Number.isFinite(w) || w < 64) return null;
     const N = cards.length;
-    const rawW = cards[0] instanceof HTMLElement ? cards[0].getBoundingClientRect().width : 0;
     const fallback = Math.min(200, Math.max(72, w * 0.15));
-    let cardPx = Math.max(rawW > 12 ? rawW : 0, fallback);
+    let cardPx = fallback;
+    cards.forEach((card) => {
+      if (card instanceof HTMLElement) {
+        const cw = card.getBoundingClientRect().width;
+        if (cw > 12) cardPx = Math.max(cardPx, cw);
+      }
+    });
     const narrowUi =
       typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
     const clientLogos = orbit.classList.contains('see-more-orbit--client-logos');
@@ -523,8 +557,8 @@ export function initKamaanMainPage(): () => void {
     } else if (narrowUi && clientLogos && labelRadius > w * 0.34) {
       labelRadius = w * 0.34;
     }
-    const centerPad = narrowUi && clientLogos ? 58 : 48;
-    const rClearCenter = labelRadius + cardPx * 0.58 + centerPad;
+    const centerPad = narrowUi && clientLogos ? 72 : 56;
+    const rClearCenter = labelRadius + cardPx * 0.62 + centerPad;
     const Rlo = Math.max(rChord, rClearCenter, w * (narrowUi && clientLogos ? 0.35 : 0.3));
     let R = Number.isFinite(Rlo) ? Rlo : Math.max(w * 0.32, 140);
     if (narrowUi && clientLogos) {
@@ -560,18 +594,154 @@ export function initKamaanMainPage(): () => void {
     return m ? parseFloat(m[1]) : NaN;
   };
 
-  /** Any tile left near (0,0) spins with the track and reads as a “placeholder” behind the headline. */
-  const snapSeeMoreCardsOntoRing = () => {
-    const L = layoutSeeMoreOrbitCards();
+  const placeSeeMoreCardsOnRing = (L, { animate = false, duration = 0.5 } = {}) => {
     if (!L) return;
-    const minHypot = L.R * 0.72;
     L.cards.forEach((card, i) => {
-      const x = parseOrbitCssPx(card, '--x');
-      const y = parseOrbitCssPx(card, '--y');
-      if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < minHypot) {
-        const c = L.circle(i);
-        gsap.set(card, { '--x': `${c.x}px`, '--y': `${c.y}px`, '--r': `${c.r}deg` });
+      const c = L.circle(i);
+      const vars = {
+        '--x': `${c.x}px`,
+        '--y': `${c.y}px`,
+        '--r': `${c.r}deg`,
+      };
+      if (animate) {
+        gsap.to(card, { ...vars, duration, ease: 'power2.out', overwrite: 'auto' });
+      } else {
+        gsap.set(card, vars);
       }
+    });
+  };
+
+  /** Logos still on the intro line or behind the headline — not on the ring. */
+  const isSeeMoreCardOffRing = (card, L) => {
+    const x = parseOrbitCssPx(card, '--x');
+    const y = parseOrbitCssPx(card, '--y');
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return true;
+    const r = Math.hypot(x, y);
+    const targetR = L.R;
+    if (Math.abs(r - targetR) < 20) return false;
+    const onIntroLine = Math.abs(y) < 8 && Math.abs(x) < L.w * 0.52;
+    const behindHeadline = r < Math.min(40, targetR * 0.22);
+    return onIntroLine || behindHeadline;
+  };
+
+  const easeSeeMoreCenterStuckCards = (onDone) => {
+    const L = layoutSeeMoreOrbitCards();
+    if (!L) {
+      onDone?.();
+      return;
+    }
+    const stuck = [];
+    L.cards.forEach((card, i) => {
+      if (!(card instanceof HTMLElement)) return;
+      if (isSeeMoreCardOffRing(card, L)) stuck.push({ card, c: L.circle(i) });
+    });
+    if (!stuck.length) {
+      onDone?.();
+      return;
+    }
+    const tl = gsap.timeline({ onComplete: onDone });
+    stuck.forEach(({ card, c }) => {
+      tl.to(
+        card,
+        {
+          '--x': `${c.x}px`,
+          '--y': `${c.y}px`,
+          '--r': `${c.r}deg`,
+          duration: 1.05,
+          ease: 'power2.inOut',
+          overwrite: 'auto',
+        },
+        0
+      );
+    });
+  };
+
+  const waitForSeeMoreOrbitMedia = async (orbit, timeoutMs = 5000) => {
+    const media = orbit.querySelectorAll('.orbit-card__img, .orbit-card__video');
+    if (!media.length) return;
+
+    const settleImage = async (img) => {
+      if (!img.complete) {
+        await new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        });
+      }
+      try {
+        if (typeof img.decode === 'function') await img.decode();
+      } catch {
+        /* ignore */
+      }
+    };
+
+    await Promise.race([
+      Promise.all(
+        [...media].map(async (el) => {
+          if (el instanceof HTMLImageElement) return settleImage(el);
+          if (el instanceof HTMLVideoElement && el.readyState < 2) {
+            await new Promise((resolve) => {
+              el.addEventListener('loadeddata', resolve, { once: true });
+              el.addEventListener('error', resolve, { once: true });
+            });
+          }
+        })
+      ),
+      new Promise((resolve) => {
+        window.setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  };
+
+  const scheduleSeeMoreOrbitRelayout = () => {
+    if (!seeMoreOrbitIntroDone) return;
+    if (performance.now() < seeMoreFormationCooldownUntil) return;
+    if (seeMoreOrbitRelayoutTimer) clearTimeout(seeMoreOrbitRelayoutTimer);
+    seeMoreOrbitRelayoutTimer = setTimeout(() => {
+      seeMoreOrbitRelayoutTimer = null;
+      if (performance.now() < seeMoreFormationCooldownUntil) return;
+      const L = layoutSeeMoreOrbitCards();
+      if (!L) return;
+      if (seeMoreLockedRingR > 0 && Math.abs(L.R - seeMoreLockedRingR) < 18) return;
+      seeMoreLockedRingR = L.R;
+      placeSeeMoreCardsOnRing(L, { animate: true, duration: 0.55 });
+    }, 150);
+  };
+
+  const SEE_MORE_FORMATION_DURATION = 1.65;
+
+  const tweenSeeMoreCardsOntoRing = (L, onDone) => {
+    if (!L?.cards?.length) {
+      onDone?.();
+      return;
+    }
+    seeMoreLockedRingR = L.R;
+    const tl = gsap.timeline({ onComplete: onDone });
+    L.cards.forEach((card, i) => {
+      const from = L.line(i);
+      const to = L.circle(i);
+      gsap.set(card, {
+        '--x': `${from.x}px`,
+        '--y': `${from.y}px`,
+        '--r': `${from.r}deg`,
+      });
+      tl.fromTo(
+        card,
+        {
+          '--x': `${from.x}px`,
+          '--y': `${from.y}px`,
+          '--r': `${from.r}deg`,
+          immediateRender: false,
+        },
+        {
+          '--x': `${to.x}px`,
+          '--y': `${to.y}px`,
+          '--r': `${to.r}deg`,
+          duration: SEE_MORE_FORMATION_DURATION,
+          ease: 'power2.inOut',
+          overwrite: 'auto',
+        },
+        0
+      );
     });
   };
 
@@ -588,33 +758,34 @@ export function initKamaanMainPage(): () => void {
     const { orbit } = L;
     orbit.classList.remove('is-formed');
     seeMoreOrbitIntroDone = false;
-    L.cards.forEach((card, i) => {
-      const p = L.line(i);
-      gsap.set(card, { '--x': `${p.x}px`, '--y': `${p.y}px`, '--r': `${p.r}deg` });
-    });
-    const tl = gsap.timeline({
-      onComplete: () => {
-        snapSeeMoreCardsOntoRing();
+    resetSeeMoreOrbitSpin();
+    gsap.killTweensOf(L.cards);
+
+    const finishFormation = () => {
+      const Lf = layoutSeeMoreOrbitCards();
+      if (Lf) seeMoreLockedRingR = Lf.R;
+      easeSeeMoreCenterStuckCards(() => {
+        seeMoreFormationCooldownUntil = performance.now() + 4500;
         seeMoreOrbitIntroDone = true;
+        seeMoreSpinRamp = 0;
         orbit.classList.remove('is-forming');
         orbit.classList.add('is-formed');
-      },
-    });
-    L.cards.forEach((card, i) => {
-      const c = L.circle(i);
-      tl.to(
-        card,
-        {
-          '--x': `${c.x}px`,
-          '--y': `${c.y}px`,
-          '--r': `${c.r}deg`,
-          duration: 1.2,
-          ease: 'power3.out',
-          overwrite: 'auto',
-        },
-        i * 0.05
-      );
-    });
+      });
+    };
+
+    void (async () => {
+      await waitForSeeMoreOrbitMedia(orbit);
+      if (!orbit.classList.contains('is-forming')) return;
+      applySeeMoreLineLayout();
+      const L2 = layoutSeeMoreOrbitCards();
+      if (!L2) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (!orbit.classList.contains('is-forming')) return;
+          tweenSeeMoreCardsOntoRing(L2, finishFormation);
+        });
+      });
+    })();
   };
 
   const scheduleSeeMoreFormation = () => {
@@ -660,10 +831,12 @@ export function initKamaanMainPage(): () => void {
   const onSeeMoreOrbitItemsChanged = () => {
     const orbit = document.querySelector('.see-more-orbit');
     if (!orbit) return;
+    seeMoreOrbitTrackEl = null;
     const cards = orbit.querySelectorAll('.orbit-track > .orbit-card');
     if (cards.length) gsap.killTweensOf(cards);
     orbit.classList.remove('is-formed', 'is-forming');
     seeMoreOrbitIntroDone = false;
+    resetSeeMoreOrbitSpin();
     applySeeMoreLineLayout();
     const sec = document.querySelector('.see-more-section');
     if (!sec) return;
@@ -683,20 +856,29 @@ export function initKamaanMainPage(): () => void {
     seeMoreOrbitResizeTimer = setTimeout(() => {
       seeMoreOrbitResizeTimer = null;
       if (!seeMoreOrbitIntroDone) {
+        const orbit = document.querySelector('.see-more-orbit');
+        if (orbit?.classList.contains('is-forming')) return;
         applySeeMoreLineLayout();
         return;
       }
       const L = layoutSeeMoreOrbitCards();
       if (!L) return;
-      L.cards.forEach((card, i) => {
-        const c = L.circle(i);
-        gsap.set(card, { '--x': `${c.x}px`, '--y': `${c.y}px`, '--r': `${c.r}deg` });
-      });
-      snapSeeMoreCardsOntoRing();
+      placeSeeMoreCardsOnRing(L, { animate: true, duration: 0.35 });
+      easeSeeMoreCenterStuckCards();
     }, 100);
   };
   if (seeMoreOrbitRoot) {
     window.addEventListener('resize', onSeeMoreOrbitResize, { passive: true });
+    seeMoreOrbitRoot.addEventListener(
+      'load',
+      (e) => {
+        const t = e.target;
+        if (!(t instanceof HTMLImageElement) || !t.classList.contains('orbit-card__img')) return;
+        if (!seeMoreOrbitIntroDone || performance.now() < seeMoreFormationCooldownUntil) return;
+        scheduleSeeMoreOrbitRelayout();
+      },
+      true
+    );
   }
 
   const seeMoreForOrbit = seeMoreOrbitRoot ? document.querySelector('.see-more-section') : null;
@@ -706,7 +888,6 @@ export function initKamaanMainPage(): () => void {
     const hoverBoost = 10;
     let rafId = 0;
     let lastTs = 0;
-    let angle = 0;
     let boostSpeed = 0;
     let currentSpeed = baseSpeed;
     let lastScrollY = window.scrollY;
@@ -727,14 +908,12 @@ export function initKamaanMainPage(): () => void {
       const targetSpeed = baseSpeed + boostSpeed + (isHoveringSeeMore ? hoverBoost : 0);
       currentSpeed += (targetSpeed - currentSpeed) * Math.min(dt * 10, 1);
       if (seeMoreOrbitIntroDone) {
-        angle += currentSpeed * dt;
-      }
-      const track = document.querySelector('.see-more-orbit .orbit-track');
-      if (track) {
-        track.style.transform = `rotate(${angle}deg)`;
-        track.querySelectorAll('.orbit-card').forEach((c) => {
-          if (c instanceof HTMLElement) c.style.setProperty('--orbit-spin', `${angle}deg`);
-        });
+        seeMoreSpinRamp = Math.min(1, seeMoreSpinRamp + dt / 1.1);
+        seeMoreOrbitAngle += currentSpeed * dt * seeMoreSpinRamp;
+        applySeeMoreOrbitSpin(seeMoreOrbitAngle);
+      } else {
+        seeMoreSpinRamp = 0;
+        applySeeMoreOrbitSpin(0);
       }
       rafId = requestAnimationFrame(animateOrbit);
     };

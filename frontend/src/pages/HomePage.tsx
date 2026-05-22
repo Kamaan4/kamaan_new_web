@@ -53,7 +53,6 @@ type WeSolveCard = {
   headline: string;
   body: string;
   strikes: readonly string[];
-  href: string;
 };
 
 const WE_SOLVE_CARDS: readonly WeSolveCard[] = [
@@ -62,28 +61,24 @@ const WE_SOLVE_CARDS: readonly WeSolveCard[] = [
     headline: 'No design team? → We build yours, on demand.',
     body: 'Senior designers embedded in your workflow, no hiring, no overhead.',
     strikes: ['Recruitment delays', 'Onboarding cycles', 'Inconsistent output'],
-    href: '/services/design',
   },
   {
     number: '02',
     headline: 'Dev and design out of sync? → One team, one handoff.',
     body: 'Design and development under one roof, so nothing gets lost between the two.',
     strikes: ['Broken briefs', 'Misread mockups', 'Rework cycles'],
-    href: '/services',
   },
   {
     number: '03',
     headline: 'Ads spending but not converting? → Strategy before spend.',
     body: 'We build the funnel, the creative, and the targeting before a single dirham goes live.',
     strikes: ['Wasted ad budget', 'Low ROAS', 'No clear attribution'],
-    href: '/services/market/performance-marketing',
   },
   {
     number: '04',
     headline: 'Brand that blends in? → Identity that commands attention.',
     body: 'Distinct visuals and tone that make your market stop, look, and remember.',
     strikes: ['Generic logo', 'Forgettable style', 'Zero recognition'],
-    href: '/services/design/brand-identity',
   },
 ];
 
@@ -324,8 +319,14 @@ function TeamIntroCta({ href, label }: { href: string; label: string }) {
   );
 }
 
+/** Fixed px width so `grid-template-columns` can interpolate smoothly (clamp/fr mix snaps). */
+const WE_SOLVE_COLLAPSED_PX = 160;
+
 function WeSolveSection() {
   const [active, setActive] = useState(0);
+  const gridTemplateColumns = WE_SOLVE_CARDS.map((_, i) =>
+    i === active ? 'minmax(0, 1fr)' : `${WE_SOLVE_COLLAPSED_PX}px`,
+  ).join(' ');
 
   return (
     <section className="we-solve-section" aria-labelledby="we-solve-title">
@@ -334,38 +335,37 @@ function WeSolveSection() {
       </h2>
       <div
         className="we-solve-grid reveal"
-        onMouseLeave={() => setActive(0)}
+        style={{ gridTemplateColumns }}
       >
         {WE_SOLVE_CARDS.map((card, index) => {
           const isExpanded = active === index;
           return (
-            <Link
+            <button
               key={card.number}
-              to={card.href}
+              type="button"
               className={`we-solve-card${isExpanded ? ' is-expanded' : ''}`}
-              onMouseEnter={() => setActive(index)}
-              onFocus={() => setActive(index)}
+              aria-expanded={isExpanded}
+              onClick={() => setActive(index)}
             >
               <span className="we-solve-card__number" aria-hidden="true">
                 {card.number}
               </span>
               <p className="we-solve-card__headline">
-                {isExpanded ? card.headline : weSolveCollapsedHeadline(card.headline)}
+                <span className="we-solve-card__headline-full">{card.headline}</span>
+                <span className="we-solve-card__headline-short">{weSolveCollapsedHeadline(card.headline)}</span>
               </p>
-              {isExpanded ? <p className="we-solve-card__body">{card.body}</p> : null}
-              {isExpanded ? (
+              <div className="we-solve-card__detail" aria-hidden={!isExpanded}>
+                <p className="we-solve-card__body">{card.body}</p>
                 <p className="we-solve-card__strikes">
                   {card.strikes.map((item) => (
                     <s key={item}>{item}</s>
                   ))}
                 </p>
-              ) : null}
-              {!isExpanded ? (
-                <span className="we-solve-card__arrow" aria-hidden="true">
-                  ↘
-                </span>
-              ) : null}
-            </Link>
+              </div>
+              <span className="we-solve-card__arrow" aria-hidden={isExpanded}>
+                ↘
+              </span>
+            </button>
           );
         })}
       </div>
@@ -599,8 +599,10 @@ export function HomePage() {
                         src={item.url}
                         alt={item.alt ?? ''}
                         className="orbit-card__img"
-                        loading="lazy"
-                        decoding="async"
+                        loading="eager"
+                        decoding="sync"
+                        width={240}
+                        height={240}
                       />
                     </div>
                   )}

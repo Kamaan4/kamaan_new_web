@@ -16,6 +16,7 @@
   --card-light: #d4cfc6;
   --we-solve-pink: #fdeef4;
   --we-solve-card: #ffffff;
+  --we-solve-expanded: #f0efe8;
   /* Fixed site nav height — synced from JS (main.js) so pins sit below the bar, not under it. */
   --site-nav-height: 64px;
   --gsap-scroll-video-top-gap: 70px;
@@ -1456,8 +1457,16 @@ html[data-kamaan-route="/team"] body {
 }
 
 .see-more-orbit--client-logos .orbit-card__img {
+  width: 100%;
+  height: 100%;
+  min-width: 72px;
+  min-height: 48px;
   object-fit: contain;
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
+}
+
+.see-more-orbit.is-forming .orbit-card {
+  will-change: transform;
 }
 
 .see-more-orbit.is-formed .orbit-card {
@@ -1606,9 +1615,21 @@ html[data-kamaan-route="/team"] body {
    WE SOLVE
 -------------------------------------------- */
 .we-solve-section {
-  padding: clamp(72px, 8vw, 120px) clamp(24px, 5vw, 48px);
-  max-width: 1280px;
-  margin: 0 auto;
+  --we-solve-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --we-solve-duration-panel: 1.15s;
+  --we-solve-duration-content: 0.75s;
+  --we-solve-duration-detail-h: 0.95s;
+  --we-solve-delay-headline-in: 0.42s;
+  --we-solve-delay-detail-in: 0.52s;
+  --we-solve-delay-arrow-in: 0.58s;
+  --we-solve-pad-y: clamp(28px, 3vw, 48px);
+  --we-solve-pad-x: clamp(36px, 4.5vw, 64px);
+  --we-solve-pad-x-collapsed: clamp(20px, 2.5vw, 28px);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: clamp(72px, 8vw, 120px) 0;
+  box-sizing: border-box;
 }
 
 .we-solve-title {
@@ -1619,30 +1640,58 @@ html[data-kamaan-route="/team"] body {
   line-height: 1.05;
   color: var(--black);
   margin-bottom: clamp(32px, 4vw, 48px);
+  padding: 0 clamp(24px, 5vw, 48px);
 }
 
 .we-solve-grid {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  gap: 0;
   align-items: stretch;
-  min-height: clamp(280px, 32vw, 360px);
+  width: 100%;
+  height: clamp(420px, 44vw, 520px);
+  transition: grid-template-columns var(--we-solve-duration-panel) var(--we-solve-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .we-solve-grid {
+    transition-duration: 0.01ms;
+  }
 }
 
 .we-solve-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
-  padding: clamp(20px, 2.5vw, 32px);
+  border: none;
+  border-radius: 0;
+  padding: var(--we-solve-pad-y) var(--we-solve-pad-x-collapsed);
   background: var(--we-solve-card);
   color: var(--black);
-  text-decoration: none;
-  flex: 1 1 0;
+  font: inherit;
+  text-align: left;
+  appearance: none;
+  cursor: pointer;
   min-width: 0;
-  min-height: 220px;
-  transition:
-    flex 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-    background 0.35s ease;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: background 0.35s ease;
+}
+
+.we-solve-card:not(.is-expanded) {
+  border-left: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.we-solve-card:first-child {
+  border-left: none;
+  padding-left: var(--we-solve-pad-x);
+}
+
+.we-solve-card.is-expanded {
+  background: var(--we-solve-expanded);
+  padding-left: var(--we-solve-pad-x);
+  padding-right: var(--we-solve-pad-x);
 }
 
 .we-solve-card:hover,
@@ -1650,22 +1699,31 @@ html[data-kamaan-route="/team"] body {
   outline: none;
 }
 
-.we-solve-card.is-expanded {
-  flex: 2.35 1 0;
-  background: var(--we-solve-pink);
-}
-
 .we-solve-card__number {
   font-family: 'DM Sans', sans-serif;
   font-size: clamp(52px, 7vw, 96px);
   font-weight: 300;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+  padding-left: 0.05em;
+  transition: color var(--we-solve-duration-content) var(--we-solve-ease);
+}
+
+.we-solve-card:not(.is-expanded) .we-solve-card__number {
+  font-size: clamp(40px, 10vw, 72px);
+}
+
+.we-solve-card:not(.is-expanded) .we-solve-card__number {
   margin-bottom: auto;
 }
 
 .we-solve-card.is-expanded .we-solve-card__number {
-  color: rgba(0, 0, 0, 0.14);
+  margin-bottom: 0;
+}
+
+.we-solve-card.is-expanded .we-solve-card__number {
+  color: var(--accent-orange);
 }
 
 .we-solve-card:not(.is-expanded) .we-solve-card__number {
@@ -1673,27 +1731,107 @@ html[data-kamaan-route="/team"] body {
 }
 
 .we-solve-card__headline {
-  font-family: 'DM Sans', sans-serif;
-  font-size: clamp(15px, 1.35vw, 18px);
-  font-weight: 500;
-  line-height: 1.35;
+  position: relative;
   margin-top: 20px;
+  flex-shrink: 0;
+  transition: margin-top var(--we-solve-duration-content) var(--we-solve-ease);
 }
 
 .we-solve-card.is-expanded .we-solve-card__headline {
+  margin-top: 4px;
+  min-height: clamp(2.8rem, 7vw, 5rem);
+}
+
+.we-solve-card__headline-full,
+.we-solve-card__headline-short {
+  font-family: 'DM Sans', sans-serif;
+  display: block;
+  line-height: 1.35;
+  transition: opacity var(--we-solve-duration-content) var(--we-solve-ease);
+}
+
+.we-solve-card__headline-full {
   font-size: clamp(22px, 2.5vw, 38px);
   font-weight: 700;
   line-height: 1.18;
   letter-spacing: -0.02em;
-  margin-top: 4px;
+  opacity: 0;
+  visibility: hidden;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.we-solve-card__headline-short {
+  font-size: clamp(15px, 1.35vw, 18px);
+  font-weight: 500;
+  opacity: 1;
+  visibility: visible;
+}
+
+.we-solve-card.is-expanded .we-solve-card__headline-full {
+  opacity: 1;
+  visibility: visible;
+  position: static;
+  pointer-events: auto;
+  transition-delay: var(--we-solve-delay-headline-in);
+}
+
+.we-solve-card.is-expanded .we-solve-card__headline-short {
+  opacity: 0;
+  visibility: hidden;
+  position: absolute;
+  pointer-events: none;
+  transition-delay: 0s;
+}
+
+.we-solve-card:not(.is-expanded) .we-solve-card__headline-short {
+  transition-delay: 0.18s;
+}
+
+.we-solve-card__detail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--we-solve-duration-content) var(--we-solve-ease),
+    visibility var(--we-solve-duration-content),
+    max-height var(--we-solve-duration-detail-h) var(--we-solve-ease),
+    margin-top var(--we-solve-duration-content) var(--we-solve-ease);
+}
+
+.we-solve-card.is-expanded .we-solve-card__detail {
+  max-height: 320px;
+  margin-top: 12px;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay:
+    var(--we-solve-delay-detail-in),
+    var(--we-solve-delay-detail-in),
+    0.28s,
+    0.28s;
+}
+
+.we-solve-card:not(.is-expanded) .we-solve-card__detail {
+  transition-delay: 0s, 0s, 0.2s, 0.2s;
 }
 
 .we-solve-card__body {
+  flex-shrink: 0;
   font-size: 14px;
   color: var(--gray-dark);
-  margin-top: 14px;
   line-height: 1.55;
-  max-width: 42ch;
+  max-width: 56ch;
 }
 
 .we-solve-card__strikes {
@@ -1701,7 +1839,8 @@ html[data-kamaan-route="/team"] body {
   flex-wrap: wrap;
   gap: 12px 28px;
   margin-top: auto;
-  padding-top: clamp(24px, 3vw, 40px);
+  padding-top: clamp(20px, 3vw, 32px);
+  flex-shrink: 0;
   font-size: 13px;
   color: var(--gray-mid);
 }
@@ -1718,6 +1857,31 @@ html[data-kamaan-route="/team"] body {
   font-size: 22px;
   line-height: 1;
   color: var(--black);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--we-solve-duration-content) var(--we-solve-ease), visibility var(--we-solve-duration-content);
+}
+
+.we-solve-card.is-expanded .we-solve-card__arrow {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s;
+}
+
+.we-solve-card:not(.is-expanded) .we-solve-card__arrow {
+  transition-delay: var(--we-solve-delay-arrow-in);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .we-solve-card__headline-full,
+  .we-solve-card__headline-short,
+  .we-solve-card__detail,
+  .we-solve-card__arrow,
+  .we-solve-card__number {
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
+  }
 }
 
 /* --------------------------------------------
@@ -4447,21 +4611,40 @@ a.services-v2-field-btn {
   .team-intro-title {
     font-size: clamp(52px, 15vw, 180px);
   }
-  .featured,
-  .we-solve-section { padding: 60px 24px; }
+  .featured { padding: 60px 24px; }
+  .we-solve-section {
+    padding: 60px 0;
+  }
+  .we-solve-title {
+    padding: 0 24px;
+    margin-bottom: 28px;
+  }
   .sidebar { display: none; }
   .cta-footer { padding: 60px 24px; }
   .we-solve-grid {
-    flex-direction: column;
-    min-height: 0;
+    grid-template-columns: 1fr !important;
+    gap: 12px;
+    height: auto;
+    padding: 0 12px;
   }
-  .we-solve-card,
+  .we-solve-card {
+    border-radius: 20px;
+    border-left: none;
+    height: auto;
+    min-height: 280px;
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+  .we-solve-card:first-child,
   .we-solve-card.is-expanded {
-    flex: none;
-    min-height: 200px;
+    padding-left: max(28px, env(safe-area-inset-left));
+  }
+  .we-solve-card.is-expanded .we-solve-card__detail {
+    max-height: none;
   }
   .we-solve-card:not(.is-expanded) {
-    min-height: 140px;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    min-height: 200px;
   }
   .testimonials { grid-template-columns: 1fr; }
   .team-cards { grid-template-columns: 1fr; }
