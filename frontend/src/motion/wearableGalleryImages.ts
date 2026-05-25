@@ -3,6 +3,7 @@ export const WEARABLE_GALLERY_IMAGES = [
   
   '/media/works/works-20260326-155837-39962fd0.jpg',
   '/media/works/works-20260326-162727-0668a1ac.jpg',
+  '/media/works/ow2.png',
   '/media/works/works-20260326-162805-94977259.jpg',
   '/media/works/works-20260326-162826-22d8029a.jpg',
   '/media/works/liore.jpg',
