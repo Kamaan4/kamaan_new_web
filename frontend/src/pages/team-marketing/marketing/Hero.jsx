@@ -21,7 +21,10 @@ export default function Hero() {
           </span>
           Islamabad, PK
         </p>
-        <p className="hero-year-block">EST. 2023</p>
+        <p className="hero-year-block">
+          <span className="hero-est-year">2023</span>
+          <span className="hero-est"> EST.</span>
+        </p>
 
         <div className="hero-name-right">
           <span className="hero-name-first">Aubi</span>

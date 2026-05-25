@@ -143,13 +143,21 @@ nav {
   margin: 0;
   padding: 0;
   display: block;
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
   line-height: 1;
   opacity: 0.35;
   color: var(--black);
-  white-space: nowrap;
+}
+.hero-est {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+.hero-est-year {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
 }
 .hero-type-bottom {
   position: relative; z-index: 4;
