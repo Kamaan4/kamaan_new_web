@@ -11,16 +11,15 @@ export default function Hero() {
           <span>STRATEGIST</span>
         </div>
 
-        <div className="hero-left-rail">
-          <div className="hero-info">
-            <div className="hero-est">Islamabad, PK</div>
-            <div className="hero-est-year">Serving US / EU / Asia</div>
-          </div>
-          <div className="hero-year-block">
-            <div className="hero-est">EST.</div>
-            <div className="hero-est-year">2023</div>
-          </div>
-        </div>
+        <p className="hero-info">
+          Serving US / EU / Asia
+          <span className="hero-info-gap" aria-hidden="true">
+            {' '}
+            ·{' '}
+          </span>
+          Islamabad, PK
+        </p>
+        <p className="hero-year-block">EST. 2023</p>
 
         <div className="hero-name-right">
           <span className="hero-name-first">Aubi</span>

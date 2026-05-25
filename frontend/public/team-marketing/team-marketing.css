@@ -110,21 +110,46 @@ nav {
 }
 .hero-type-top span { color: var(--white); -webkit-text-stroke: 2px var(--blue); }
 .hero-info {
-  position: absolute; top: 50px; right: 40px;
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  bottom: auto;
+  left: auto;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  display: block;
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 11px; line-height: 1.7; color: var(--black); opacity: 0.5;
-  max-width: 180px; z-index: 3;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  opacity: 0.35;
+  color: var(--black);
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  transform: translateY(-50%) rotate(-90deg) scale(0.58);
+  transform-origin: right center;
+}
+.hero-info-gap {
+  display: inline-block;
+  padding: 0 1.35em;
 }
 .hero-year-block {
-  position: absolute; left: 40px; bottom: 200px; z-index: 3;
-}
-.hero-est {
-  font-family: 'IBM Plex Mono', monospace; font-size: 9px;
-  letter-spacing: 0.1em; opacity: 0.35; writing-mode: vertical-rl;
-}
-.hero-est-year {
-  font-family: 'IBM Plex Mono', monospace; font-size: 11px;
-  letter-spacing: 0.08em; opacity: 0.35; writing-mode: vertical-rl;
+  position: absolute;
+  left: 40px;
+  bottom: 200px;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  display: block;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  opacity: 0.35;
+  color: var(--black);
+  white-space: nowrap;
 }
 .hero-type-bottom {
   position: relative; z-index: 4;
@@ -679,20 +704,20 @@ footer {
     font-size: clamp(45px, 11.4vw, 91px);
   }
   .hero-info {
-    top: 50px; right: 16px;
-    display: flex; flex-direction: row; gap: 20px;
-    max-width: unset; text-align: unset;
+    top: 50%;
+    right: 16px;
+    bottom: auto;
+    left: auto;
+    font-size: 9px;
+    transform: translateY(-50%) rotate(-90deg) scale(0.52);
   }
-  .hero-info span {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    font-size: 9px; letter-spacing: 0.1em; opacity: 0.5;
-    line-height: 1;
+  .hero-year-block {
+    left: 20px;
+    bottom: 100px;
   }
   .hero-name-right { right: 20px; bottom: 84px; gap: 8px; }
   .hero-name-first { font-size: clamp(38px, 11vw, 70px); }
   .hero-name-last  { font-size: clamp(28px, 8vw, 52px); }
-  .hero-year-block { left: 20px; bottom: 100px; }
   .hero-btn { right: 20px; bottom: 20px; position: absolute; margin-top: 0; }
 
   /* Marquee */
