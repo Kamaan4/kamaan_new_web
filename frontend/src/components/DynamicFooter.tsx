@@ -33,7 +33,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           </a>
           <a
             className="dynamic-footer-card"
-            href="https://www.linkedin.com"
+            href="https://www.linkedin.com/company/kamaansolutions"
             target="_blank"
             rel="noopener noreferrer"
           >

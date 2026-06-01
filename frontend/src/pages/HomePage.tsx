@@ -227,7 +227,7 @@ const TRUSTED_FOUNDER_FAN_MEDIA: readonly TrustedFounderFanItem[] = [
   { kind: 'video', file: 'rev4.mp4', title: 'Review 4' },
   { kind: 'video', file: 'rev5.mp4', title: 'Review 5' },
   { kind: 'video', file: 'rev6.mp4', title: 'Review 6' },
-  { kind: 'video', file: 'rtc.mp4', title: 'RTC' },
+  { kind: 'video', file: 'rev7.mp4', title: 'Review 7' },
 ];
 
 type OrbitItem =
