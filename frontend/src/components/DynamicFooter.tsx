@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-
 export function DynamicFooter({ className = '' }: { className?: string }) {
   return (
     <section
@@ -42,12 +40,17 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
               ↗
             </span>
           </a>
-          <Link className="dynamic-footer-card" to="/contact">
+          <a
+            className="dynamic-footer-card"
+            href="https://calendly.com/kamaansolutions/new-meeting"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <span className="dynamic-footer-card__label">Book a meeting</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
               ↗
             </span>
-          </Link>
+          </a>
         </div>
         <div className="dynamic-footer-contact">
           <h3>Interested but don&apos;t know where to start?</h3>
