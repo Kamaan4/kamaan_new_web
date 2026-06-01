@@ -11,12 +11,15 @@
   --gray-mid: #7a7a7a;
   --gray-light: #c8c2b8;
   --accent-orange: #ff4d1c;
+  --wearable-heading: #bbac97;
   --card-dark: #2a2a2a;
   --card-medium: #888880;
   --card-light: #d4cfc6;
   --we-solve-pink: #fdeef4;
   --we-solve-card: #ffffff;
   --we-solve-expanded: #f0efe8;
+  /* Homepage full-bleed background (kamaanMainPage.ts setupLandingPageBackground). */
+  --landing-page-bg: var(--cream);
   /* Fixed site nav height — synced from JS (main.js) so pins sit below the bar, not under it. */
   --site-nav-height: 64px;
   --gsap-scroll-video-top-gap: 70px;
@@ -31,6 +34,31 @@ body {
   font-size: 16px;
   line-height: 1.5;
   overflow-x: hidden;
+}
+
+html[data-landing-page],
+html[data-landing-page] body,
+html[data-landing-page] #root {
+  background-color: var(--landing-page-bg, var(--cream));
+}
+
+/* Landing sections: no own fill — one page background shows through */
+html[data-landing-page] .hero,
+html[data-landing-page] .scroll-video-section,
+html[data-landing-page] .wearable-scroll-section,
+html[data-landing-page] .wearable-scroll-section .section__inner,
+html[data-landing-page] .work-see-more-spacer,
+html[data-landing-page] .see-more-section,
+html[data-landing-page] .see-more-stage,
+html[data-landing-page] .we-solve-trusted-band,
+html[data-landing-page] .we-solve-trusted-band .we-solve-section,
+html[data-landing-page] .we-solve-trusted-band .trusted-section,
+html[data-landing-page] .team-intro-section,
+html[data-landing-page] .team-intro-type-stack,
+html[data-landing-page] .cta-footer {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none;
 }
 
 /* --------------------------------------------
@@ -73,11 +101,24 @@ body.is-gsap-fullscreen-active:not(.case-study-page--case-ref) nav.site-nav {
 body.is-gsap-fullscreen-active {
   --site-nav-height: 0px;
   --gsap-scroll-video-top-gap: 0px;
+}
+
+/* Non-home routes: letterbox black during GSAP fullscreen pins. */
+html:not([data-landing-page]):has(body.is-gsap-fullscreen-active) {
+  background: #050505;
+}
+
+html:not([data-landing-page]) body.is-gsap-fullscreen-active {
   background: #050505 !important;
 }
 
-html:has(body.is-gsap-fullscreen-active) {
-  background: #050505;
+/* Homepage: always the single scrubbed camel/cream ↔ dark page background. */
+html[data-landing-page]:has(body.is-gsap-fullscreen-active) {
+  background-color: var(--landing-page-bg, var(--cream));
+}
+
+html[data-landing-page] body.is-gsap-fullscreen-active {
+  background-color: var(--landing-page-bg, var(--cream)) !important;
 }
 
 body.is-gsap-fullscreen-active .scroll-video-sticky {
@@ -927,7 +968,6 @@ html[data-kamaan-route="/team"] body {
 .scroll-video-section {
   position: relative;
   height: 240vh;
-  background: var(--cream);
   margin-top: clamp(16px, 2.5vh, 28px);
   z-index: 1;
 }
@@ -1000,15 +1040,16 @@ html[data-kamaan-route="/team"] body {
 .wearable-scroll-section {
   position: relative;
   height: 520vh;
-  background: #0d0c0b;
   --wearable-pad: clamp(16px, 3.125vw, 40px);
+  --wearable-surface: #0d0c0b;
 }
 
 .wearable-scroll-section .section__inner {
   position: relative;
+  /* z-index raised only while GSAP pin is active (see kamaanMainPage.ts) */
   height: 100vh;
   overflow: hidden;
-  background: radial-gradient(120% 80% at 50% 40%, #1f1c19 0%, #0d0c0b 55%);
+  background: transparent;
 }
 
 #wearable-copy {
@@ -1034,9 +1075,17 @@ html[data-kamaan-route="/team"] body {
 #wearable-title .split-line {
   display: block;
   line-height: 1.35;
-  color: #bbac97;
+  color: var(--wearable-heading, #bbac97);
   white-space: nowrap;
   font-size: clamp(46px, 13vw, 132px);
+}
+
+html[data-landing-bg-dark] #wearable-title .split-line {
+  color: var(--wearable-heading, #bbac97);
+}
+
+html[data-landing-page]:not([data-landing-bg-dark]) #wearable-title .split-line {
+  color: var(--black);
 }
 
 #wearable-copy.is-docked #wearable-title .split-line {
@@ -1071,11 +1120,14 @@ html[data-kamaan-route="/team"] body {
   z-index: 3;
   border-radius: clamp(14px, 2vw, 22px);
   overflow: hidden;
+  background: linear-gradient(160deg, #2a2623, #121110);
   box-shadow:
     0 40px 80px rgba(0, 0, 0, 0.45),
     inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  background: linear-gradient(160deg, #2a2623, #121110);
   will-change: transform, opacity;
+  transition:
+    background-color 0.55s ease,
+    box-shadow 0.55s ease;
 }
 
 #wearable-main::after {
@@ -1085,6 +1137,8 @@ html[data-kamaan-route="/team"] body {
   background: radial-gradient(60% 50% at 50% 35%, rgba(255, 237, 214, 0.08), transparent 70%);
   pointer-events: none;
   z-index: 1;
+  opacity: 1;
+  transition: opacity 0.55s ease;
 }
 
 #wearable-main-canvas {
@@ -1094,6 +1148,23 @@ html[data-kamaan-route="/team"] body {
   height: 100%;
   display: block;
   z-index: 0;
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+
+/* Once gallery / first image appears on the window — fade chrome so section bg shows through */
+#wearable-main.is-window-at-full {
+  background: transparent;
+  box-shadow: none;
+}
+
+#wearable-main.is-window-at-full::after {
+  opacity: 0;
+}
+
+#wearable-main.is-window-at-full #wearable-main-canvas {
+  opacity: 0;
 }
 
 #wearable-gallery-wrapper {
@@ -1103,6 +1174,7 @@ html[data-kamaan-route="/team"] body {
   opacity: 0;
   z-index: 2;
   will-change: opacity;
+  background: transparent;
 }
 
 #wearable-gallery-move-container {
@@ -1111,18 +1183,29 @@ html[data-kamaan-route="/team"] body {
   left: 0;
   display: flex;
   flex-direction: row;
-  align-items: stretch;
+  align-items: center;
   height: 100%;
   will-change: transform;
 }
 
 .wearable-gallery-item {
+  --tile-size: 120px;
   position: relative;
   flex-shrink: 0;
-  height: 100%;
+  width: var(--tile-size);
+  min-width: var(--tile-size);
+  flex-basis: var(--tile-size);
+  height: var(--tile-size);
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
   overflow: visible;
   z-index: 1;
   border-radius: clamp(10px, 1.5vw, 16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  contain: layout style;
 }
 
 .wearable-gallery-item.is-active {
@@ -1133,9 +1216,12 @@ html[data-kamaan-route="/team"] body {
   position: relative;
   width: 100%;
   height: 100%;
+  aspect-ratio: 1 / 1;
   transform-origin: center center;
-  will-change: transform, filter;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
   overflow: hidden;
+  box-sizing: border-box;
   background: linear-gradient(
     120deg,
     hsl(calc(20 + var(--i, 0) * 35), 28%, 22%),
@@ -1158,6 +1244,11 @@ html[data-kamaan-route="/team"] body {
   box-shadow:
     0 20px 50px rgba(0, 0, 0, 0.35),
     inset 0 0 0 1px rgba(255, 237, 214, 0.14);
+}
+
+html[data-landing-bg-dark] #wearable-main.is-slide-full .wearable-gallery-item.is-active .wearable-gallery-item-inner {
+  background: transparent;
+  box-shadow: none;
 }
 
 @media (max-width: 767.98px) {
@@ -1288,31 +1379,43 @@ html[data-kamaan-route="/team"] body {
   100% { transform: translateY(0); }
 }
 
+/* Empty scroll band between Our Work pin and See more orbit */
+.work-see-more-spacer {
+  --work-see-more-gap: clamp(24px, 4vh, 48px);
+  display: block;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: var(--work-see-more-gap);
+  min-height: 0;
+  max-height: var(--work-see-more-gap);
+  margin: 0;
+  padding: 0;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  background: transparent;
+}
+
 /* --------------------------------------------
    SEE MORE (spinning CTA) — orbit
 -------------------------------------------- */
 .see-more-section {
-  background: #000000 !important;
-  margin-top: 50px;
+  /* Thin gap is .work-see-more-spacer above — no full-viewport margin */
+  margin-top: 0;
   min-height: 100vh;
-  padding: 40px;
+  min-height: 100svh;
+  padding: clamp(52px, 11vh, 96px) clamp(20px, 3vw, 40px);
   scroll-margin-top: var(--site-nav-height);
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: clip;
+  overflow: visible;
   opacity: 1;
+  visibility: visible;
   transform: none;
-  transition: opacity 0.45s ease;
   position: relative;
-}
-
-.see-more-section::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #000000;
-  z-index: 0;
+  z-index: 2;
 }
 
 .see-more-stage {
@@ -1320,72 +1423,48 @@ html[data-kamaan-route="/team"] body {
   z-index: 1;
 }
 
-/* Avoid CSS transitions fighting GSAP during pinned wearable crossfade / scrub */
-.see-more-section.is-locked-by-wearable,
-.see-more-section.is-wearable-handoff {
-  transition: none;
-}
-
-/* Locked until wearable handoff — opacity controlled by GSAP during crossfade */
-.see-more-section.is-locked-by-wearable:not(.is-wearable-handoff) {
-  pointer-events: none;
-}
-
-/* Full-viewport crossfade target while scrolling out of wearable scene */
-.see-more-section.is-wearable-handoff {
-  position: fixed;
-  inset: 0;
-  z-index: 28;
-  margin: 0;
-  min-height: 100vh;
-  transform: none;
-  scroll-margin-top: 0;
-}
-
-.see-more-section.is-primed {
-  opacity: 1;
-  transform: none;
-}
-
 .see-more-stage {
   width: min(97vw, 1320px);
   height: min(92vh, 980px);
+  max-height: none;
   border-radius: 28px;
-  background: #000000;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  transition: background-color 0.6s ease;
-  will-change: width, height, border-radius;
+  overflow: visible;
   padding: clamp(16px, 4vw, 40px) clamp(16px, 3vw, 32px) clamp(20px, 4vh, 36px);
   gap: clamp(12px, 2vh, 24px);
 }
 
-.see-more-section.is-active .see-more-stage {
-  background: #000000;
-}
-
 .see-more-orbit {
   position: relative;
-  width: min(92vw, 820px);
+  width: min(94vw, 920px);
   aspect-ratio: 1/1;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
   min-height: 0;
+  max-height: min(86vh, 920px);
   margin: auto;
   isolation: isolate;
+  overflow: visible;
 }
 
 .orbit-track {
   position: absolute;
-  inset: 0;
+  inset: -20%;
   transform: rotate(0deg);
   will-change: transform;
   z-index: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.orbit-track > .orbit-card {
+  pointer-events: auto;
 }
 
 .orbit-card {
@@ -1500,10 +1579,22 @@ html[data-kamaan-route="/team"] body {
   line-height: 0.9;
   letter-spacing: -1.5px;
   transform-origin: center center;
-  transition:
-    transform 0.48s cubic-bezier(0.22, 1, 0.32, 1),
-    color 0.8s ease;
-  /* Legible on black and if a tile passes near the type — no filled circle behind. */
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.32, 1);
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 0 28px rgba(0, 0, 0, 0.95),
+    0 2px 14px rgba(0, 0, 0, 0.9),
+    0 4px 32px rgba(0, 0, 0, 0.75);
+}
+
+html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
+  color: var(--black);
+  text-shadow: none;
+}
+
+/* See more sits on the unified black work band — always light headline */
+.see-more-section .spinning-cta .center-text {
+  color: #f5f5f5;
   text-shadow:
     0 0 1px rgba(0, 0, 0, 1),
     0 0 28px rgba(0, 0, 0, 0.95),
@@ -1527,10 +1618,6 @@ html[data-kamaan-route="/team"] body {
   }
 }
 
-.see-more-section.is-active .spinning-cta .center-text {
-  color: #f5f5f5;
-}
-
 @keyframes orbit-rotate {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -1542,8 +1629,13 @@ html[data-kamaan-route="/team"] body {
 }
 
 /* --------------------------------------------
-   WE SOLVE
+   WE SOLVE + TRUST FOUNDERS (one post-work band)
 -------------------------------------------- */
+.we-solve-trusted-band {
+  position: relative;
+  z-index: 1;
+}
+
 .we-solve-section {
   --we-solve-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --we-solve-duration-panel: 1.15s;
@@ -1824,9 +1916,8 @@ html[data-kamaan-route="/team"] body {
 .trusted-section {
   position: relative;
   z-index: 1;
-  padding: clamp(88px, 10vw, 120px) clamp(20px, 4vw, 40px) clamp(96px, 11vw, 128px);
-  border-top: 1px solid rgba(0,0,0,0.08);
-  border-bottom: 1px solid rgba(0,0,0,0.08);
+  padding: clamp(48px, 6vw, 72px) clamp(20px, 4vw, 40px) clamp(96px, 11vw, 128px);
+  border: none;
   overflow: hidden;
 }
 
@@ -2076,9 +2167,8 @@ html[data-kamaan-route="/team"] body {
   --team-intro-bg: var(--we-solve-expanded, #f0efe8);
   position: relative;
   z-index: 2;
-  background: var(--team-intro-bg);
   padding: clamp(72px, 12vw, 130px) clamp(18px, 4vw, 44px);
-  border-bottom: 1px solid rgba(0,0,0,0.08);
+  border-bottom: none;
 }
 
 .team-intro-stage {
@@ -2098,7 +2188,6 @@ html[data-kamaan-route="/team"] body {
 .team-intro-type-stack {
   position: relative;
   z-index: 1;
-  background: var(--team-intro-bg);
   padding: clamp(20px, 3.5vw, 40px) clamp(22px, 4vw, 52px);
   margin: 0 auto;
   max-width: min(100%, 980px);
@@ -3006,9 +3095,22 @@ html[data-kamaan-route="/team"] body {
 }
 
 .bottom-nav-logo {
-  font-family: 'Playfair Display', serif;
-  font-size: 16px;
-  color: rgba(255,255,255,0.6);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
+  line-height: 0;
+}
+
+.bottom-nav-logo-img {
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: min(200px, 48vw);
+  object-fit: contain;
+  /* Same mark as header; inverted for dark footer bar */
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
 }
 
 .bottom-nav-links {
@@ -3031,8 +3133,8 @@ html[data-kamaan-route="/team"] body {
   border-top: 1px solid rgba(255,255,255,0.08);
 }
 
-.dynamic-footer + .bottom-nav .bottom-nav-logo {
-  color: color-mix(in srgb, var(--footer-text-color, #e9f1ea) 78%, transparent);
+.dynamic-footer + .bottom-nav .bottom-nav-logo-img {
+  opacity: 0.9;
 }
 
 .dynamic-footer + .bottom-nav .bottom-nav-links a {
@@ -4820,8 +4922,8 @@ a.services-v2-field-btn {
   .immersive-video-wrap { border-radius: 14px; }
   .immersive-chip { font-size: 10px; padding: 8px 12px; }
   .see-more-section {
-    margin-top: 36px;
-    min-height: 90vh;
+    margin-top: 0;
+    min-height: 100svh;
     padding: 24px;
   }
   .see-more-stage {
@@ -4834,6 +4936,10 @@ a.services-v2-field-btn {
 
 /* See more + wearable handoff — phones (tighter ring, legible “Our work”, calmer CTA) */
 @media (max-width: 640px) {
+  .work-see-more-spacer {
+    --work-see-more-gap: clamp(16px, 4vh, 44px);
+  }
+
   #wearable-copy {
     left: max(8px, env(safe-area-inset-left));
     right: auto;
@@ -4852,8 +4958,10 @@ a.services-v2-field-btn {
   }
 
   .see-more-section {
-    padding: 12px max(8px, env(safe-area-inset-left)) 12px max(8px, env(safe-area-inset-right));
-    overflow-x: clip;
+    margin-top: 0;
+    padding: clamp(40px, 10vh, 64px) max(8px, env(safe-area-inset-left))
+      clamp(40px, 10vh, 64px) max(8px, env(safe-area-inset-right));
+    overflow: visible;
   }
 
   .see-more-stage {
@@ -4864,12 +4972,19 @@ a.services-v2-field-btn {
     padding: 10px 8px 12px;
     gap: 8px;
     border-radius: clamp(14px, 4vw, 22px);
+    overflow: visible;
   }
 
   .see-more-orbit {
     width: 100%;
-    max-width: min(94vw, 360px);
+    max-width: min(96vw, 400px);
+    max-height: min(82vh, 400px);
     margin-inline: auto;
+    overflow: visible;
+  }
+
+  .orbit-track {
+    inset: -22%;
   }
 
   .see-more-orbit--client-logos .orbit-card {

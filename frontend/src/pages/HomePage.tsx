@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type WorksProject } from '@/lib/api';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
+import { SiteCta } from '@/components/SiteCta';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 
 const ORBIT_CARD_COUNT = 10;
@@ -563,7 +564,13 @@ export function HomePage() {
         </div>
       </section>
 
-      <div className="see-more-section">
+      <section
+        className="work-see-more-spacer"
+        aria-hidden="true"
+        data-work-see-more-gap
+      />
+
+      <section className="see-more-section" aria-label="See more work">
         <div className="see-more-stage">
           <div
             className={
@@ -627,43 +634,45 @@ export function HomePage() {
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <WeSolveSection />
+      <div className="we-solve-trusted-band">
+        <WeSolveSection />
 
-      <section className="trusted-section">
-        <div className="trusted-layout">
-          <div className="trusted-copy reveal">
-            <h2 className="trusted-title" id="trusted-founders-title">
-              Trust by Founders
-            </h2>
-            <p className="trusted-stat">
-              <span className="founders-count" id="trusted-founders-stat">
-                +40 founders
-              </span>
-            </p>
-          </div>
-          <div className="trusted-cards-wrap" aria-label="Founder stories">
-            <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
-              {TRUSTED_FOUNDER_FAN_MEDIA.map((item, i) => (
-                <div key={`trusted-founder-${i}`} className="stacked-card social-fan__card" role="listitem" tabIndex={0}>
-                  {item.kind === 'video' ? (
-                    <TrustedFounderFanVideo file={item.file} title={item.title} />
-                  ) : (
-                    <img
-                      className="stacked-card-video"
-                      src={item.src}
-                      alt={item.alt}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  )}
-                </div>
-              ))}
+        <section className="trusted-section">
+          <div className="trusted-layout">
+            <div className="trusted-copy reveal">
+              <h2 className="trusted-title" id="trusted-founders-title">
+                Trust by Founders
+              </h2>
+              <p className="trusted-stat">
+                <span className="founders-count" id="trusted-founders-stat">
+                  +40 founders
+                </span>
+              </p>
+            </div>
+            <div className="trusted-cards-wrap" aria-label="Founder stories">
+              <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
+                {TRUSTED_FOUNDER_FAN_MEDIA.map((item, i) => (
+                  <div key={`trusted-founder-${i}`} className="stacked-card social-fan__card" role="listitem" tabIndex={0}>
+                    {item.kind === 'video' ? (
+                      <TrustedFounderFanVideo file={item.file} title={item.title} />
+                    ) : (
+                      <img
+                        className="stacked-card-video"
+                        src={item.src}
+                        alt={item.alt}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section
         className="team-intro-section"
@@ -706,6 +715,8 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      <SiteCta />
     </>
   );
 }

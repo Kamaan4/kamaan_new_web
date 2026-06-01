@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom';
+import { SiteLogoLink } from '@/components/SiteLogoLink';
 
 export function BottomNav() {
   return (
     <div className="bottom-nav">
-      <Link to="/" className="bottom-nav-logo">
-        Kamaan
-      </Link>
+      <SiteLogoLink className="bottom-nav-logo" imgClassName="bottom-nav-logo-img" />
       <ul className="bottom-nav-links">
         <li>
           <Link to="/works">Works</Link>

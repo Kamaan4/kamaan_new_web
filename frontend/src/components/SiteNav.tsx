@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
+import { SiteLogoLink } from '@/components/SiteLogoLink';
 
 export function SiteNav() {
   const { pathname } = useLocation();
@@ -81,9 +82,7 @@ export function SiteNav() {
       </div>
 
       <div className="site-nav-inner">
-        <Link to="/" className="nav-logo" onClick={close} aria-label="Kamaan home">
-          <img src="/media/logo.png" alt="" className="nav-logo-img" width={150} height={40} />
-        </Link>
+        <SiteLogoLink onClick={close} />
 
         <button
           type="button"
