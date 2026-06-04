@@ -2437,7 +2437,7 @@ export function initKamaanMainPage(): () => void {
           scale: 1,
           transformOrigin: '50% 50%',
           left: '50%',
-          top: '54%',
+          top: wearableIntroCenterTop(),
           xPercent: -50,
           yPercent: -50,
           width: w,
@@ -2559,11 +2559,25 @@ export function initKamaanMainPage(): () => void {
       const pad = () =>
         getComputedStyle(wearableSection).getPropertyValue('--wearable-pad').trim() || '24px';
 
+      /** Mobile: pin when the 100vh stage is centered — keeps gallery in view (not top/bottom). */
+      const wearableSceneScrollTrigger = () => (isWearableMobile() ? inner : wearableSection);
+      const wearableSceneScrollStart = () =>
+        isWearableMobile()
+          ? 'center center'
+          : 'top top+=' + getSiteNavScrollTriggerInset();
+
       /** Space reserved for docked “Our work” heading above the gallery */
       const wearableGalleryTopChrome = () =>
-        isWearableMobile() ? 'clamp(108px, 16vh, 152px)' : 'clamp(112px, 18vh, 180px)';
+        isWearableMobile() ? 'clamp(76px, 12vh, 104px)' : 'clamp(112px, 18vh, 180px)';
+      const wearableMainDockTop = () => wearableGalleryTopChrome();
+      const wearableMainDockYPercent = () => 0;
+      const wearableMainDockHeight = () =>
+        isWearableMobile()
+          ? `calc(100vh - ${wearableGalleryTopChrome()} - ${wearableMainBottomInset()} - ${pad()})`
+          : `calc(100% - ${wearableGalleryTopChrome()} - 2 * ${pad()} - ${wearableMainBottomInset()})`;
       const wearableMainBottomInset = () =>
-        isWearableMobile() ? 'clamp(10px, 2vh, 24px)' : 'clamp(18px, 3.8vh, 48px)';
+        isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 3.8vh, 48px)';
+      const wearableIntroCenterTop = () => (isWearableMobile() ? '58%' : '54%');
       const wearableDockCopyTop = () =>
         isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 4vh, 56px)';
       const wearableDockCopyScale = () => (isWearableMobile() ? 1 : 0.52);
@@ -2601,7 +2615,7 @@ export function initKamaanMainPage(): () => void {
         scale: 0.55,
         transformOrigin: '50% 50%',
         left: '50%',
-        top: '54%',
+        top: wearableIntroCenterTop(),
         xPercent: -50,
         yPercent: -50,
         width: introW,
@@ -2636,15 +2650,15 @@ export function initKamaanMainPage(): () => void {
         defaults: { ease: 'none' },
         scrollTrigger: {
           id: 'wearableScene',
-          trigger: wearableSection,
-          start: () => 'top top+=' + getSiteNavScrollTriggerInset(),
+          trigger: wearableSceneScrollTrigger(),
+          start: () => wearableSceneScrollStart(),
           // End pin as See more enters (thin .work-see-more-spacer is the only gap above it).
           endTrigger: seeMoreHandoffEl || wearableSection,
           end: seeMoreHandoffEl ? 'top bottom' : '+=520%',
           scrub: 0.45,
           pin: inner,
           pinSpacing: false,
-          anticipatePin: 1,
+          anticipatePin: isWearableMobile() ? 0 : 1,
           invalidateOnRefresh: true,
           onEnter() {
             setWearablePinStacking(true);
@@ -2743,12 +2757,11 @@ export function initKamaanMainPage(): () => void {
         mainEl,
         {
           left: () => pad(),
-          top: () => wearableGalleryTopChrome(),
+          top: () => wearableMainDockTop(),
           xPercent: 0,
-          yPercent: 0,
+          yPercent: () => wearableMainDockYPercent(),
           width: () => `calc(100% - 2 * ${pad()})`,
-          height: () =>
-            `calc(100% - ${wearableGalleryTopChrome()} - 2 * ${pad()} - ${wearableMainBottomInset()})`,
+          height: () => wearableMainDockHeight(),
           scale: 1,
           duration: 0.26,
           ease: 'power2.inOut'
