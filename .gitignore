@@ -52,3 +52,5 @@ data/reels/
 data reels/
 
 # Repo-root media/ is tracked (served at /media/ in dev and production).
+# Large 120fps showreel — not in git (deploy via server/CDN if needed)
+media/showreel-120fps.mp4
