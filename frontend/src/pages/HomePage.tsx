@@ -266,8 +266,11 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
     }));
   const out: OrbitItem[] = [...fromApi];
   let wi = 0;
+  const wearableGalleryUrl = (slide: (typeof WEARABLE_GALLERY_IMAGES)[number]) =>
+    typeof slide === 'string' ? slide : slide.src;
+
   while (out.length < ORBIT_CARD_COUNT && wi < WEARABLE_GALLERY_IMAGES.length) {
-    const url = WEARABLE_GALLERY_IMAGES[wi];
+    const url = wearableGalleryUrl(WEARABLE_GALLERY_IMAGES[wi]);
     wi += 1;
     out.push({ key: `fallback-${wi}`, kind: 'fallback', url });
   }
@@ -276,7 +279,7 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
     out.push({
       key: `fallback-pad-${w}`,
       kind: 'fallback',
-      url: WEARABLE_GALLERY_IMAGES[w % WEARABLE_GALLERY_IMAGES.length],
+      url: wearableGalleryUrl(WEARABLE_GALLERY_IMAGES[w % WEARABLE_GALLERY_IMAGES.length]),
     });
     w += 1;
   }
@@ -547,17 +550,24 @@ export function HomePage() {
             <canvas id="wearable-main-canvas" width={850} height={1100} aria-hidden="true" />
             <div id="wearable-gallery-wrapper">
               <div id="wearable-gallery-move-container">
-                {WEARABLE_GALLERY_IMAGES.map((src, i) => (
+                {WEARABLE_GALLERY_IMAGES.map((slide, i) => {
+                  const src = typeof slide === 'string' ? slide : slide.src;
+                  const alt =
+                    typeof slide === 'string'
+                      ? `Our work gallery image ${i + 1}`
+                      : slide.alt;
+                  return (
                   <div
                     key={src}
                     className="wearable-gallery-item"
                     style={{ '--i': String(i) } as CSSProperties}
                   >
                     <div className="wearable-gallery-item-inner">
-                      <img src={src} alt={`Wearable demo gallery image ${i + 1}`} loading="lazy" decoding="async" />
+                      <img src={src} alt={alt} loading="lazy" decoding="async" />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -635,6 +645,12 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      <section
+        className="see-more-we-solve-spacer"
+        aria-hidden="true"
+        data-see-more-we-solve-handoff
+      />
 
       <div className="we-solve-trusted-band">
         <WeSolveSection />

@@ -48,6 +48,7 @@ html[data-landing-page] .scroll-video-section,
 html[data-landing-page] .wearable-scroll-section,
 html[data-landing-page] .wearable-scroll-section .section__inner,
 html[data-landing-page] .work-see-more-spacer,
+html[data-landing-page] .see-more-we-solve-spacer,
 html[data-landing-page] .see-more-section,
 html[data-landing-page] .see-more-stage,
 html[data-landing-page] .we-solve-trusted-band,
@@ -1159,6 +1160,10 @@ html[data-landing-page]:not([data-landing-bg-dark]) #wearable-title .split-line 
   box-shadow: none;
 }
 
+#wearable-main.is-slide-full {
+  overflow: visible;
+}
+
 #wearable-main.is-window-at-full::after {
   opacity: 0;
 }
@@ -1170,7 +1175,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) #wearable-title .split-line 
 #wearable-gallery-wrapper {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: visible;
   opacity: 0;
   z-index: 2;
   will-change: opacity;
@@ -1209,7 +1214,11 @@ html[data-landing-page]:not([data-landing-bg-dark]) #wearable-title .split-line 
 }
 
 .wearable-gallery-item.is-active {
-  z-index: 5;
+  z-index: 8;
+}
+
+#wearable-main.is-slide-full .wearable-gallery-item.is-active {
+  z-index: 12;
 }
 
 .wearable-gallery-item-inner {
@@ -1392,6 +1401,24 @@ html[data-landing-bg-dark] #wearable-main.is-slide-full .wearable-gallery-item.i
   padding: 0;
   position: relative;
   z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* Handoff stripe: See more (dark) ↔ We solve (cream) — drives page bg on scroll-up */
+.see-more-we-solve-spacer {
+  --see-more-we-solve-gap: clamp(20px, 3.5vh, 40px);
+  display: block;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: var(--see-more-we-solve-gap);
+  min-height: 0;
+  max-height: var(--see-more-we-solve-gap);
+  margin: 0;
+  padding: 0;
+  position: relative;
+  z-index: 2;
   pointer-events: none;
   overflow: hidden;
   background: transparent;
@@ -4938,6 +4965,10 @@ a.services-v2-field-btn {
 @media (max-width: 640px) {
   .work-see-more-spacer {
     --work-see-more-gap: clamp(16px, 4vh, 44px);
+  }
+
+  .see-more-we-solve-spacer {
+    --see-more-we-solve-gap: clamp(16px, 3vh, 32px);
   }
 
   #wearable-copy {

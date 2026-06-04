@@ -59,13 +59,17 @@ function setupLandingPageBackground() {
 
   const viewportCover = (r, vh) => visibleHeightInViewport(r, vh) / Math.max(vh, 1);
 
-  /** 0 = cream, 1 = dark — as Our Work enters from below (before pin). */
+  /** 0 = cream, 1 = dark — as Our Work enters (from showreel below or See more above). */
   const getWearableDarkBlend = (vh) => {
     const wearable =
       document.querySelector('#wearable') || document.querySelector('.wearable-scroll-section');
     if (!wearable) return 0;
     const r = wearable.getBoundingClientRect();
     if (r.bottom <= 0 || r.top >= vh) return 0;
+
+    // Scroll up from See more: Our Work enters from the top — stay black immediately.
+    if (r.top < vh * 0.35) return 1;
+
     const blendStart = vh * 0.92;
     const blendEnd = vh * 0.22;
     if (r.top >= blendStart) return 0;
@@ -73,7 +77,145 @@ function setupLandingPageBackground() {
     return 1 - (r.top - blendEnd) / (blendStart - blendEnd);
   };
 
+  /** Team intro band — cream page bg (scroll up from CTA). */
+  const isTeamIntroPageBgDominant = (vh) => {
+    const team = document.querySelector('.team-intro-section');
+    if (!team) return false;
+    const tr = team.getBoundingClientRect();
+    if (tr.bottom <= 0 || tr.top >= vh) return false;
+
+    const teamVis = visibleHeightInViewport(team, vh) / vh;
+    const cta = getCtaContentRect();
+    let ctaVis = 0;
+    if (cta && cta.bottom > 0 && cta.top < vh) {
+      ctaVis =
+        Math.max(0, Math.min(cta.bottom, vh) - Math.max(cta.top, 0)) / vh;
+    }
+
+    const eyebrow =
+      document.querySelector('#team-intro-eyebrow') ||
+      document.querySelector('.team-intro-eyebrow');
+    if (eyebrow) {
+      const er = eyebrow.getBoundingClientRect();
+      if (er.bottom > 0 && er.top < vh * 0.48) return true;
+    }
+
+    if (tr.top < vh * 0.58 && teamVis >= ctaVis + 0.06) return true;
+    return teamVis >= 0.32 && tr.top < vh * 0.7;
+  };
+
+  /** Scrolling up from CTA — team intro above should go cream, not a dark/cream mix. */
+  const isLeavingCtaTowardTeamIntro = (vh) => {
+    const team = document.querySelector('.team-intro-section');
+    const cta = getCtaContentRect();
+    if (!team || !cta) return false;
+    const tr = team.getBoundingClientRect();
+    if (tr.bottom <= 0 || tr.top >= vh) return false;
+    if (cta.bottom <= 0) return false;
+
+    if (tr.top < vh * 0.55 && cta.top > vh * 0.42) return true;
+    if (cta.top > vh * 0.58 && tr.bottom > vh * 0.15) return true;
+
+    return false;
+  };
+
+  /** CTA band ("Interfaces people love…") — page bg should be black when this block is in view. */
+  const isCtaPageBgDominant = (vh) => {
+    if (isTeamIntroPageBgDominant(vh) || isLeavingCtaTowardTeamIntro(vh)) return false;
+
+    const r = getCtaContentRect();
+    if (!r) return false;
+    if (r.bottom <= 0 || r.top >= vh) return false;
+
+    const visible = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+    const midY = (r.top + r.bottom) * 0.5;
+    const visibleRatio = visible / Math.max(r.bottom - r.top, 1);
+
+    if (midY > vh * 0.2 && midY < vh * 0.88 && visibleRatio >= 0.38) return true;
+    if (visible >= vh * 0.22 && r.top < vh * 0.72) return true;
+
+    return getCtaFooterPageBlend(vh) >= 0.45;
+  };
+
+  const getWeSolveSectionMetrics = (vh) => {
+    const section = document.querySelector('.we-solve-section');
+    if (!section) return { cover: 0, top: Infinity, inView: false };
+    const r = section.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= vh) return { cover: 0, top: r.top, inView: false };
+    return {
+      cover: visibleHeightInViewport(section, vh) / vh,
+      top: r.top,
+      inView: true
+    };
+  };
+
+  /** We solve + Trust band should use cream page bg (wins over See more / Our Work black corridor). */
+  const isWeSolvePageBgDominant = (vh) => {
+    if (isCtaPageBgDominant(vh)) return false;
+
+    const cta = getCtaContentRect();
+    if (cta && cta.top < vh * 0.9 && cta.bottom > vh * 0.08) return false;
+
+    const { cover, top, inView } = getWeSolveSectionMetrics(vh);
+    if (inView && cover >= 0.24 && top < vh * 0.78) return true;
+
+    const title = document.querySelector('#we-solve-title');
+    const band =
+      document.querySelector('.we-solve-trusted-band') || document.querySelector('.we-solve-section');
+    if (!band) return false;
+    const br = band.getBoundingClientRect();
+    if (br.bottom <= 0 || br.top >= vh) return false;
+
+    if (title) {
+      const tr = title.getBoundingClientRect();
+      if (tr.bottom > 0 && tr.top < vh * 0.52) return true;
+    }
+
+    return getWeSolveCreamBlend(vh) >= 0.42;
+  };
+
+  /** See more and Our Work share one black band — no cream flash between them. */
+  const isInSeeMoreWearableCorridor = (vh) => {
+    if (isWeSolvePageBgDominant(vh)) return false;
+
+    const spacer = document.querySelector('.work-see-more-spacer');
+    if (spacer) {
+      const r = spacer.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < vh) return true;
+    }
+
+    const seeMore = document.querySelector('.see-more-section');
+    const wearable =
+      document.querySelector('.wearable-scroll-section') || document.querySelector('#wearable');
+    if (!seeMore || !wearable) return false;
+
+    const sr = seeMore.getBoundingClientRect();
+    const wr = wearable.getBoundingClientRect();
+    const seeIn = sr.bottom > 0 && sr.top < vh;
+    const wearIn = wr.bottom > 0 && wr.top < vh;
+
+    if (seeIn && wearIn) return true;
+
+    // Scroll up: See more leaving bottom, Our Work entering from top.
+    if (seeIn && !wearIn && sr.top > vh * 0.35) return true;
+    if (wearIn && !seeIn && wr.top < vh * 0.55) return true;
+
+    if (sr.bottom > 0 && sr.bottom < vh * 0.4 && wr.top < vh * 0.5 && wr.bottom > 0) return true;
+
+    return false;
+  };
+
+  const isWeSolveBandInView = (vh) => {
+    const weSolve =
+      document.querySelector('.we-solve-section') || document.querySelector('.we-solve-trusted-band');
+    if (!weSolve) return false;
+    const r = weSolve.getBoundingClientRect();
+    return r.bottom > vh * 0.12 && r.top < vh * 0.92;
+  };
+
   const isInUnifiedWorkBand = (vh) => {
+    if (isWeSolvePageBgDominant(vh)) return false;
+
     const scrollVideoSt = ScrollTrigger.getById('homeScrollVideo');
     if (scrollVideoSt?.isActive) return false;
 
@@ -90,21 +232,128 @@ function setupLandingPageBackground() {
     if (seeMore) {
       const r = seeMore.getBoundingClientRect();
       const cover = viewportCover(r, vh);
-      if (cover >= 0.14 && r.top < vh * 0.82) return true;
+      if (cover >= 0.14 && r.top < vh * 0.82) {
+        const title = document.querySelector('#we-solve-title');
+        if (title) {
+          const tr = title.getBoundingClientRect();
+          if (tr.bottom > 0 && tr.top < vh * 0.34) return false;
+        }
+        return true;
+      }
     }
 
     return false;
   };
 
+  /**
+   * 0 = cream, 1 = dark — only when See more fills the viewport more than We solve.
+   * (Avoids black bg while "We solve" title is still at the top.)
+   */
+  const getSeeMoreDominanceBlend = (vh) => {
+    const seeMore = document.querySelector('.see-more-section');
+    if (!seeMore) return 0;
+    const sm = seeMore.getBoundingClientRect();
+    if (sm.bottom <= 0 || sm.top >= vh) return 0;
+
+    const seeVis = visibleHeightInViewport(seeMore, vh);
+    const seeCover = seeVis / vh;
+
+    const weBand =
+      document.querySelector('.we-solve-trusted-band') ||
+      document.querySelector('.we-solve-section');
+    let weVis = 0;
+    if (weBand) {
+      const wm = weBand.getBoundingClientRect();
+      if (wm.bottom > 0 && wm.top < vh) weVis = visibleHeightInViewport(weBand, vh);
+    }
+    const weCover = weVis / vh;
+
+    if (seeCover < 0.1) return 0;
+
+    const title = document.querySelector('#we-solve-title');
+    if (title) {
+      const tr = title.getBoundingClientRect();
+      if (tr.bottom > 0 && tr.top < vh * 0.32 && seeCover < weCover + 0.08) return 0;
+    }
+
+    if (seeCover >= 0.4 && seeCover >= weCover + 0.05) return 1;
+    if (seeVis >= weVis + vh * 0.14 && seeCover >= 0.3) return 1;
+
+    if (seeCover <= weCover - 0.03) return 0;
+
+    const t = (seeCover - Math.max(0, weCover - 0.04)) / 0.34;
+    return Math.min(1, Math.max(0, t));
+  };
+
+  /** Scroll down from We solve into See more — black (not while entering We solve from below). */
+  const isLeavingWeSolveTowardSeeMore = (vh) => {
+    const we = getWeSolveSectionMetrics(vh);
+    if (we.inView && we.cover >= 0.2 && we.top < vh * 0.58) return false;
+
+    const seeMore = document.querySelector('.see-more-section');
+    const weBand = document.querySelector('.we-solve-trusted-band');
+    if (!seeMore || !weBand) return false;
+    const sm = seeMore.getBoundingClientRect();
+    const wm = weBand.getBoundingClientRect();
+    if (sm.bottom <= 0 || sm.top >= vh) return false;
+
+    const seeVis = visibleHeightInViewport(seeMore, vh) / vh;
+    if (seeVis < 0.12) return false;
+
+    if (sm.top > vh * 0.32 && wm.top > vh * 0.22 && seeVis >= 0.14) return true;
+
+    const seeMid = (sm.top + sm.bottom) * 0.5;
+    const weMid = (wm.top + wm.bottom) * 0.5;
+    if (seeMid > weMid + vh * 0.06 && seeVis >= 0.2) return true;
+
+    return false;
+  };
+
+  /** See more orbit band — full black page bg (no taupe lerp while scrolling up into it). */
+  const isSeeMorePageBgDominant = (vh) => {
+    if (isWeSolvePageBgDominant(vh)) return false;
+
+    const seeMore = document.querySelector('.see-more-section');
+    if (!seeMore) return false;
+    const sm = seeMore.getBoundingClientRect();
+    if (sm.bottom <= 0 || sm.top >= vh) return false;
+
+    const seeVis = visibleHeightInViewport(seeMore, vh) / vh;
+    const midY = (sm.top + sm.bottom) * 0.5;
+
+    const stage = document.querySelector('.see-more-stage');
+    if (stage) {
+      const st = stage.getBoundingClientRect();
+      const stageMid = (st.top + st.bottom) * 0.5;
+      if (stageMid > vh * 0.14 && stageMid < vh * 0.86 && seeVis >= 0.26) return true;
+    }
+
+    if (midY > vh * 0.12 && midY < vh * 0.88 && seeVis >= 0.32) return true;
+
+    return getSeeMoreDominanceBlend(vh) >= 0.48;
+  };
+
+  /** We solve headline still anchored at top — page stays cream until See more takes over. */
+  const isWeSolveHoldingCream = (vh) => {
+    if (isSeeMorePageBgDominant(vh) || isLeavingWeSolveTowardSeeMore(vh)) return false;
+
+    const title = document.querySelector('#we-solve-title');
+    if (!title) return false;
+    const tr = title.getBoundingClientRect();
+    if (tr.bottom <= 0 || tr.top >= vh) return false;
+    if (tr.top >= vh * 0.4) return false;
+    return getSeeMoreDominanceBlend(vh) < 0.28;
+  };
+
   /** 0 = dark (work band), 1 = cream — when We solve title crosses mid-viewport. */
   const getWeSolveCreamBlend = (vh) => {
-    const weSolve =
-      document.querySelector('#we-solve-title') || document.querySelector('.we-solve-section');
+    const title = document.querySelector('#we-solve-title');
+    const weSolve = title || document.querySelector('.we-solve-section');
     if (!weSolve) return 0;
     const r = weSolve.getBoundingClientRect();
     if (r.bottom <= 0 || r.top >= vh) return 0;
     const mid = vh * 0.5;
-    const blendStart = vh * 0.72;
+    const blendStart = vh * 0.88;
     if (r.top <= mid) return 1;
     if (r.top >= blendStart) return 0;
     return 1 - (r.top - mid) / (blendStart - mid);
@@ -158,15 +407,15 @@ function setupLandingPageBackground() {
     const visibleRatio = visible / contentH;
     const midY = (r.top + r.bottom) * 0.5;
 
-    if (midY > vh * 0.28 && midY < vh * 0.78 && visibleRatio >= 0.62) return 1;
+    if (midY > vh * 0.2 && midY < vh * 0.85 && visibleRatio >= 0.42) return 1;
 
-    const blendStartTop = vh * 0.82;
-    const blendEndTop = vh * 0.4;
+    const blendStartTop = vh * 0.9;
+    const blendEndTop = vh * 0.45;
     if (r.top >= blendStartTop) return 0;
     if (r.top <= blendEndTop) return 1;
 
     const enterT = 1 - (r.top - blendEndTop) / (blendStartTop - blendEndTop);
-    const visibilityT = Math.min(1, visibleRatio / 0.58);
+    const visibilityT = Math.min(1, visibleRatio / 0.5);
     return Math.min(1, Math.max(enterT * 0.92, visibilityT * 0.85));
   };
 
@@ -185,19 +434,45 @@ function setupLandingPageBackground() {
 
     const ctaBlend = getCtaFooterPageBlend(vh);
 
-    if (isTeamIntroHoldingCream(vh) && ctaBlend < 0.04) {
+    if (isTeamIntroPageBgDominant(vh) || isLeavingCtaTowardTeamIntro(vh)) {
       targetRgb = CREAM.slice();
       return;
     }
 
-    if (ctaBlend >= 1) {
-      targetRgb = DARK.slice();
+    if (isCtaPageBgDominant(vh)) {
+      targetRgb = ctaBlend >= 1 ? DARK.slice() : lerpRgb(CREAM, DARK, ctaBlend);
       return;
     }
 
     const weSolveBlend = getWeSolveCreamBlend(vh);
-    if (weSolveBlend >= 1) {
-      targetRgb = CREAM.slice();
+    const weSolveMetrics = getWeSolveSectionMetrics(vh);
+
+    if (isWeSolvePageBgDominant(vh)) {
+      if (weSolveBlend > 0 && weSolveBlend < 1) {
+        targetRgb = lerpRgb(DARK, CREAM, weSolveBlend);
+      } else {
+        targetRgb = CREAM.slice();
+      }
+      return;
+    }
+
+    if (
+      weSolveMetrics.inView &&
+      weSolveMetrics.cover >= 0.18 &&
+      weSolveMetrics.top < vh * 0.82
+    ) {
+      const enterBlend = Math.min(1, weSolveMetrics.cover / 0.32);
+      targetRgb = lerpRgb(DARK, CREAM, Math.max(weSolveBlend, enterBlend));
+      return;
+    }
+
+    if (isSeeMorePageBgDominant(vh) || isLeavingWeSolveTowardSeeMore(vh)) {
+      targetRgb = DARK.slice();
+      return;
+    }
+
+    if (isInUnifiedWorkBand(vh) || isInSeeMoreWearableCorridor(vh)) {
+      targetRgb = DARK.slice();
       return;
     }
 
@@ -207,33 +482,50 @@ function setupLandingPageBackground() {
       return;
     }
 
-    if (isInUnifiedWorkBand(vh)) {
-      const weSolve =
-        document.querySelector('#we-solve-title') || document.querySelector('.we-solve-section');
-      const weSolveRect = weSolve?.getBoundingClientRect();
-      const weSolveInView =
-        Boolean(weSolveRect) && weSolveRect.bottom > 0 && weSolveRect.top < vh;
+    if (isTeamIntroHoldingCream(vh) && ctaBlend < 0.08) {
+      targetRgb = CREAM.slice();
+      return;
+    }
 
-      const seeMore = document.querySelector('.see-more-section');
-      if (seeMore) {
-        const r = seeMore.getBoundingClientRect();
-        const seeMoreCover = viewportCover(r, vh);
-        if (seeMoreCover >= 0.14) {
-          const seeMoreMid = (r.top + r.bottom) * 0.5;
-          const weSolveMid = weSolveRect
-            ? (weSolveRect.top + weSolveRect.bottom) * 0.5
-            : vh * 2;
-          if (seeMoreMid < weSolveMid - vh * 0.05) {
-            targetRgb = DARK.slice();
-            return;
-          }
-        }
-      }
+    if (ctaBlend > 0.12 && !isLeavingCtaTowardTeamIntro(vh)) {
+      targetRgb = ctaBlend >= 1 ? DARK.slice() : lerpRgb(CREAM, DARK, ctaBlend);
+      return;
+    }
 
-      if (!weSolveInView || weSolveBlend <= 0) {
+    const seeMoreDom = getSeeMoreDominanceBlend(vh);
+
+    if (isWeSolveHoldingCream(vh)) {
+      targetRgb = CREAM.slice();
+      return;
+    }
+
+    if (seeMoreDom >= 1) {
+      targetRgb = DARK.slice();
+      return;
+    }
+
+    if (seeMoreDom > 0) {
+      if (
+        isWeSolvePageBgDominant(vh) ||
+        (weSolveMetrics.inView && weSolveMetrics.cover >= 0.16)
+      ) {
+        targetRgb = lerpRgb(DARK, CREAM, Math.max(1 - seeMoreDom, weSolveBlend));
+      } else if (
+        isSeeMorePageBgDominant(vh) ||
+        isLeavingWeSolveTowardSeeMore(vh) ||
+        isInSeeMoreWearableCorridor(vh) ||
+        !isWeSolveBandInView(vh)
+      ) {
         targetRgb = DARK.slice();
-        return;
+      } else {
+        targetRgb = lerpRgb(CREAM, DARK, seeMoreDom);
       }
+      return;
+    }
+
+    if (weSolveBlend >= 1) {
+      targetRgb = CREAM.slice();
+      return;
     }
 
     if (weSolveBlend > 0) {
@@ -1881,7 +2173,7 @@ export function initKamaanMainPage(): () => void {
       galleryMove &&
       inner
     ) {
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const ctx = canvas.getContext('2d', { alpha: true });
 
       const splitLineToChars = (container, text, srLabel) => {
         container.textContent = '';
@@ -1927,11 +2219,20 @@ export function initKamaanMainPage(): () => void {
         });
       };
 
-      const drawCanvas = () => {
+      /** Cap DPR and bucket size so dock resize does not repaint every scroll frame. */
+      const canvasDrawDpr = () => Math.min(window.devicePixelRatio || 1, 1.25);
+      let canvasDrawKey = '';
+
+      const drawCanvas = (force = false) => {
         if (!ctx || mainEl?.classList.contains('is-window-at-full')) return;
         const rect = mainEl.getBoundingClientRect();
-        const w = Math.max(1, Math.floor(rect.width * window.devicePixelRatio));
-        const h = Math.max(1, Math.floor(rect.height * window.devicePixelRatio));
+        if (rect.width < 8 || rect.height < 8) return;
+        const dpr = canvasDrawDpr();
+        const w = Math.max(1, Math.round((rect.width * dpr) / 16) * 16);
+        const h = Math.max(1, Math.round((rect.height * dpr) / 16) * 16);
+        const key = `${w}x${h}`;
+        if (!force && key === canvasDrawKey) return;
+        canvasDrawKey = key;
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
           canvas.height = h;
@@ -1941,62 +2242,128 @@ export function initKamaanMainPage(): () => void {
         g.addColorStop(1, 'rgba(12,11,10,0.95)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
-        const id = ctx.getImageData(0, 0, w, h);
-        const d = id.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const n = (Math.random() - 0.5) * 10;
-          d[i] = Math.min(255, Math.max(0, d[i] + n));
-          d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + n));
-          d[i + 2] = Math.min(255, Math.max(0, d[i + 2] + n));
+        // Light grain at quarter resolution — avoids full-buffer getImageData per frame.
+        const gw = Math.max(1, Math.ceil(w / 4));
+        const gh = Math.max(1, Math.ceil(h / 4));
+        const grain = ctx.createImageData(gw, gh);
+        const gd = grain.data;
+        for (let i = 0; i < gd.length; i += 4) {
+          const n = (Math.random() - 0.5) * 18;
+          gd[i] = 128 + n;
+          gd[i + 1] = 128 + n;
+          gd[i + 2] = 128 + n;
+          gd[i + 3] = 22;
         }
-        ctx.putImageData(id, 0, 0);
+        const off = document.createElement('canvas');
+        off.width = gw;
+        off.height = gh;
+        const octx = off.getContext('2d');
+        if (!octx) return;
+        octx.putImageData(grain, 0, 0);
+        ctx.save();
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(off, 0, 0, gw, gh, 0, 0, w, h);
+        ctx.restore();
+      };
+
+      let canvasDrawRaf = 0;
+      const scheduleDrawCanvas = () => {
+        if (canvasDrawRaf) return;
+        canvasDrawRaf = requestAnimationFrame(() => {
+          canvasDrawRaf = 0;
+          drawCanvas();
+        });
       };
 
       const isWearableMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
 
       /** Transparent once gallery / first image fades in on top of the window. */
-      const syncWearableWindowChrome = () => {
+      const syncWearableWindowChrome = ({ repaint = false } = {}) => {
         const galleryVisible = parseFloat(getComputedStyle(galleryWrap).opacity) > 0.06;
         mainEl?.classList.toggle('is-window-at-full', galleryVisible);
-        if (!galleryVisible) drawCanvas();
+        if (!galleryVisible && repaint) scheduleDrawCanvas();
       };
 
       const galleryGapPx = () => {
         const ww = galleryWrap.clientWidth;
         if (ww < 16) return 10;
         return isWearableMobile()
-          ? Math.round(Math.min(12, Math.max(6, ww * 0.015)))
-          : Math.round(Math.min(14, Math.max(8, ww * 0.02)));
+          ? Math.round(Math.min(16, Math.max(10, ww * 0.02)))
+          : Math.round(Math.min(28, Math.max(16, ww * 0.03)));
       };
 
       const galleryMaxTilePx = () => {
         const w = galleryWrap.clientWidth;
         const h = galleryWrap.clientHeight;
         if (w < 16 || h < 16) return 120;
-        return Math.min(w, h) * 0.94;
+        return Math.min(w * 0.9, h * 0.98);
       };
 
       const galleryMinTilePx = (maxTile) => {
         const mobile = isWearableMobile();
-        return maxTile * (mobile ? 0.4 : 0.36);
+        return maxTile * (mobile ? 0.56 : 0.52);
       };
+
+      /** Single max scale for the centered slide (no second jump at is-slide-full). */
+      const galleryFocusMaxScale = (maxTile, minTile) => {
+        const ratio = maxTile / Math.max(minTile, 1);
+        return isWearableMobile() ? Math.min(ratio, 1.85) : Math.min(ratio, 2.08);
+      };
+
+      const wearableGalleryLayoutMin = () => (isWearableMobile() ? 72 : 120);
 
       const wearableIntroWindowSize = () => {
         const side = Math.min(window.innerWidth * 0.42, 280);
         return { w: side, h: side };
       };
 
+      let galleryLayoutReady = false;
+      let galleryScrollCacheKey = '';
+      let galleryScrollCache = { startX: 0, endX: 0 };
+      let lastGalleryWrapSizeKey = '';
+
+      const invalidateGalleryLayout = () => {
+        galleryLayoutReady = false;
+        galleryScrollCacheKey = '';
+        lastGalleryWrapSizeKey = '';
+      };
+
+      const galleryWrapSizeKey = () => {
+        const w = galleryWrap.clientWidth;
+        const h = galleryWrap.clientHeight;
+        return `${Math.round(w)}x${Math.round(h)}`;
+      };
+
+      /** Layout only after the docked window is large enough (avoids stacked slides after expand). */
+      const ensureGalleryStripLayout = () => {
+        const w = galleryWrap.clientWidth;
+        const h = galleryWrap.clientHeight;
+        const min = wearableGalleryLayoutMin();
+        if (w < min || h < min) return false;
+        const sizeKey = galleryWrapSizeKey();
+        if (!galleryLayoutReady || sizeKey !== lastGalleryWrapSizeKey) {
+          layoutGallerySlides();
+          lastGalleryWrapSizeKey = sizeKey;
+        }
+        return galleryLayoutReady;
+      };
+
       /** x offset so slide `index` is centered in the gallery viewport. */
       const galleryScrollXForSlideCenter = (index) => {
-        layoutGallerySlides();
+        if (!ensureGalleryStripLayout()) return null;
         const w = galleryWrap.clientWidth;
         if (w < 16) return null;
         const items = galleryMove.querySelectorAll('.wearable-gallery-item');
         const n = items.length;
         if (!n) return null;
         const clamped = Math.max(0, Math.min(index, n - 1));
-        const { minTile, pitch } = readGalleryTileMetrics();
-        const slideCenter = clamped * pitch + minTile * 0.5;
+        const gap = Number(galleryWrap.dataset.wearableGap) || galleryGapPx();
+        let slideCenter = 0;
+        for (let i = 0; i < clamped; i += 1) {
+          slideCenter += items[i].offsetWidth + gap;
+        }
+        slideCenter += items[clamped].offsetWidth * 0.5;
         return w * 0.5 - slideCenter;
       };
 
@@ -2034,11 +2401,20 @@ export function initKamaanMainPage(): () => void {
         return Math.min(1, (currentTime - start) / span);
       };
 
-      const syncGalleryStripScroll = (sceneProgress) => {
-        const w = galleryWrap.clientWidth;
-        if (w < 16) return;
+      const readGalleryScrollEndpoints = () => {
+        if (!ensureGalleryStripLayout()) return { startX: 0, endX: 0 };
+        const key = `${galleryWrapSizeKey()}|${galleryWrap.dataset.wearableMinTile || ''}`;
+        if (key === galleryScrollCacheKey) return galleryScrollCache;
         const startX = galleryScrollXForFirstCentered();
         const endX = galleryScrollXForLastCentered();
+        galleryScrollCacheKey = key;
+        galleryScrollCache = { startX, endX };
+        return galleryScrollCache;
+      };
+
+      const syncGalleryStripScroll = (sceneProgress) => {
+        if (!ensureGalleryStripLayout()) return;
+        const { startX, endX } = readGalleryScrollEndpoints();
         const t = galleryScrollProgressFromScene(sceneProgress);
         gsap.set(galleryMove, { x: gsap.utils.interpolate(startX, endX, t) });
       };
@@ -2090,6 +2466,9 @@ export function initKamaanMainPage(): () => void {
           el.style.flexBasis = tilePx;
           el.style.height = tilePx;
         });
+        galleryLayoutReady = true;
+        galleryScrollCacheKey = '';
+        lastGalleryWrapSizeKey = galleryWrapSizeKey();
       };
 
       const readGalleryTileMetrics = () => {
@@ -2097,7 +2476,7 @@ export function initKamaanMainPage(): () => void {
         const minTile = Number(galleryWrap.dataset.wearableMinTile) || galleryMinTilePx(maxTile);
         const gap = Number(galleryWrap.dataset.wearableGap) || galleryGapPx();
         const pitch = minTile + gap;
-        const maxScale = maxTile / Math.max(minTile, 1);
+        const maxScale = galleryFocusMaxScale(maxTile, minTile);
         return { maxTile, minTile, gap, pitch, maxScale };
       };
 
@@ -2116,29 +2495,26 @@ export function initKamaanMainPage(): () => void {
             item.classList.remove('is-active');
           });
           mainEl?.classList.remove('is-slide-full');
-          syncWearableWindowChrome();
+          syncWearableWindowChrome({ repaint: false });
           return;
         }
 
-        syncWearableWindowChrome();
+        syncWearableWindowChrome({ repaint: false });
 
-        if (!galleryWrap.dataset.wearableMinTile) layoutGallerySlides();
+        if (!ensureGalleryStripLayout()) return;
 
         const view = galleryWrap.getBoundingClientRect();
         if (view.width < 8) return;
         const centerX = view.left + view.width * 0.5;
-        const focusHalfWidth = isWearableMobile() ? view.width * 0.48 : view.width * 0.22;
-        const { minTile, pitch, maxScale } = readGalleryTileMetrics();
-        const moveXRaw = gsap.getProperty(galleryMove, 'x');
-        const moveX =
-          typeof moveXRaw === 'number' ? moveXRaw : parseFloat(String(moveXRaw ?? 0)) || 0;
-        const stripLeft = view.left + moveX;
+        const focusHalfWidth = isWearableMobile() ? view.width * 0.32 : view.width * 0.14;
+        const { maxScale } = readGalleryTileMetrics();
 
         let bestIdx = 0;
         let bestDist = Infinity;
 
         items.forEach((item, i) => {
-          const cx = stripLeft + i * pitch + minTile * 0.5;
+          const ir = item.getBoundingClientRect();
+          const cx = ir.left + ir.width * 0.5;
           const d = Math.abs(cx - centerX);
           if (d < bestDist) {
             bestDist = d;
@@ -2146,12 +2522,13 @@ export function initKamaanMainPage(): () => void {
           }
         });
 
-        const slideFullThreshold = isWearableMobile() ? 0.32 : 0.22;
-        const isSlideFull = bestDist < focusHalfWidth * slideFullThreshold;
+        /** Chrome-only — does not change scale (avoids a second size jump). */
+        const isSlideFull = bestDist < focusHalfWidth * (isWearableMobile() ? 0.1 : 0.08);
         mainEl?.classList.toggle('is-slide-full', isSlideFull);
 
         items.forEach((item, i) => {
-          const cx = stripLeft + i * pitch + minTile * 0.5;
+          const ir = item.getBoundingClientRect();
+          const cx = ir.left + ir.width * 0.5;
           const dist = Math.abs(cx - centerX);
           const itemInner = item.querySelector('.wearable-gallery-item-inner');
           if (!itemInner) return;
@@ -2159,15 +2536,24 @@ export function initKamaanMainPage(): () => void {
           const t = Math.min(1, dist / Math.max(focusHalfWidth, 1));
           const ease = t * t * t;
           const focus = 1 - ease;
-          const scale = 1 + (maxScale - 1) * focus;
+          const smoothFocus = focus * focus * (3 - 2 * focus);
+          const scale = 1 + (maxScale - 1) * smoothFocus;
 
-          const opacity = isWearableMobile() ? 1 - 0.5 * ease : 1 - 0.62 * ease;
+          const opacity =
+            i === bestIdx ? 1 : Math.max(0, 1 - (isWearableMobile() ? 0.68 : 0.78) * ease);
 
           itemInner.style.transform = `translate3d(0,0,0) scale(${scale.toFixed(4)})`;
-          itemInner.style.filter = focus > 0.92 ? 'none' : `brightness(${1.12 - 0.42 * ease})`;
           itemInner.style.opacity = String(opacity);
           item.classList.toggle('is-active', i === bestIdx);
         });
+      };
+
+      const refreshGalleryStripAtFullWindow = () => {
+        invalidateGalleryLayout();
+        if (!ensureGalleryStripLayout()) return;
+        const wearableSt = ScrollTrigger.getById('wearableScene');
+        if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
+        updateGallerySlideFocus();
       };
 
       const pad = () =>
@@ -2232,6 +2618,20 @@ export function initKamaanMainPage(): () => void {
         }
       };
 
+      let wearableSceneRaf = 0;
+      let wearableSceneProgress = 0;
+      const runWearableSceneFrame = () => {
+        wearableSceneRaf = 0;
+        syncGalleryStripScroll(wearableSceneProgress);
+        syncWearableWindowChrome({ repaint: false });
+        updateGallerySlideFocus();
+      };
+      const scheduleWearableSceneFrame = (progress) => {
+        wearableSceneProgress = progress;
+        if (wearableSceneRaf) return;
+        wearableSceneRaf = requestAnimationFrame(runWearableSceneFrame);
+      };
+
       const tl = gsap.timeline({
         defaults: { ease: 'none' },
         scrollTrigger: {
@@ -2241,7 +2641,7 @@ export function initKamaanMainPage(): () => void {
           // End pin as See more enters (thin .work-see-more-spacer is the only gap above it).
           endTrigger: seeMoreHandoffEl || wearableSection,
           end: seeMoreHandoffEl ? 'top bottom' : '+=520%',
-          scrub: 1.35,
+          scrub: 0.45,
           pin: inner,
           pinSpacing: false,
           anticipatePin: 1,
@@ -2249,19 +2649,21 @@ export function initKamaanMainPage(): () => void {
           onEnter() {
             setWearablePinStacking(true);
             setGsapFullscreenNavHidden('wearableScene', true);
-            layoutGallerySlides();
+            invalidateGalleryLayout();
+            canvasDrawKey = '';
             requestAnimationFrame(() => {
-              syncGalleryStripScroll(0);
-              updateGallerySlideFocus();
+              scheduleDrawCanvas();
+              refreshGalleryStripAtFullWindow();
             });
           },
           onEnterBack() {
             setWearablePinStacking(true);
             setGsapFullscreenNavHidden('wearableScene', true);
-            layoutGallerySlides();
+            invalidateGalleryLayout();
+            canvasDrawKey = '';
             requestAnimationFrame(() => {
-              syncGalleryStripScroll(0);
-              updateGallerySlideFocus();
+              scheduleDrawCanvas();
+              refreshGalleryStripAtFullWindow();
             });
           },
           onLeave() {
@@ -2277,9 +2679,7 @@ export function initKamaanMainPage(): () => void {
           onUpdate(self) {
             copyRoot.classList.toggle('is-docked', self.progress > 0.52);
             wearableSection.style.setProperty('--wearable-progress', String(self.progress.toFixed(4)));
-            syncGalleryStripScroll(self.progress);
-            syncWearableWindowChrome();
-            updateGallerySlideFocus();
+            scheduleWearableSceneFrame(self.progress);
           },
           onLeaveBack() {
             setWearablePinStacking(true);
@@ -2287,8 +2687,10 @@ export function initKamaanMainPage(): () => void {
             mainEl?.classList.remove('is-window-at-full', 'is-slide-full');
             gsap.set(inner, { autoAlpha: 1, clearProps: 'visibility' });
             applyWearableIntroWindow();
+            invalidateGalleryLayout();
             layoutGallerySlides();
-            syncWearableWindowChrome();
+            canvasDrawKey = '';
+            syncWearableWindowChrome({ repaint: true });
           },
         }
       });
@@ -2355,18 +2757,19 @@ export function initKamaanMainPage(): () => void {
       );
       /* Fade in after main window reaches full width so slide metrics match the viewport. */
       tl.to(galleryWrap, { opacity: 1, duration: 0.08 }, 'dock+=0.26');
+      tl.call(refreshGalleryStripAtFullWindow, null, 'dock+=0.26');
       tl.addLabel('gallerySlideStart', 'dock+=0.26');
       tl.to({}, { duration: galleryScrollTimelineDuration() }, 'gallerySlideStart');
       tl.addLabel('gallerySlideComplete', '>');
       tl.to({}, { duration: 0.28 });
 
-      drawCanvas();
+      drawCanvas(true);
       requestAnimationFrame(() => {
         layoutGallerySlides();
         ScrollTrigger.refresh();
         const wearableSt = ScrollTrigger.getById('wearableScene');
         if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
-        syncWearableWindowChrome();
+        syncWearableWindowChrome({ repaint: true });
         updateGallerySlideFocus();
         ensureSeeMoreVisible();
         setWearablePinStacking(Boolean(wearableSt?.isActive));
@@ -2379,13 +2782,20 @@ export function initKamaanMainPage(): () => void {
         }
       });
 
+      let wearableResizeRaf = 0;
       window.addEventListener('resize', () => {
-        layoutGallerySlides();
-        syncWearableWindowChrome();
-        const wearableSt = ScrollTrigger.getById('wearableScene');
-        if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
-        ScrollTrigger.refresh();
-        updateGallerySlideFocus();
+        if (wearableResizeRaf) return;
+        wearableResizeRaf = requestAnimationFrame(() => {
+          wearableResizeRaf = 0;
+          invalidateGalleryLayout();
+          layoutGallerySlides();
+          canvasDrawKey = '';
+          scheduleDrawCanvas();
+          const wearableSt = ScrollTrigger.getById('wearableScene');
+          if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
+          ScrollTrigger.refresh();
+          updateGallerySlideFocus();
+        });
       });
     }
   }
