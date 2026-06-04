@@ -16,6 +16,16 @@ gsap.registerPlugin(ScrollTrigger);
 /** Keep pinned nodes under their React parent so route changes don’t break React’s DOM teardown (removeChild errors). */
 ScrollTrigger.defaults({ pinReparent: false });
 
+/** ScrollTrigger / layout helpers must only call getBoundingClientRect on real DOM elements. */
+const isDomTarget = (el) =>
+  Boolean(
+    el &&
+      (el instanceof Element || el instanceof HTMLElement) &&
+      typeof el.getBoundingClientRect === 'function'
+  );
+
+const domRect = (el) => (isDomTarget(el) ? el.getBoundingClientRect() : null);
+
 const LANDING_PAGE_COLORS = {
   cream: '#f5f0e8',
   dark: '#0d0c0b'
@@ -53,7 +63,8 @@ function setupLandingPageBackground() {
   const DARK = hexToRgb(LANDING_PAGE_COLORS.dark);
 
   const visibleHeightInViewport = (node, vh) => {
-    const r = node.getBoundingClientRect();
+    const r = domRect(node);
+    if (!r) return 0;
     return Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
   };
 
@@ -64,7 +75,8 @@ function setupLandingPageBackground() {
     const wearable =
       document.querySelector('#wearable') || document.querySelector('.wearable-scroll-section');
     if (!wearable) return 0;
-    const r = wearable.getBoundingClientRect();
+    const r = domRect(wearable);
+    if (!r) return 0;
     if (r.bottom <= 0 || r.top >= vh) return 0;
 
     // Scroll up from See more: Our Work enters from the top — stay black immediately.
@@ -364,7 +376,7 @@ function setupLandingPageBackground() {
     const inner =
       document.getElementById('site-cta-content') ||
       document.querySelector('.cta-footer__inner');
-    if (inner) return inner.getBoundingClientRect();
+    if (inner) return domRect(inner);
 
     const cta = document.querySelector('.cta-footer');
     if (!cta) return null;
@@ -373,12 +385,14 @@ function setupLandingPageBackground() {
       cta.querySelector('p'),
       cta.querySelector('.footer-cta-btn')
     ].filter(Boolean);
-    if (!parts.length) return cta.getBoundingClientRect();
+    if (!parts.length) return domRect(cta);
 
     let top = Infinity;
     let bottom = -Infinity;
     parts.forEach((el) => {
-      const r = el.getBoundingClientRect();
+      if (!isDomTarget(el)) return;
+      const r = domRect(el);
+      if (!r) return;
       top = Math.min(top, r.top);
       bottom = Math.max(bottom, r.bottom);
     });
@@ -552,7 +566,6 @@ function setupLandingPageBackground() {
   };
 
   const landingBgTick = (_time, deltaTime) => {
-    measureTargetFromViewport();
     const dt = Math.min(Math.max(deltaTime || 0.016, 0.001), 0.05);
     const ease = 1 - Math.exp(-dt * 3.2);
     currentRgb = lerpRgb(currentRgb, targetRgb, ease);
@@ -570,10 +583,13 @@ function setupLandingPageBackground() {
   window.addEventListener('resize', onRefreshLandingBg);
   requestAnimationFrame(onRefreshLandingBg);
 
-  return () => {
-    gsap.ticker.remove(landingBgTick);
-    ScrollTrigger.removeEventListener('refresh', onRefreshLandingBg);
-    window.removeEventListener('resize', onRefreshLandingBg);
+  return {
+    measure: measureTargetFromViewport,
+    dispose: () => {
+      gsap.ticker.remove(landingBgTick);
+      ScrollTrigger.removeEventListener('refresh', onRefreshLandingBg);
+      window.removeEventListener('resize', onRefreshLandingBg);
+    }
   };
 }
 
@@ -674,16 +690,46 @@ export function initKamaanMainPage(): () => void {
   });
 
   lenisInstance.on('scroll', ScrollTrigger.update);
+
+  ScrollTrigger.scrollerProxy(document.documentElement, {
+    scrollTop(value) {
+      if (!lenisInstance) {
+        return arguments.length ? window.scrollTo(0, value) : window.scrollY;
+      }
+      if (arguments.length) {
+        lenisInstance.scrollTo(value, { immediate: true });
+      }
+      return lenisInstance.scroll;
+    }
+  });
+
+  ScrollTrigger.addEventListener('refresh', () => {
+    lenisInstance?.resize();
+  });
+
+  const bindAppScroll = (fn) => {
+    if (lenisInstance) lenisInstance.on('scroll', fn);
+    else window.addEventListener('scroll', fn, { passive: true });
+  };
+
+  const getAppScrollY = () => (lenisInstance ? lenisInstance.scroll : window.scrollY);
+
   /** Must be removed on dispose — otherwise React re-runs init and GSAP keeps calling raf on a destroyed Lenis. */
   const lenisGsapTick = (time) => {
     if (lenisInstance) lenisInstance.raf(time * 1000);
   };
   gsap.ticker.add(lenisGsapTick);
-  gsap.ticker.lagSmoothing(0);
 
   document.documentElement.classList.add('lenis');
 
-  disposeLandingPageBg = setupLandingPageBackground();
+  const landingPageBg = setupLandingPageBackground();
+  disposeLandingPageBg = landingPageBg.dispose;
+  bindAppScroll(landingPageBg.measure);
+
+  requestAnimationFrame(() => {
+    ScrollTrigger.refresh();
+    landingPageBg.measure();
+  });
 
   /** SPA: align native scroll with Lenis start so .reveal IO sees in-viewport content. */
   try {
@@ -759,7 +805,13 @@ export function initKamaanMainPage(): () => void {
   const featuredSticky = featuredRunway ? featuredRunway.querySelector('.featured-runway__sticky') : null;
   const featuredSection = document.querySelector('.featured');
   const featuredHeader = featuredSection ? featuredSection.querySelector('.featured__header') : null;
-  if (featuredSection && featuredHeader && gsap && ScrollTrigger && window.matchMedia('(min-width: 901px)').matches) {
+  if (
+    featuredSection &&
+    isDomTarget(featuredHeader) &&
+    gsap &&
+    ScrollTrigger &&
+    window.matchMedia('(min-width: 901px)').matches
+  ) {
     const resetFeaturedIntroState = () => {
       featuredSection.style.setProperty('--ft-progress', '0');
       featuredSection.style.setProperty('--ft-dock', '0');
@@ -1018,14 +1070,14 @@ export function initKamaanMainPage(): () => void {
   const dots = document.querySelectorAll('.sidebar-dot');
   const updateSidebarDots = () => {
     if (!sidebarAnchors.length) return;
-    const y = window.scrollY + window.innerHeight / 2;
+    const y = getAppScrollY() + window.innerHeight / 2;
     let activeIndex = 0;
     sidebarAnchors.forEach((anchor, i) => {
       if (anchor.offsetTop <= y) activeIndex = i;
     });
     dots.forEach((dot, i) => dot.classList.toggle('active', i === activeIndex));
   };
-  window.addEventListener('scroll', updateSidebarDots, { passive: true });
+  bindAppScroll(updateSidebarDots);
   updateSidebarDots();
 
   dots.forEach((dot, i) => {
@@ -1424,8 +1476,17 @@ export function initKamaanMainPage(): () => void {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (!orbit.classList.contains('is-forming')) return;
-          if (clientLogos) tweenSeeMoreClientCircleFormation(L2, finishFormation);
-          else tweenSeeMoreCardsOntoRing(L2, finishFormation);
+          const skipOrbitTween =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(max-width: 767.98px)').matches;
+          if (clientLogos && skipOrbitTween) {
+            placeSeeMoreCardsOnRing(L2, { animate: false });
+            finishFormation();
+          } else if (clientLogos) {
+            tweenSeeMoreClientCircleFormation(L2, finishFormation);
+          } else {
+            tweenSeeMoreCardsOntoRing(L2, finishFormation);
+          }
         });
       });
     })();
@@ -1534,29 +1595,38 @@ export function initKamaanMainPage(): () => void {
     seeMoreFormationIo?.disconnect();
     seeMoreFormationIo = null;
 
+    const seeMoreMobile =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 767.98px)').matches;
     seeMoreFormationIo = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (!entry?.isIntersecting || entry.intersectionRatio < 0.12) return;
+        const minRatio = seeMoreMobile ? 0.22 : 0.12;
+        if (!entry?.isIntersecting || entry.intersectionRatio < minRatio) return;
         ensureSeeMoreVisible();
         activateSeeMoreSection();
       },
-      { threshold: [0, 0.12, 0.28, 0.45], rootMargin: '0px 0px 4% 0px' }
+      {
+        threshold: [0, 0.12, 0.22, 0.28, 0.45],
+        rootMargin: seeMoreMobile ? '0px 0px -12% 0px' : '0px 0px 4% 0px',
+      }
     );
     seeMoreFormationIo.observe(seeMoreSectionEl);
     requestAnimationFrame(() => {
       ensureSeeMoreVisible();
       const r = seeMoreSectionEl.getBoundingClientRect();
-      if (r.top < window.innerHeight * 0.98 && r.bottom > 0) {
-        activateSeeMoreSection();
-      }
+      const vh = window.innerHeight;
+      const peekOk = seeMoreMobile
+        ? r.top < vh * 0.72 && r.bottom > vh * 0.14
+        : r.top < vh * 0.98 && r.bottom > 0;
+      if (peekOk) activateSeeMoreSection();
     });
 
     if (gsap && ScrollTrigger) {
       ScrollTrigger.create({
         id: 'seeMoreInView',
         trigger: seeMoreSectionEl,
-        start: 'top 88%',
+        start: seeMoreMobile ? 'top 78%' : 'top 88%',
         onEnter: () => {
           ensureSeeMoreVisible();
           activateSeeMoreSection();
@@ -1649,7 +1719,7 @@ export function initKamaanMainPage(): () => void {
     let lastTs = 0;
     let boostSpeed = 0;
     let currentSpeed = baseSpeed;
-    let lastScrollY = window.scrollY;
+    let lastScrollY = getAppScrollY();
     let isHoveringSeeMore = false;
 
     const isInSeeMoreViewport = () => {
@@ -1689,7 +1759,7 @@ export function initKamaanMainPage(): () => void {
     };
 
     const onScroll = () => {
-      const nextScrollY = window.scrollY;
+      const nextScrollY = getAppScrollY();
       const delta = nextScrollY - lastScrollY;
       lastScrollY = nextScrollY;
 
@@ -1717,7 +1787,7 @@ export function initKamaanMainPage(): () => void {
     seeMoreForOrbit.addEventListener('mouseleave', () => {
       isHoveringSeeMore = false;
     });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    bindAppScroll(onScroll);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) stopOrbit();
       else startOrbit();
@@ -1773,8 +1843,7 @@ export function initKamaanMainPage(): () => void {
     );
     worksCards.forEach((card) => cardsObserver.observe(card));
     if (!worksPopBound) {
-      if (lenisInstance) lenisInstance.on('scroll', updateWorksCenterPop);
-      else window.addEventListener('scroll', updateWorksCenterPop, { passive: true });
+      bindAppScroll(updateWorksCenterPop);
       window.addEventListener('resize', updateWorksCenterPop);
       worksPopBound = true;
     }
@@ -2024,13 +2093,9 @@ export function initKamaanMainPage(): () => void {
       });
     };
 
-    const bindScroll = (fn) => {
-      if (lenisInstance) lenisInstance.on('scroll', fn);
-      else window.addEventListener('scroll', fn, { passive: true });
-    };
-    bindScroll(updateActiveByCoverage);
-    bindScroll(syncVisualGalleryScroll);
-    bindScroll(syncRailProgress);
+    bindAppScroll(updateActiveByCoverage);
+    bindAppScroll(syncVisualGalleryScroll);
+    bindAppScroll(syncRailProgress);
     window.addEventListener('resize', updateActiveByCoverage);
     window.addEventListener('resize', syncVisualGalleryScroll);
     window.addEventListener('resize', syncRailProgress);
@@ -2297,7 +2362,9 @@ export function initKamaanMainPage(): () => void {
         const w = galleryWrap.clientWidth;
         const h = galleryWrap.clientHeight;
         if (w < 16 || h < 16) return 120;
-        return Math.min(w * 0.9, h * 0.98);
+        return isWearableMobile()
+          ? Math.min(w * 0.96, h * 0.99)
+          : Math.min(w * 0.9, h * 0.98);
       };
 
       const galleryMinTilePx = (maxTile) => {
@@ -2314,6 +2381,15 @@ export function initKamaanMainPage(): () => void {
       const wearableGalleryLayoutMin = () => (isWearableMobile() ? 72 : 120);
 
       const wearableIntroWindowSize = () => {
+        if (isWearableMobile()) {
+          const side = Math.min(
+            window.innerWidth * 0.82,
+            window.innerHeight * 0.48,
+            window.innerWidth - 48,
+            400
+          );
+          return { w: side, h: side };
+        }
         const side = Math.min(window.innerWidth * 0.42, 280);
         return { w: side, h: side };
       };
@@ -2559,12 +2635,19 @@ export function initKamaanMainPage(): () => void {
       const pad = () =>
         getComputedStyle(wearableSection).getPropertyValue('--wearable-pad').trim() || '24px';
 
-      /** Mobile: pin when the 100vh stage is centered — keeps gallery in view (not top/bottom). */
-      const wearableSceneScrollTrigger = () => (isWearableMobile() ? inner : wearableSection);
+      const seeMoreHandoffEl = document.querySelector('.see-more-section');
+
+      const wearableSceneTrigger =
+        isWearableMobile() && isDomTarget(inner) ? inner : wearableSection;
+
+      /** Mobile: pin when the stage is centered in the viewport. */
       const wearableSceneScrollStart = () =>
         isWearableMobile()
           ? 'center center'
           : 'top top+=' + getSiteNavScrollTriggerInset();
+      const wearableSceneEndTrigger = isDomTarget(seeMoreHandoffEl)
+        ? seeMoreHandoffEl
+        : wearableSection;
 
       /** Space reserved for docked “Our work” heading above the gallery */
       const wearableGalleryTopChrome = () =>
@@ -2577,10 +2660,51 @@ export function initKamaanMainPage(): () => void {
           : `calc(100% - ${wearableGalleryTopChrome()} - 2 * ${pad()} - ${wearableMainBottomInset()})`;
       const wearableMainBottomInset = () =>
         isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 3.8vh, 48px)';
-      const wearableIntroCenterTop = () => (isWearableMobile() ? '58%' : '54%');
+      const wearableIntroCenterTop = () => (isWearableMobile() ? '50%' : '54%');
       const wearableDockCopyTop = () =>
         isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 4vh, 56px)';
       const wearableDockCopyScale = () => (isWearableMobile() ? 1 : 0.52);
+      const wearableDockProgress = () => (isWearableMobile() ? 0.578 : 0.52);
+
+      const syncWearableMobileLayout = (progress) => {
+        if (!isWearableMobile() || !(inner instanceof HTMLElement)) return;
+        const docked = progress >= wearableDockProgress();
+        const wasDocked = inner.classList.contains('is-wearable-mobile-layout');
+        inner.classList.toggle('is-wearable-mobile-layout', docked);
+        if (docked && !wasDocked) {
+          gsap.set(mainEl, {
+            clearProps:
+              'top,left,right,bottom,xPercent,yPercent,width,height,scale,transform',
+            scale: 1,
+            position: 'relative'
+          });
+          invalidateGalleryLayout();
+          layoutGallerySlides();
+          refreshGalleryStripAtFullWindow();
+          updateGallerySlideFocus();
+        } else if (!docked && wasDocked) {
+          gsap.set(mainEl, { clearProps: 'position' });
+        }
+      };
+
+      const revealWearableGalleryWhenReady = (attempt = 0) => {
+        if (isWearableMobile()) {
+          syncWearableMobileLayout(wearableDockProgress());
+        }
+        invalidateGalleryLayout();
+        layoutGallerySlides();
+        if (!ensureGalleryStripLayout()) {
+          if (attempt < 16) {
+            requestAnimationFrame(() => revealWearableGalleryWhenReady(attempt + 1));
+          }
+          return;
+        }
+        refreshGalleryStripAtFullWindow();
+        if (isWearableMobile()) {
+          gsap.set(mainEl, { scale: 1, clearProps: 'scale' });
+        }
+        updateGallerySlideFocus();
+      };
 
       const lineText = (wearableSection.getAttribute('data-wearable-line') || 'Our work').trim();
       const subtitleText = (wearableSection.getAttribute('data-wearable-subtitle') || "it's wearable").trim();
@@ -2612,7 +2736,7 @@ export function initKamaanMainPage(): () => void {
       const { w: introW, h: introH } = wearableIntroWindowSize();
       gsap.set(mainEl, {
         opacity: 0,
-        scale: 0.55,
+        scale: isWearableMobile() ? 1 : 0.55,
         transformOrigin: '50% 50%',
         left: '50%',
         top: wearableIntroCenterTop(),
@@ -2625,7 +2749,6 @@ export function initKamaanMainPage(): () => void {
 
       gsap.set(inner, { autoAlpha: 1 });
 
-      const seeMoreHandoffEl = document.querySelector('.see-more-section');
       const setWearablePinStacking = (active) => {
         if (inner instanceof HTMLElement) {
           inner.style.zIndex = active ? '5' : '';
@@ -2650,19 +2773,20 @@ export function initKamaanMainPage(): () => void {
         defaults: { ease: 'none' },
         scrollTrigger: {
           id: 'wearableScene',
-          trigger: wearableSceneScrollTrigger(),
+          trigger: wearableSceneTrigger,
           start: () => wearableSceneScrollStart(),
           // End pin as See more enters (thin .work-see-more-spacer is the only gap above it).
-          endTrigger: seeMoreHandoffEl || wearableSection,
-          end: seeMoreHandoffEl ? 'top bottom' : '+=520%',
+          endTrigger: wearableSceneEndTrigger,
+          end: isDomTarget(seeMoreHandoffEl) ? 'top bottom' : '+=520%',
           scrub: 0.45,
           pin: inner,
           pinSpacing: false,
           anticipatePin: isWearableMobile() ? 0 : 1,
           invalidateOnRefresh: true,
-          onEnter() {
+          onEnter(self) {
             setWearablePinStacking(true);
             setGsapFullscreenNavHidden('wearableScene', true);
+            syncWearableMobileLayout(self.progress);
             invalidateGalleryLayout();
             canvasDrawKey = '';
             requestAnimationFrame(() => {
@@ -2670,9 +2794,10 @@ export function initKamaanMainPage(): () => void {
               refreshGalleryStripAtFullWindow();
             });
           },
-          onEnterBack() {
+          onEnterBack(self) {
             setWearablePinStacking(true);
             setGsapFullscreenNavHidden('wearableScene', true);
+            syncWearableMobileLayout(self.progress);
             invalidateGalleryLayout();
             canvasDrawKey = '';
             requestAnimationFrame(() => {
@@ -2681,6 +2806,9 @@ export function initKamaanMainPage(): () => void {
             });
           },
           onLeave() {
+            if (inner instanceof HTMLElement) {
+              inner.classList.remove('is-wearable-mobile-layout');
+            }
             setWearablePinStacking(false);
             ensureSeeMoreVisible();
             requestAnimationFrame(() => {
@@ -2691,11 +2819,15 @@ export function initKamaanMainPage(): () => void {
             });
           },
           onUpdate(self) {
-            copyRoot.classList.toggle('is-docked', self.progress > 0.52);
+            copyRoot.classList.toggle('is-docked', self.progress >= wearableDockProgress());
+            syncWearableMobileLayout(self.progress);
             wearableSection.style.setProperty('--wearable-progress', String(self.progress.toFixed(4)));
             scheduleWearableSceneFrame(self.progress);
           },
           onLeaveBack() {
+            if (inner instanceof HTMLElement) {
+              inner.classList.remove('is-wearable-mobile-layout');
+            }
             setWearablePinStacking(true);
             setGsapFullscreenNavHidden('wearableScene', false);
             mainEl?.classList.remove('is-window-at-full', 'is-slide-full');
@@ -2720,14 +2852,18 @@ export function initKamaanMainPage(): () => void {
         },
         0
       );
-      tl.to(copyMotion, { scale: 1.06, y: -16, duration: 0.22, ease: 'power2.out' }, 0.12);
-      tl.to(copyMotion, { scale: 1.02, y: -12, duration: 0.1, ease: 'power1.out' }, 0.31);
+      if (!isWearableMobile()) {
+        tl.to(copyMotion, { scale: 1.06, y: -16, duration: 0.22, ease: 'power2.out' }, 0.12);
+        tl.to(copyMotion, { scale: 1.02, y: -12, duration: 0.1, ease: 'power1.out' }, 0.31);
+      }
       if (subtitle) {
         tl.to(subtitle, { opacity: 1, duration: 0.08, ease: 'power1.out' }, 0.28);
       }
       tl.to(mainEl, { opacity: 1, duration: 0.1 }, 0.32);
-      tl.to(mainEl, { scale: 0.92, duration: 0.16, ease: 'power2.out' }, 0.36);
-      tl.to(mainEl, { scale: 1, duration: 0.14, ease: 'power2.inOut' }, 0.5);
+      if (!isWearableMobile()) {
+        tl.to(mainEl, { scale: 0.92, duration: 0.16, ease: 'power2.out' }, 0.36);
+        tl.to(mainEl, { scale: 1, duration: 0.14, ease: 'power2.inOut' }, 0.5);
+      }
 
       tl.addLabel('dock', 0.58);
       tl.to(
@@ -2755,22 +2891,28 @@ export function initKamaanMainPage(): () => void {
       );
       tl.to(
         mainEl,
-        {
-          left: () => pad(),
-          top: () => wearableMainDockTop(),
-          xPercent: 0,
-          yPercent: () => wearableMainDockYPercent(),
-          width: () => `calc(100% - 2 * ${pad()})`,
-          height: () => wearableMainDockHeight(),
-          scale: 1,
-          duration: 0.26,
-          ease: 'power2.inOut'
-        },
+        isWearableMobile()
+          ? {
+              scale: 1,
+              duration: 0.26,
+              ease: 'power2.inOut'
+            }
+          : {
+              left: () => pad(),
+              top: () => wearableMainDockTop(),
+              xPercent: 0,
+              yPercent: () => wearableMainDockYPercent(),
+              width: () => `calc(100% - 2 * ${pad()})`,
+              height: () => wearableMainDockHeight(),
+              scale: 1,
+              duration: 0.26,
+              ease: 'power2.inOut'
+            },
         'dock'
       );
-      /* Fade in after main window reaches full width so slide metrics match the viewport. */
+      /* Layout first, then fade in (scrub-friendly opacity tween). */
+      tl.call(revealWearableGalleryWhenReady, null, 'dock+=0.26');
       tl.to(galleryWrap, { opacity: 1, duration: 0.08 }, 'dock+=0.26');
-      tl.call(refreshGalleryStripAtFullWindow, null, 'dock+=0.26');
       tl.addLabel('gallerySlideStart', 'dock+=0.26');
       tl.to({}, { duration: galleryScrollTimelineDuration() }, 'gallerySlideStart');
       tl.addLabel('gallerySlideComplete', '>');
@@ -2789,7 +2931,8 @@ export function initKamaanMainPage(): () => void {
         const seeMoreEl = document.querySelector('.see-more-section');
         if (seeMoreEl) {
           const r = seeMoreEl.getBoundingClientRect();
-          if (r.top < window.innerHeight && r.bottom > 0) {
+          const vh = window.innerHeight;
+          if (r.top < vh * 0.72 && r.bottom > vh * 0.14) {
             activateSeeMoreSection();
           }
         }

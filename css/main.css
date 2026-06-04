@@ -27,6 +27,11 @@
 
 html { scroll-behavior: smooth; }
 
+html.lenis,
+html.lenis body {
+  scroll-behavior: auto !important;
+}
+
 body {
   background: var(--cream);
   color: var(--black);
@@ -1279,13 +1284,57 @@ html[data-landing-bg-dark] #wearable-main.is-slide-full .wearable-gallery-item.i
     max-height: calc(100dvh - clamp(76px, 12vh, 104px) - clamp(12px, 2.5vh, 28px) - var(--wearable-pad));
   }
 
+  /* Docked gallery: title at top, 1:1 strip centered in remaining viewport */
+  .wearable-scroll-section .section__inner.is-wearable-mobile-layout {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    justify-items: stretch;
+    box-sizing: border-box;
+    height: 100dvh;
+    min-height: 100dvh;
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(var(--wearable-pad), env(safe-area-inset-right, 0px))
+      max(14px, env(safe-area-inset-bottom, 0px))
+      max(var(--wearable-pad), env(safe-area-inset-left, 0px));
+    overflow: hidden;
+  }
+
+  .wearable-scroll-section .section__inner.is-wearable-mobile-layout #wearable-copy {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    margin: 0 0 clamp(6px, 1.2vh, 12px);
+    grid-row: 1;
+    align-self: start;
+    justify-self: start;
+  }
+
+  .wearable-scroll-section .section__inner.is-wearable-mobile-layout #wearable-main {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    grid-row: 2;
+    align-self: center;
+    justify-self: center;
+    width: min(calc(100vw - 2 * var(--wearable-pad)), calc(100dvh - 7.5rem), 78dvh) !important;
+    height: auto !important;
+    max-height: min(calc(100dvh - 7.5rem), calc(100vw - 2 * var(--wearable-pad)), 78dvh) !important;
+    aspect-ratio: 1 / 1;
+    margin: 0 auto !important;
+    transform: none !important;
+  }
+
   #wearable-title .split-line {
     font-size: clamp(44px, 12vw, 96px);
     line-height: 1.12;
   }
 
   #wearable-copy.is-docked #wearable-title .split-line {
-    font-size: clamp(48px, 13vw, 104px);
+    font-size: clamp(44px, 12vw, 96px);
   }
 
   #wearable-copy.is-docked #wearable-copy-motion {
@@ -5067,7 +5116,7 @@ a.services-v2-field-btn {
   }
 
   #wearable-copy.is-docked #wearable-title .split-line {
-    font-size: clamp(44px, 12.5vw, 92px);
+    font-size: clamp(40px, 11.5vw, 88px);
   }
 
   .see-more-section {
