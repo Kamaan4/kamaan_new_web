@@ -2238,8 +2238,6 @@ export function initKamaanMainPage(): () => void {
       galleryMove &&
       inner
     ) {
-      const ctx = canvas.getContext('2d', { alpha: true });
-
       const splitLineToChars = (container, text, srLabel) => {
         container.textContent = '';
         const sr = document.createElement('span');
@@ -2284,71 +2282,16 @@ export function initKamaanMainPage(): () => void {
         });
       };
 
-      /** Cap DPR and bucket size so dock resize does not repaint every scroll frame. */
-      const canvasDrawDpr = () => Math.min(window.devicePixelRatio || 1, 1.25);
-      let canvasDrawKey = '';
-
-      const drawCanvas = (force = false) => {
-        if (!ctx || mainEl?.classList.contains('is-window-at-full')) return;
-        const rect = mainEl.getBoundingClientRect();
-        if (rect.width < 8 || rect.height < 8) return;
-        const dpr = canvasDrawDpr();
-        const w = Math.max(1, Math.round((rect.width * dpr) / 16) * 16);
-        const h = Math.max(1, Math.round((rect.height * dpr) / 16) * 16);
-        const key = `${w}x${h}`;
-        if (!force && key === canvasDrawKey) return;
-        canvasDrawKey = key;
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-        const g = ctx.createRadialGradient(w * 0.5, h * 0.35, 0, w * 0.5, h * 0.5, w * 0.75);
-        g.addColorStop(0, 'rgba(60,54,48,0.35)');
-        g.addColorStop(1, 'rgba(12,11,10,0.95)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-        // Light grain at quarter resolution — avoids full-buffer getImageData per frame.
-        const gw = Math.max(1, Math.ceil(w / 4));
-        const gh = Math.max(1, Math.ceil(h / 4));
-        const grain = ctx.createImageData(gw, gh);
-        const gd = grain.data;
-        for (let i = 0; i < gd.length; i += 4) {
-          const n = (Math.random() - 0.5) * 18;
-          gd[i] = 128 + n;
-          gd[i + 1] = 128 + n;
-          gd[i + 2] = 128 + n;
-          gd[i + 3] = 22;
-        }
-        const off = document.createElement('canvas');
-        off.width = gw;
-        off.height = gh;
-        const octx = off.getContext('2d');
-        if (!octx) return;
-        octx.putImageData(grain, 0, 0);
-        ctx.save();
-        ctx.globalCompositeOperation = 'overlay';
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(off, 0, 0, gw, gh, 0, 0, w, h);
-        ctx.restore();
-      };
-
-      let canvasDrawRaf = 0;
-      const scheduleDrawCanvas = () => {
-        if (canvasDrawRaf) return;
-        canvasDrawRaf = requestAnimationFrame(() => {
-          canvasDrawRaf = 0;
-          drawCanvas();
-        });
-      };
+      const drawCanvas = () => {};
+      const scheduleDrawCanvas = () => {};
 
       const isWearableMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
 
-      /** Transparent once gallery / first image fades in on top of the window. */
-      const syncWearableWindowChrome = ({ repaint = false } = {}) => {
-        const galleryVisible = parseFloat(getComputedStyle(galleryWrap).opacity) > 0.06;
-        mainEl?.classList.toggle('is-window-at-full', galleryVisible);
-        if (!galleryVisible && repaint) scheduleDrawCanvas();
+      /** Window chrome (gradient / grain canvas) stays hidden at all times. */
+      const syncWearableWindowChrome = () => {
+        mainEl?.classList.add('is-window-at-full');
       };
+      syncWearableWindowChrome();
 
       const galleryGapPx = () => {
         const ww = galleryWrap.clientWidth;
@@ -2788,7 +2731,6 @@ export function initKamaanMainPage(): () => void {
             setGsapFullscreenNavHidden('wearableScene', true);
             syncWearableMobileLayout(self.progress);
             invalidateGalleryLayout();
-            canvasDrawKey = '';
             requestAnimationFrame(() => {
               scheduleDrawCanvas();
               refreshGalleryStripAtFullWindow();
@@ -2799,7 +2741,6 @@ export function initKamaanMainPage(): () => void {
             setGsapFullscreenNavHidden('wearableScene', true);
             syncWearableMobileLayout(self.progress);
             invalidateGalleryLayout();
-            canvasDrawKey = '';
             requestAnimationFrame(() => {
               scheduleDrawCanvas();
               refreshGalleryStripAtFullWindow();
@@ -2835,7 +2776,6 @@ export function initKamaanMainPage(): () => void {
             applyWearableIntroWindow();
             invalidateGalleryLayout();
             layoutGallerySlides();
-            canvasDrawKey = '';
             syncWearableWindowChrome({ repaint: true });
           },
         }
@@ -2945,7 +2885,6 @@ export function initKamaanMainPage(): () => void {
           wearableResizeRaf = 0;
           invalidateGalleryLayout();
           layoutGallerySlides();
-          canvasDrawKey = '';
           scheduleDrawCanvas();
           const wearableSt = ScrollTrigger.getById('wearableScene');
           if (wearableSt) syncGalleryStripScroll(wearableSt.progress);

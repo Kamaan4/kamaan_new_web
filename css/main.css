@@ -1126,25 +1126,18 @@ html[data-landing-page]:not([data-landing-bg-dark]) #wearable-title .split-line 
   z-index: 3;
   border-radius: clamp(14px, 2vw, 22px);
   overflow: hidden;
-  background: linear-gradient(160deg, #2a2623, #121110);
-  box-shadow:
-    0 40px 80px rgba(0, 0, 0, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: transparent;
+  box-shadow: none;
   will-change: transform, opacity;
-  transition:
-    background-color 0.55s ease,
-    box-shadow 0.55s ease;
 }
 
 #wearable-main::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(60% 50% at 50% 35%, rgba(255, 237, 214, 0.08), transparent 70%);
   pointer-events: none;
   z-index: 1;
-  opacity: 1;
-  transition: opacity 0.55s ease;
+  opacity: 0;
 }
 
 #wearable-main-canvas {
@@ -1154,12 +1147,12 @@ html[data-landing-page]:not([data-landing-bg-dark]) #wearable-title .split-line 
   height: 100%;
   display: block;
   z-index: 0;
-  opacity: 1;
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.55s ease;
 }
 
-/* Once gallery / first image appears on the window — fade chrome so section bg shows through */
+/* Gallery stage — window chrome stays off; class kept for scroll logic */
 #wearable-main.is-window-at-full {
   background: transparent;
   box-shadow: none;
