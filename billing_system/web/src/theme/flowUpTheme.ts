@@ -1,24 +1,30 @@
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
 import type { ColorMode } from "./colorMode";
 
-/** Shared brand colors (mode-independent). */
+/**
+ * Kamaan brand theme.
+ * Foundation: Ink Black + warm Ivory, Brand Navy for structure, Signal Orange as the accent.
+ * Light mode = cool & corporate (navy on mist). Dark mode = warm ink with ivory text.
+ * Keys here are kept stable for back-compat with existing consumers.
+ */
 export const flowColors = {
-  primary: "#2563eb",
-  primaryDark: "#1d4ed8",
-  primaryLight: "#3b82f6",
-  navy: "#0f172a",
-  pageBg: "#f4f6fb",
-  border: "#e8ecf3",
-  borderStrong: "#dde3ee",
-  textMuted: "#64748b",
-  textSoft: "#94a3b8",
-  success: "#10b981",
-  warning: "#f59e0b",
-  error: "#ef4444",
+  primary: "#ff4d1c", // Signal Orange — the brand accent / action colour
+  primaryDark: "#e84030",
+  primaryLight: "#ff6a42",
+  navy: "#10213e", // Midnight — primary text / structure on light
+  pageBg: "#f7f8fc", // Page Mist
+  border: "#e6eaf2",
+  borderStrong: "#d6dcea",
+  textMuted: "#5d6b85", // Slate (slightly darkened for AA contrast)
+  textSoft: "#8a94a8",
+  success: "#1aa179",
+  warning: "#e0871a",
+  error: "#e4452f",
 };
 
+/** Solid-orange button fills (brand: orange for buttons/CTAs). */
 export const flowGradient = `linear-gradient(135deg, ${flowColors.primaryLight} 0%, ${flowColors.primary} 55%, ${flowColors.primaryDark} 100%)`;
-export const flowGradientHover = `linear-gradient(135deg, #60a5fa 0%, ${flowColors.primary} 55%, #1e40af 100%)`;
+export const flowGradientHover = `linear-gradient(135deg, #ff7a52 0%, ${flowColors.primaryDark} 60%, #c9341f 100%)`;
 
 export type ShellTokens = {
   sidebarBg: string;
@@ -40,35 +46,53 @@ export type ShellTokens = {
 const shellLight: ShellTokens = {
   sidebarBg: "#ffffff",
   sidebarBorder: `1px solid ${flowColors.border}`,
-  navActiveBg: flowColors.navy,
+  navActiveBg: flowColors.navy, // solid navy pill = clear, on-brand selection
   navActiveColor: "#ffffff",
   navMuted: flowColors.textMuted,
-  navHoverBg: "#f1f5f9",
+  navHoverBg: "#eef1f7",
   pageBg: flowColors.pageBg,
   headerBg: "#ffffff",
-  searchBg: "#f1f5f9",
+  searchBg: "#eef1f7",
   taskRailBg: "#f8fafc",
   taskRailBorder: flowColors.border,
   taskRailActive: alpha(flowColors.primary, 0.12),
-  taskRailActiveColor: flowColors.primary,
+  taskRailActiveColor: flowColors.primaryDark,
   taskRailMuted: flowColors.textMuted,
 };
 
+/**
+ * Dark surface ladder — each layer is a clearly distinct step (page → raised → card →
+ * control) so panels separate cleanly instead of blurring together. Warm near-black with
+ * ivory-tinted borders/text for a premium, on-brand feel.
+ */
+const darkInk = {
+  page: "#0d0c0b", // base canvas
+  raised1: "#161412", // sidebar / header / rails
+  raised2: "#1d1a16", // cards / paper / dialogs
+  raised3: "#272320", // inputs / table heads / hover surfaces
+  borderSoft: "rgba(255, 248, 232, 0.10)",
+  borderStrong: "rgba(255, 248, 232, 0.18)",
+  hover: "rgba(255, 248, 232, 0.06)",
+  textPrimary: "#f3efe6", // warm ivory
+  textSecondary: "#b6ad9d",
+  textMuted: "#8c8478",
+};
+
 const shellDark: ShellTokens = {
-  sidebarBg: "#111827",
-  sidebarBorder: "1px solid rgba(148, 163, 184, 0.12)",
-  navActiveBg: flowColors.primary,
-  navActiveColor: "#ffffff",
-  navMuted: "#94a3b8",
-  navHoverBg: "rgba(255, 255, 255, 0.06)",
-  pageBg: "#0b0f14",
-  headerBg: "#151b26",
-  searchBg: "#1a2230",
-  taskRailBg: "#111827",
-  taskRailBorder: "rgba(148, 163, 184, 0.12)",
-  taskRailActive: alpha(flowColors.primaryLight, 0.2),
+  sidebarBg: darkInk.raised1,
+  sidebarBorder: `1px solid ${darkInk.borderSoft}`,
+  navActiveBg: flowColors.primary, // solid Signal Orange pill — the one "pop"
+  navActiveColor: "#1a0d07",
+  navMuted: darkInk.textSecondary,
+  navHoverBg: darkInk.hover,
+  pageBg: darkInk.page,
+  headerBg: darkInk.raised1,
+  searchBg: darkInk.raised3,
+  taskRailBg: darkInk.raised1,
+  taskRailBorder: darkInk.borderSoft,
+  taskRailActive: alpha(flowColors.primary, 0.18),
   taskRailActiveColor: flowColors.primaryLight,
-  taskRailMuted: "#94a3b8",
+  taskRailMuted: darkInk.textSecondary,
 };
 
 export function getShellTokens(mode: ColorMode): ShellTokens {
@@ -86,23 +110,23 @@ function paletteForMode(mode: ColorMode) {
       main: flowColors.primary,
       light: flowColors.primaryLight,
       dark: flowColors.primaryDark,
-      contrastText: "#ffffff",
+      contrastText: isDark ? "#1a0d07" : "#ffffff",
     },
     secondary: {
-      main: "#0ea5e9",
-      light: "#38bdf8",
-      dark: "#0284c7",
-      contrastText: "#ffffff",
+      main: isDark ? "#8bd0ff" : "#0a2a6d", // Sky in dark, Brand Navy in light
+      light: "#a9dcff",
+      dark: "#0a2a6d",
+      contrastText: isDark ? "#08233a" : "#ffffff",
     },
     background: {
-      default: isDark ? shellDark.pageBg : flowColors.pageBg,
-      paper: isDark ? shellDark.headerBg : "#ffffff",
+      default: isDark ? darkInk.page : flowColors.pageBg,
+      paper: isDark ? darkInk.raised2 : "#ffffff",
     },
     text: {
-      primary: isDark ? "#f1f5f9" : flowColors.navy,
-      secondary: isDark ? "#94a3b8" : flowColors.textMuted,
+      primary: isDark ? darkInk.textPrimary : flowColors.navy,
+      secondary: isDark ? darkInk.textSecondary : flowColors.textMuted,
     },
-    divider: isDark ? "rgba(148, 163, 184, 0.14)" : flowColors.border,
+    divider: isDark ? darkInk.borderSoft : flowColors.border,
     success: { main: flowColors.success },
     warning: { main: flowColors.warning },
     error: { main: flowColors.error },
@@ -111,18 +135,18 @@ function paletteForMode(mode: ColorMode) {
 
 function componentOverrides(mode: ColorMode) {
   const isDark = mode === "dark";
-  const border = isDark ? "rgba(148, 163, 184, 0.14)" : flowColors.border;
-  const borderStrong = isDark ? "rgba(148, 163, 184, 0.22)" : flowColors.borderStrong;
-  const paper = isDark ? "#151b26" : "#ffffff";
-  const tableHeadBg = isDark ? "#1a2230" : "#f8fafc";
-  const inputBg = isDark ? "#1a2230" : "#ffffff";
-  const textPrimary = isDark ? "#f1f5f9" : flowColors.navy;
+  const border = isDark ? darkInk.borderSoft : flowColors.border;
+  const borderStrong = isDark ? darkInk.borderStrong : flowColors.borderStrong;
+  const paper = isDark ? darkInk.raised2 : "#ffffff";
+  const tableHeadBg = isDark ? darkInk.raised3 : "#f4f6fb";
+  const inputBg = isDark ? darkInk.raised3 : "#ffffff";
+  const textPrimary = isDark ? darkInk.textPrimary : flowColors.navy;
 
   return {
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: isDark ? shellDark.pageBg : flowColors.pageBg,
+          backgroundColor: isDark ? darkInk.page : flowColors.pageBg,
           color: textPrimary,
         },
         "#root": {
@@ -140,10 +164,10 @@ function componentOverrides(mode: ColorMode) {
         },
         contained: {
           background: flowGradient,
-          color: "#fff",
+          color: "#ffffff",
           "&:hover": {
             background: flowGradientHover,
-            boxShadow: "0 8px 20px rgba(37, 99, 235, 0.28)",
+            boxShadow: "0 8px 22px rgba(255, 77, 28, 0.30)",
           },
         },
         containedPrimary: {
@@ -155,8 +179,12 @@ function componentOverrides(mode: ColorMode) {
           color: textPrimary,
           "&:hover": {
             borderColor: flowColors.primary,
-            backgroundColor: alpha(flowColors.primary, isDark ? 0.12 : 0.04),
+            backgroundColor: alpha(flowColors.primary, isDark ? 0.14 : 0.06),
           },
+        },
+        text: {
+          color: isDark ? flowColors.primaryLight : flowColors.primaryDark,
+          "&:hover": { backgroundColor: alpha(flowColors.primary, isDark ? 0.12 : 0.06) },
         },
       },
     },
@@ -165,8 +193,11 @@ function componentOverrides(mode: ColorMode) {
         root: {
           borderRadius: 16,
           border: `1px solid ${border}`,
-          boxShadow: isDark ? "0 4px 24px rgba(0,0,0,0.25)" : "0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04)",
+          boxShadow: isDark
+            ? "0 1px 0 rgba(255,248,232,0.04) inset, 0 10px 30px rgba(0,0,0,0.45)"
+            : "0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04)",
           backgroundImage: "none",
+          backgroundColor: paper,
         },
       },
     },
@@ -195,10 +226,11 @@ function componentOverrides(mode: ColorMode) {
       styleOverrides: {
         root: {
           "& .MuiTableCell-head": {
-            fontWeight: 600,
-            color: isDark ? "#94a3b8" : flowColors.textMuted,
+            fontWeight: 700,
+            letterSpacing: "0.02em",
+            color: isDark ? darkInk.textSecondary : flowColors.textMuted,
             backgroundColor: tableHeadBg,
-            borderBottom: `1px solid ${border}`,
+            borderBottom: `1px solid ${borderStrong}`,
           },
         },
       },
@@ -214,8 +246,11 @@ function componentOverrides(mode: ColorMode) {
       styleOverrides: {
         root: { fontWeight: 600, borderRadius: 8 },
         colorPrimary: {
-          backgroundColor: alpha(flowColors.primary, isDark ? 0.2 : 0.1),
+          backgroundColor: alpha(flowColors.primary, isDark ? 0.22 : 0.12),
           color: isDark ? flowColors.primaryLight : flowColors.primaryDark,
+        },
+        outlined: {
+          borderColor: borderStrong,
         },
       },
     },
@@ -226,8 +261,8 @@ function componentOverrides(mode: ColorMode) {
             borderRadius: 10,
             backgroundColor: inputBg,
             "& fieldset": { borderColor: borderStrong },
-            "&:hover fieldset": { borderColor: isDark ? "#64748b" : flowColors.textSoft },
-            "&.Mui-focused fieldset": { borderColor: flowColors.primary },
+            "&:hover fieldset": { borderColor: isDark ? "#6f675b" : flowColors.textSoft },
+            "&.Mui-focused fieldset": { borderColor: flowColors.primary, borderWidth: 2 },
           },
         },
       },
@@ -236,8 +271,9 @@ function componentOverrides(mode: ColorMode) {
       styleOverrides: {
         paper: {
           borderRadius: 16,
-          border: `1px solid ${border}`,
+          border: `1px solid ${borderStrong}`,
           backgroundColor: paper,
+          backgroundImage: "none",
         },
       },
     },
@@ -261,11 +297,12 @@ function componentOverrides(mode: ColorMode) {
     MuiToggleButton: {
       styleOverrides: {
         root: {
-          color: isDark ? "#94a3b8" : flowColors.textMuted,
-          borderColor: border,
+          color: isDark ? darkInk.textSecondary : flowColors.textMuted,
+          borderColor: borderStrong,
           "&.Mui-selected": {
-            backgroundColor: alpha(flowColors.primary, isDark ? 0.2 : 0.1),
-            color: isDark ? flowColors.primaryLight : flowColors.primary,
+            backgroundColor: alpha(flowColors.primary, isDark ? 0.2 : 0.12),
+            color: isDark ? flowColors.primaryLight : flowColors.primaryDark,
+            "&:hover": { backgroundColor: alpha(flowColors.primary, isDark ? 0.26 : 0.16) },
           },
         },
       },
@@ -274,6 +311,7 @@ function componentOverrides(mode: ColorMode) {
       styleOverrides: {
         root: {
           backgroundColor: paper,
+          backgroundImage: "none",
           border: `1px solid ${border}`,
           "&:before": { display: "none" },
         },
@@ -286,10 +324,12 @@ export function createFlowTheme(mode: ColorMode): Theme {
   return createTheme({
     palette: paletteForMode(mode),
     typography: {
-      fontFamily: '"Inter", "Segoe UI", "Roboto", "Helvetica", "Arial", sans-serif',
-      h4: { fontWeight: 700, letterSpacing: "-0.03em" },
-      h5: { fontWeight: 700, letterSpacing: "-0.02em" },
-      h6: { fontWeight: 600, letterSpacing: "-0.01em" },
+      fontFamily: '"DM Sans", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+      // Editorial serif for page titles — echoes the Kamaan logo.
+      h4: { fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 700, letterSpacing: "-0.02em" },
+      h5: { fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 700, letterSpacing: "-0.01em" },
+      h6: { fontWeight: 700, letterSpacing: "-0.01em" },
+      overline: { fontFamily: '"IBM Plex Mono", monospace', letterSpacing: "0.12em", fontWeight: 600 },
       subtitle1: { fontWeight: 600 },
       button: { textTransform: "none", fontWeight: 600 },
     },
