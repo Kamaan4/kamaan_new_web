@@ -1,0 +1,30 @@
+{
+  "name": "kamaan-mcp-server",
+  "version": "0.1.0",
+  "description": "Unified MCP server for the Kamaan Solutions ops platform — manage your team (EMS, tasks, messaging, CRM, billing) from a Claude chat.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "kamaan-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "clean": "rimraf dist"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "axios": "^1.7.9",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "rimraf": "^6.0.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

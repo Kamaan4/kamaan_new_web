@@ -1,0 +1,145 @@
+# kamaan-mcp-server
+
+Unified **MCP server** for the Kamaan Solutions ops platform. It exposes the
+Billing/Ops API to a Claude chat so you can run your team and business in natural
+language — **people & EMS, messaging, CRM, clients, and billing** — through one
+scoped service account.
+
+This is the **Claude control layer** described in [`../SITEMAP.md`](../SITEMAP.md).
+
+---
+
+## What it can do (52 tools)
+
+| Domain | Examples |
+|---|---|
+| **People & teams** | list colleagues/team, create user, assign custom role, create team, add member |
+| **EMS** | team pulse overview, employee profiles, shifts (CRUD), calendar reminders |
+| **Hiring** | requisitions, candidates, move candidates through stages |
+| **Monitoring** | Employee-Agent devices, activity (focus time/keystrokes), screenshot metadata |
+| **Messaging** | read/post group chat, read/send DMs, notifications, task-assigned alerts |
+| **CRM** | list/create/update/delete contacts |
+| **Clients** | list/search, detail, overview, create, set status, delete |
+| **Billing** | finance dashboard, invoices (list/get/create draft/finalize/mark-paid), quotes, products |
+
+### Action safety — risk tiers
+
+Every tool is tagged with a risk tier, matching your "auto low-risk, confirm
+high-risk" policy:
+
+- **read** → safe, runs freely (`readOnlyHint`).
+- **low** → writes that are easy to undo (assign role, create shift, add contact) — run freely.
+- **high** → outward or irreversible (post to all-company chat, send a DM, finalize/mark-paid an
+  invoice, delete anything, create a login). These are **confirm-gated**: calling them without
+  `confirm: true` performs **no action** and returns a preview. The model must surface it to you
+  and re-call with `confirm: true`.
+
+This gate is structural (server-side), so it holds regardless of which client UI is used.
+
+---
+
+## Setup
+
+### 1. Create the scoped "Claude" service account
+
+In the ops platform, create a dedicated user for Claude (don't reuse your own login):
+
+- **Email/password** you'll put in the MCP config below.
+- **Role**: choose based on how much you want Claude to reach.
+  - `ADMIN` — needed for full team management. Several endpoints (view all users,
+    create users, **all Employee-Agent monitoring**, EMS overview) are hard-gated to
+    `OWNER`/`ADMIN` in the API, so monitoring + user management require this.
+  - `USER` + a **custom role** (Settings → Roles & Permissions) — tighter scope. Grant only
+    the permission keys you want (`clients.*`, `crm.*`, `quotes.*`, `invoices.*`, `tasks.*`,
+    `ems.view`…). Note: the OWNER/ADMIN-gated endpoints above will return 403 for a plain USER.
+
+  **Recommended:** `ADMIN` role, treated as an auditable, separate identity. You still get
+  scoping two ways — it's a distinct account you can disable/rotate at any time, and the MCP's
+  high-risk confirm-gate sits on top regardless of role.
+
+### 2. Configure & build
+
+```bash
+cd kamaan-mcp
+npm install
+npm run build
+cp .env.example .env   # then edit
+```
+
+Set in `.env` (or directly in the MCP client config):
+
+- `KAMAAN_API_URL` — origin of the billing API. Local: `http://localhost:4000`.
+  Through the gateway / prod: `https://your-domain.com/billing`.
+- `KAMAAN_SERVICE_EMAIL` + `KAMAAN_SERVICE_PASSWORD` — the account from step 1
+  (the MCP logs in and refreshes the 7-day JWT automatically), **or**
+- `KAMAAN_SERVICE_TOKEN` — a pre-issued JWT (takes precedence; no auto-refresh).
+
+### 3. Register with Claude
+
+**Claude Code** (`.mcp.json` in your project, or `claude mcp add`):
+
+```json
+{
+  "mcpServers": {
+    "kamaan": {
+      "command": "node",
+      "args": ["E:/aubi_github/kamaan_new_web/kamaan-mcp/dist/index.js"],
+      "env": {
+        "KAMAAN_API_URL": "http://localhost:4000",
+        "KAMAAN_SERVICE_EMAIL": "claude@your-company.com",
+        "KAMAAN_SERVICE_PASSWORD": "..."
+      }
+    }
+  }
+}
+```
+
+**Claude Desktop** (`claude_desktop_config.json`): same `mcpServers` block.
+
+Then restart the client. Try: *"Give me the EMS overview"*, *"Who's on shift this week?"*,
+*"List open requisitions"*, *"Draft an invoice for client X"*.
+
+---
+
+## Develop
+
+```bash
+npm run dev     # tsx watch
+npm run build   # tsc → dist/
+```
+
+Quick protocol check (lists all tools) without a live backend:
+
+```bash
+KAMAAN_SERVICE_TOKEN=dummy printf '%s\n' \
+ '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"x","version":"0"}}}' \
+ '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+ '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | node dist/index.js
+```
+
+---
+
+## ⚠️ Known gap: Tasks / Kanban have no backend yet
+
+Your **"All Tasks" board is stored in browser `localStorage` only**
+(`home:allTasks:kanban:v2` in `billing_system/web`), not in the database. The
+`home-spaces` table persists only *sharing config* for the built-in board, with an
+empty payload. **No server — and therefore no MCP — can read or write those tasks.**
+
+So task management (your #1 goal) is **not** in this v1. What *is* possible today:
+`kamaan_notify_task_assigned` (the assignment notification is backend-backed).
+
+**To make tasks chat-controllable**, the platform needs a real tasks API:
+
+1. Add a `Task` model in Prisma (title, status, assigneeUserId, dueDate, priority, tags,
+   description, companyId…) — mirror the `AllTaskCard` shape in `AllTasksBoard.tsx`.
+2. Add CRUD endpoints (`/api/tasks`) with the existing `tasks.*` permission keys.
+3. Migrate `AllTasksBoard` to read/write the API instead of `localStorage`.
+4. Add `kamaan_list_tasks` / `create` / `update` / `assign` / `move` tools here.
+
+That's the recommended immediate next step — see `../SITEMAP.md`.
+
+## Roadmap
+
+Future tool domains to add (read/analytics-first): `meta_ads_*`, `ga4_*`,
+`search_console_*`, `google_ads_*`.
