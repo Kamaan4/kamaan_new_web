@@ -27,7 +27,7 @@ export function ContactPage() {
         <div className="sidebar-dot" />
       </div>
 
-      <section className="page-hero">
+      <section className="page-hero contact-hero">
         <h1 className="reveal">Let’s build something.</h1>
         <p className="reveal">
           Tell us about your project, timeline, and goals. We’ll reply within 24 hours to see if we’re a fit.
@@ -54,10 +54,10 @@ export function ContactPage() {
             <label htmlFor="service">What do you need?</label>
             <select id="service" name="service">
               <option value="">Select an option</option>
-              <option value="brand">Brand Identity</option>
-              <option value="web">Web Design & Development</option>
-              <option value="pitch">Pitch Deck</option>
-              <option value="multiple">Multiple / Not sure yet</option>
+              <option value="design">Design</option>
+              <option value="development">Development</option>
+              <option value="marketing">Marketing</option>
+              <option value="management">Management</option>
             </select>
           </div>
           <div>
