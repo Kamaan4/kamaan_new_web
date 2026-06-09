@@ -35,6 +35,8 @@ import EmsShifts from "./pages/EmsShifts";
 import EmsCalendar from "./pages/EmsCalendar";
 import EmsHiring from "./pages/EmsHiring";
 import EmsEmployeeAgent from "./pages/EmsEmployeeAgent";
+import MarketingOverview from "./pages/MarketingOverview";
+import MarketingSeo from "./pages/MarketingSeo";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
@@ -132,6 +134,8 @@ function App() {
               <Route path="ems/shifts" element={<EmsShifts />} />
               <Route path="ems/calendar" element={<EmsCalendar />} />
               <Route path="ems/hiring" element={<EmsHiring />} />
+              <Route path="marketing" element={<MarketingOverview />} />
+              <Route path="marketing/seo" element={<MarketingSeo />} />
               <Route index element={<Navigate to="dashboard" replace />} />
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />

@@ -45,6 +45,9 @@ import {
   GroupAdd,
   ChevronRight,
   Security,
+  Campaign,
+  TrendingUp,
+  Insights,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
 import { useFlowPage, useShellTokens } from "../hooks/useFlowTheme";
@@ -158,6 +161,14 @@ export default function Layout() {
     { key: "crm-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
 
+  const marketingPrimaryNav: PrimaryNavItem[] = [
+    { key: "mkt-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/marketing" },
+    { key: "mkt-seo", text: "SEO", icon: <TrendingUp fontSize="small" />, path: "/app/marketing/seo" },
+    { key: "mkt-meta", text: "Meta Ads", icon: <Campaign fontSize="small" />, path: null },
+    { key: "mkt-google", text: "Google Ads", icon: <Insights fontSize="small" />, path: null },
+    { key: "mkt-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
+  ];
+
   const canEmsSupervise = user?.role === "OWNER" || user?.role === "ADMIN";
 
   const emsPrimaryNav: PrimaryNavItem[] = React.useMemo(() => {
@@ -182,7 +193,9 @@ export default function Layout() {
         ? emsPrimaryNav
         : workspace === "billing"
           ? billingFlatNav
-          : taskFlatNav;
+          : workspace === "marketing"
+            ? marketingPrimaryNav
+            : taskFlatNav;
 
   const visiblePrimaryNav = React.useMemo(
     () =>
@@ -216,6 +229,11 @@ export default function Layout() {
       if (pathname.startsWith("/app/ems")) return "ems-overview";
       return "ems-overview";
     }
+    if (ws === "marketing") {
+      if (pathname.startsWith("/app/settings")) return "mkt-settings";
+      if (pathname.startsWith("/app/marketing/seo")) return "mkt-seo";
+      return "mkt-overview";
+    }
     if (ws === "billing") {
       if (pathname.startsWith("/app/settings")) return "bill-settings";
       if (pathname.startsWith("/app/dashboard")) return "bill-overview";
@@ -245,6 +263,7 @@ export default function Layout() {
   React.useEffect(() => {
     const p = location.pathname;
     if (p.startsWith("/app/tasks")) persistWorkspace("task");
+    else if (p.startsWith("/app/marketing")) persistWorkspace("marketing");
     else if (p.startsWith("/app/crm")) persistWorkspace("crm");
     else if (p.startsWith("/app/ems")) persistWorkspace("ems");
     else if (p.startsWith("/app/team")) persistWorkspace("ems");
@@ -273,6 +292,8 @@ export default function Layout() {
         return <GridView fontSize="small" />;
       case "billing":
         return <AttachMoney fontSize="small" />;
+      case "marketing":
+        return <Campaign fontSize="small" />;
       case "task":
         return <TaskAlt fontSize="small" />;
     }

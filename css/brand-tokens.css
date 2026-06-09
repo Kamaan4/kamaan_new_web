@@ -1,0 +1,46 @@
+/* ============================================================================
+   KAMAAN SOLUTIONS — BRAND TOKENS  (single source of truth)
+   ----------------------------------------------------------------------------
+   These are the official brand colours and fonts, in one place. When building
+   or changing anything on the website, use these names (e.g. var(--brand-orange))
+   instead of typing raw colour codes. Change a value here once and it updates
+   everywhere that uses it.
+
+   Plain-English guide for non-developers: each line below gives a colour a
+   friendly nickname the website can reuse. The "#" value is the exact colour.
+   See BRAND.md and BRAND-palette.png for the full guidelines.
+   ========================================================================== */
+
+:root {
+  /* —— Core: the foundation (used the most) —— */
+  --brand-ink: #0a0a0a;        /* near-black — main dark backgrounds & text   */
+  --brand-ivory: #fffddb;      /* warm off-white — text on dark backgrounds    */
+  --brand-cream: #f5f0e8;      /* gentle beige-white — calm backgrounds        */
+  --brand-white: #ffffff;      /* clean white — cards, light sections          */
+
+  /* —— Signature accent: the "pop" (use sparingly, for emphasis) —— */
+  --brand-orange: #ff4d1c;       /* bright orange — buttons, links, CTAs       */
+  --brand-orange-deep: #e84030;  /* warmer red-orange — hover/secondary accent */
+
+  /* —— Brand blue: lighter, more corporate sections —— */
+  --brand-navy: #0a2a6d;       /* deep blue — headlines on light pages         */
+  --brand-midnight: #10213e;   /* very dark blue — body text on light          */
+  --brand-slate: #70819e;      /* muted blue-grey — secondary text             */
+  --brand-mist: #f7f8fc;       /* faint blue-white — light page backgrounds    */
+
+  /* —— Supporting accents: section flavours (optional) —— */
+  --brand-gold: #bbac97;       /* warm tan-gold — premium headings on dark     */
+  --brand-mint: #74f9d5;       /* fresh teal — case-study highlights           */
+  --brand-sky: #8bd0ff;        /* light blue — blog accents, info highlights   */
+
+  /* —— Neutrals: the in-between greys —— */
+  --brand-charcoal: #141414;   /* lifted dark panels                           */
+  --brand-graphite: #3a3a3a;   /* borders/dividers on dark                     */
+  --brand-offwhite: #e8e4dc;   /* subtle borders/fills on light                */
+
+  /* —— Fonts (already loaded from Google Fonts) —— */
+  --brand-font-heading: 'Playfair Display', Georgia, serif;       /* elegant headlines */
+  --brand-font-body: 'DM Sans', system-ui, sans-serif;           /* everyday text     */
+  --brand-font-impact: 'Bebas Neue', 'Barlow Condensed', sans-serif; /* big bold display */
+  --brand-font-label: 'IBM Plex Mono', monospace;                /* small caps labels  */
+}

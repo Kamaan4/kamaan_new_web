@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
 import App from './App';
+import '../../css/brand-tokens.css';
 import '../../css/main.css';
 import '../../css/animations.css';
 /* Bundled once — do not add the same Lenis CDN <link> via Helmet (breaks head DOM under StrictMode). */

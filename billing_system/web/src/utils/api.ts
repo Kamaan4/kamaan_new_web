@@ -191,6 +191,42 @@ export type CrmContactRow = {
   updatedAt: string;
 };
 
+export type SeoKeywordRow = {
+  id: string;
+  companyId: string;
+  keyword: string;
+  market: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SeoSummary = {
+  connected: boolean;
+  provider: string;
+  range: { from: string | null; to: string | null };
+  metrics: {
+    clicks: number | null;
+    impressions: number | null;
+    ctr: number | null;
+    avgPosition: number | null;
+  };
+  topQueries: Array<{ query: string; clicks: number; impressions: number; position: number }>;
+  topPages: Array<{ page: string; clicks: number; impressions: number }>;
+  note: string;
+};
+
+export const seoApi = {
+  summary: () => apiRequest<SeoSummary>('/seo/summary'),
+  listKeywords: () => apiRequest<SeoKeywordRow[]>('/seo/keywords'),
+  addKeyword: (keyword: string, market?: string) =>
+    apiRequest<SeoKeywordRow>('/seo/keywords', {
+      method: 'POST',
+      body: JSON.stringify({ keyword, market }),
+    }),
+  deleteKeyword: (id: string) =>
+    apiRequest<void>(`/seo/keywords/${id}`, { method: 'DELETE' }),
+};
+
 export const crmContactsApi = {
   list: () => apiRequest<CrmContactRow[]>('/crm-contacts'),
   create: (data: Record<string, unknown>) =>

@@ -51,6 +51,7 @@ model Company {
   workspaceNotifications WorkspaceNotification[]
   companyCustomRoles CompanyCustomRole[]
   homeSpaces         HomeSpace[]
+  seoKeywords        SeoKeyword[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -898,3 +899,21 @@ model EmsCandidate {
   @@index([companyId, stage])
 }
 
+
+/// Marketing › SEO — keywords the agency wants to track ranking for.
+/// Live rank/clicks/impressions are filled in once Google Search Console is connected.
+model SeoKeyword {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  keyword   String
+  /// Optional country/market focus, e.g. "GB", "US" (free text for now).
+  market    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, keyword])
+  @@index([companyId])
+}
