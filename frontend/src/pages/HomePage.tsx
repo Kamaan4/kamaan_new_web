@@ -7,6 +7,7 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type WorksProject } from '@/lib/api';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { SiteCta } from '@/components/SiteCta';
+import { BOOKING_URL } from '@/lib/booking';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 
 const ORBIT_CARD_COUNT = 10;
@@ -508,11 +509,11 @@ export function HomePage() {
           not just aesthetics.
         </p>
 
-        <Link to="/contact" className="hero-cta reveal">
+        <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="hero-cta reveal">
           Book an intro call
           <span className="icon">📞</span>
           <span className="icon">🎥</span>
-        </Link>
+        </a>
       </section>
 
       <section className="scroll-video-section">

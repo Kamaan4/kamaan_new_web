@@ -1,3 +1,5 @@
+import { BOOKING_URL } from '@/lib/booking';
+
 export function DynamicFooter({ className = '' }: { className?: string }) {
   return (
     <section
@@ -42,7 +44,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           </a>
           <a
             className="dynamic-footer-card"
-            href="https://calendly.com/kamaansolutions/new-meeting"
+            href={BOOKING_URL}
             target="_blank"
             rel="noopener noreferrer"
           >
