@@ -32,7 +32,6 @@ import {
   EditNote,
   Assessment,
   AttachMoney,
-  ViewKanban,
   TaskAlt,
   Business,
   GridView,
@@ -137,7 +136,6 @@ export default function Layout() {
 
   const taskFlatNav: PrimaryNavItem[] = [
     { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
-    { key: "task-kanban", text: "Kanban", icon: <ViewKanban fontSize="small" />, path: "/app/sales/kanban" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
@@ -171,27 +169,32 @@ export default function Layout() {
 
   const canEmsSupervise = user?.role === "OWNER" || user?.role === "ADMIN";
 
-  const emsPrimaryNav: PrimaryNavItem[] = React.useMemo(() => {
-    const all: PrimaryNavItem[] = [
-      { key: "ems-supervise", text: "Supervise", icon: <SupervisedUserCircle fontSize="small" />, path: "/app/ems/supervise" },
-      { key: "ems-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/ems" },
-      { key: "ems-shifts", text: "Shift", icon: <Schedule fontSize="small" />, path: "/app/ems/shifts" },
-      { key: "ems-calendar", text: "Calendar", icon: <CalendarMonth fontSize="small" />, path: "/app/ems/calendar" },
-      { key: "ems-hiring", text: "Hiring pipeline", icon: <PersonSearch fontSize="small" />, path: "/app/ems/hiring" },
-      { key: "ems-team", text: "Team", icon: <People fontSize="small" />, path: "/app/team" },
-      { key: "ems-users", text: "User accounts", icon: <GroupAdd fontSize="small" />, path: "/app/team/users" },
-      { key: "ems-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
-      { key: "ems-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-    ];
-    return canEmsSupervise ? all : all.filter((i) => i.key !== "ems-supervise");
-  }, [canEmsSupervise]);
+  // Monitoring = the desktop-agent surveillance area (supervisors only).
+  const monitoringNav: PrimaryNavItem[] = [
+    { key: "ems-supervise", text: "Supervise", icon: <SupervisedUserCircle fontSize="small" />, path: "/app/ems/supervise" },
+    { key: "ems-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
+  ];
+
+  // HR = workforce management (overview, shifts, calendar, hiring, team & access).
+  const hrNav: PrimaryNavItem[] = [
+    { key: "ems-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/ems" },
+    { key: "ems-shifts", text: "Shift", icon: <Schedule fontSize="small" />, path: "/app/ems/shifts" },
+    { key: "ems-calendar", text: "Calendar", icon: <CalendarMonth fontSize="small" />, path: "/app/ems/calendar" },
+    { key: "ems-hiring", text: "Hiring pipeline", icon: <PersonSearch fontSize="small" />, path: "/app/ems/hiring" },
+    { key: "ems-team", text: "Team", icon: <People fontSize="small" />, path: "/app/team" },
+    { key: "ems-users", text: "User accounts", icon: <GroupAdd fontSize="small" />, path: "/app/team/users" },
+    { key: "ems-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
+    { key: "ems-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
+  ];
 
   const flatNavItems: PrimaryNavItem[] =
     workspace === "crm"
       ? crmPrimaryNav
-      : workspace === "ems"
-        ? emsPrimaryNav
-        : workspace === "billing"
+      : workspace === "monitoring"
+        ? monitoringNav
+        : workspace === "hr"
+          ? hrNav
+          : workspace === "billing"
           ? billingFlatNav
           : workspace === "marketing"
             ? marketingPrimaryNav
@@ -217,12 +220,15 @@ export default function Layout() {
       if (pathname.startsWith("/app/crm/tasks")) return "crm-overview";
       return "crm-overview";
     }
-    if (ws === "ems") {
+    if (ws === "monitoring") {
+      if (pathname.startsWith("/app/settings")) return "ems-settings";
+      return "ems-supervise";
+    }
+    if (ws === "hr") {
       if (pathname.startsWith("/app/settings")) return "ems-settings";
       if (pathname.startsWith("/app/team/roles")) return "ems-roles";
       if (pathname.startsWith("/app/team/users")) return "ems-users";
       if (pathname.startsWith("/app/team")) return "ems-team";
-      if (pathname.startsWith("/app/ems/supervise")) return "ems-supervise";
       if (pathname.startsWith("/app/ems/shifts")) return "ems-shifts";
       if (pathname.startsWith("/app/ems/calendar")) return "ems-calendar";
       if (pathname.startsWith("/app/ems/hiring")) return "ems-hiring";
@@ -265,8 +271,9 @@ export default function Layout() {
     if (p.startsWith("/app/tasks")) persistWorkspace("task");
     else if (p.startsWith("/app/marketing")) persistWorkspace("marketing");
     else if (p.startsWith("/app/crm")) persistWorkspace("crm");
-    else if (p.startsWith("/app/ems")) persistWorkspace("ems");
-    else if (p.startsWith("/app/team")) persistWorkspace("ems");
+    else if (p.startsWith("/app/ems/supervise")) persistWorkspace("monitoring");
+    else if (p.startsWith("/app/ems")) persistWorkspace("hr");
+    else if (p.startsWith("/app/team")) persistWorkspace("hr");
     else if (p.startsWith("/app/settings")) {
       /* keep stored workspace for sidebar */
     } else if (
@@ -288,8 +295,10 @@ export default function Layout() {
     switch (id) {
       case "crm":
         return <Business fontSize="small" />;
-      case "ems":
-        return <GridView fontSize="small" />;
+      case "hr":
+        return <People fontSize="small" />;
+      case "monitoring":
+        return <SupervisedUserCircle fontSize="small" />;
       case "billing":
         return <AttachMoney fontSize="small" />;
       case "marketing":
@@ -558,7 +567,7 @@ export default function Layout() {
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pt: 1.5, pb: 0.5, letterSpacing: "0.08em" }}>
               SWITCH PRODUCT
             </Typography>
-            {WORKSPACE_MENU_ORDER.map((id) => (
+            {WORKSPACE_MENU_ORDER.filter((id) => id !== "monitoring" || canEmsSupervise).map((id) => (
               <MenuItem
                 key={id}
                 selected={workspace === id}

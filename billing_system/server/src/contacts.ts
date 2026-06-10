@@ -64,6 +64,7 @@ router.post("/contacts", requireAuth, async (req: Request, res: Response) => {
       }
       const c = await tx.contact.create({
         data: {
+          companyId: user.companyId,
           clientId,
           firstName,
           lastName,
@@ -105,7 +106,7 @@ router.patch("/contacts/:id", requireAuth, async (req: Request, res: Response) =
       where: { id },
       include: { client: true },
     });
-    if (!contact || contact.client.companyId !== user.companyId) {
+    if (!contact || contact.companyId !== user.companyId) {
       return res.status(404).json({ message: "Contact not found" });
     }
 
@@ -138,7 +139,7 @@ router.patch("/contacts/:id", requireAuth, async (req: Request, res: Response) =
     }
 
     const nextEmail = patch.email ?? contact.email;
-    if (await contactEmailTaken(contact.clientId, nextEmail, contact.id)) {
+    if (contact.clientId && (await contactEmailTaken(contact.clientId, nextEmail, contact.id))) {
       return res.status(400).json({
         message: "Another contact for this client already uses this email address",
         code: "CONTACT_EMAIL_NOT_UNIQUE",
@@ -187,7 +188,7 @@ router.delete("/contacts/:id", requireAuth, async (req: Request, res: Response) 
       where: { id },
       include: { client: true },
     });
-    if (!contact || contact.client.companyId !== user.companyId) {
+    if (!contact || contact.companyId !== user.companyId) {
       return res.status(404).json({ message: "Contact not found" });
     }
 

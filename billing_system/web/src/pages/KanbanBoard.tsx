@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import { AddCircleOutline, CheckCircleOutline, DeleteOutline } from "@mui/icons-material";
 import { useParams } from "react-router-dom";
-import { clientsApi, teamsApi } from "../utils/api";
+import { clientsApi, teamsApi, dealsApi } from "../utils/api";
 import { CURRENCY_DETAILS } from "../utils/invoiceCurrency";
 
 const STAGES = [
@@ -77,13 +77,6 @@ type DealCard = {
   stage: Stage;
 };
 
-const initialDeals: DealCard[] = [
-  { id: "d1", clientName: "Acme Corp", dealValue: 15000, contactName: "Sarah Lee", daysInStage: 0, assignedUser: "Badar F.", tag: "Enterprise", createdAt: "2026-04-01", stage: "Lead" },
-  { id: "d2", clientName: "Nova Media", dealValue: 9500, contactName: "Ali Khan", daysInStage: 5, assignedUser: "Badar F.", tag: "Marketing", createdAt: "2026-04-03", stage: "Qualified" },
-  { id: "d3", clientName: "Vertex Labs", dealValue: 22000, contactName: "Hina Tariq", daysInStage: 2, assignedUser: "AZ", tag: "SaaS", createdAt: "2026-04-06", stage: "Proposal Sent" },
-  { id: "d4", clientName: "Dentia", dealValue: 14000, contactName: "Tahir", daysInStage: 7, assignedUser: "AZ", tag: "Healthcare", createdAt: "2026-04-02", stage: "Negotiation" },
-];
-
 type ContactForm = {
   key: string;
   firstName: string;
@@ -128,19 +121,65 @@ export default function KanbanBoard() {
   const fileName = decodeURIComponent(params.fileName || "Kanban Board");
   const key = storageKey(spaceName, fileName);
 
-  const [deals, setDeals] = React.useState<DealCard[]>(() => {
-    const raw = localStorage.getItem(key);
-    if (!raw) return initialDeals;
-    try {
-      return JSON.parse(raw) as DealCard[];
-    } catch {
-      return initialDeals;
-    }
-  });
+  const boardKey = `${spaceName}::${fileName}`;
+  const [deals, setDeals] = React.useState<DealCard[]>([]);
 
+  // Load deals from the server. One-time migration: if the server has none but this
+  // browser still has locally-saved cards (the old localStorage board), push them up
+  // so nothing is lost, then stop using localStorage.
   React.useEffect(() => {
-    localStorage.setItem(key, JSON.stringify(deals));
-  }, [deals, key]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const serverDeals = await dealsApi.list(boardKey);
+        if (cancelled) return;
+        if (serverDeals.length > 0) {
+          setDeals(serverDeals as DealCard[]);
+          return;
+        }
+        let local: DealCard[] = [];
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try {
+            local = JSON.parse(raw) as DealCard[];
+          } catch {
+            local = [];
+          }
+        }
+        if (local.length === 0) {
+          setDeals([]);
+          return;
+        }
+        const migrated: DealCard[] = [];
+        for (const d of local) {
+          try {
+            const row = await dealsApi.create({
+              boardKey,
+              clientName: d.clientName,
+              stage: d.stage,
+              dealValue: d.dealValue,
+              contactName: d.contactName,
+              daysInStage: d.daysInStage,
+              assignedUser: d.assignedUser,
+              tag: d.tag,
+              createdAt: d.createdAt,
+              clientId: d.clientId,
+            });
+            migrated.push(row as DealCard);
+          } catch {
+            /* skip a card that fails to migrate */
+          }
+        }
+        if (!cancelled) setDeals(migrated);
+        localStorage.removeItem(key);
+      } catch (e: any) {
+        if (!cancelled) setActionError(e?.message || "Failed to load deals");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [boardKey, key]);
 
   const [assigneeFilter, setAssigneeFilter] = React.useState("ALL");
   const [tagFilter, setTagFilter] = React.useState("ALL");
@@ -161,11 +200,12 @@ export default function KanbanBoard() {
     assignedUser: "",
     tag: "",
     createdAt: new Date().toISOString().slice(0, 10),
+    contactName: "",
   });
   const [formData, setFormData] = React.useState({
     displayName: "",
     clientType: "COMPANY" as "COMPANY" | "INDIVIDUAL",
-    status: "PROSPECT" as "PROSPECT" | "ACTIVE" | "INACTIVE",
+    status: "ACTIVE" as "PROSPECT" | "ACTIVE" | "INACTIVE",
     billingStreet: "",
     billingCity: "",
     billingCountry: "",
@@ -203,6 +243,9 @@ export default function KanbanBoard() {
 
   const onDropToStage = (stage: Stage, dealId: string) => {
     setDeals((prev) => prev.map((d) => (d.id === dealId ? { ...d, stage, daysInStage: 0 } : d)));
+    dealsApi
+      .update(dealId, { stage, daysInStage: 0 })
+      .catch((e: any) => setActionError(e?.message || "Failed to move deal"));
   };
 
   React.useEffect(() => {
@@ -228,7 +271,7 @@ export default function KanbanBoard() {
     setFormData({
       displayName: "",
       clientType: "COMPANY",
-      status: "PROSPECT",
+      status: "ACTIVE",
       billingStreet: "",
       billingCity: "",
       billingCountry: "",
@@ -295,7 +338,7 @@ export default function KanbanBoard() {
       setFormData({
         displayName: c.displayName || "",
         clientType: c.clientType || "COMPANY",
-        status: c.status || "PROSPECT",
+        status: c.status || "ACTIVE",
         billingStreet: c.billingStreet || "",
         billingCity: c.billingCity || "",
         billingCountry: c.billingCountry || "",
@@ -341,17 +384,30 @@ export default function KanbanBoard() {
       await clientsApi.update(editClientId, {
         ...toClientPayload(),
       });
+      const nextName = formData.displayName.trim();
+      const nextContact =
+        formData.contacts.find((c) => c.isPrimaryContact)?.firstName ||
+        formData.contacts[0]?.firstName ||
+        "";
+      if (editingDeal) {
+        try {
+          await dealsApi.update(editingDeal.id, {
+            clientId: editClientId,
+            clientName: nextName || editingDeal.clientName,
+            contactName: nextContact || editingDeal.contactName,
+          });
+        } catch {
+          /* card link persisted best-effort */
+        }
+      }
       setDeals((prev) =>
         prev.map((d) =>
           d.id === editingDeal?.id
             ? {
                 ...d,
                 clientId: editClientId,
-                clientName: formData.displayName.trim() || d.clientName,
-                contactName:
-                  formData.contacts.find((c) => c.isPrimaryContact)?.firstName ||
-                  formData.contacts[0]?.firstName ||
-                  d.contactName,
+                clientName: nextName || d.clientName,
+                contactName: nextContact || d.contactName,
               }
             : d
         )
@@ -377,7 +433,7 @@ export default function KanbanBoard() {
       const created = await clientsApi.create({
         displayName: deal.clientName,
         clientType: "COMPANY",
-        status: "PROSPECT",
+        status: "ACTIVE",
         billingStreet: "",
         billingCity: "",
         billingCountry: "",
@@ -401,36 +457,37 @@ export default function KanbanBoard() {
       });
       const updatedClients = await clientsApi.list();
       setClients(updatedClients);
+      try {
+        await dealsApi.update(deal.id, { clientId: created.id });
+      } catch {
+        /* card link persisted best-effort */
+      }
       setDeals((prev) => prev.map((d) => (d.id === deal.id ? { ...d, clientId: created.id } : d)));
     } catch (err: any) {
       setActionError(err?.message || "Failed to add client from card");
     }
   };
 
-  const handleAddCardWithClient = async () => {
+  const handleAddDeal = async () => {
     setActionError(null);
-    if (!formData.displayName.trim()) {
-      setActionError("Display name is required");
+    const name = formData.displayName.trim();
+    if (!name) {
+      setActionError("Deal / prospect name is required");
       return;
     }
     try {
-      const created = await clientsApi.create({ ...toClientPayload() });
-      const updatedClients = await clientsApi.list();
-      setClients(updatedClients);
-      const primary = formData.contacts.find((c) => c.isPrimaryContact) || formData.contacts[0];
-      const newCard: DealCard = {
-        id: `d-${Date.now()}`,
-        clientId: created.id,
-        clientName: formData.displayName.trim(),
+      const created = await dealsApi.create({
+        boardKey,
+        clientName: name,
+        stage: cardMeta.stage,
         dealValue: Number(cardMeta.dealValue || 0),
-        contactName: `${primary?.firstName || ""} ${primary?.lastName || ""}`.trim() || "Contact",
+        contactName: cardMeta.contactName.trim() || "—",
         daysInStage: Number(cardMeta.daysInStage || 0),
         assignedUser: cardMeta.assignedUser || "Unassigned",
         tag: cardMeta.tag || "General",
         createdAt: cardMeta.createdAt || new Date().toISOString().slice(0, 10),
-        stage: cardMeta.stage,
-      };
-      setDeals((prev) => [newCard, ...prev]);
+      });
+      setDeals((prev) => [created as DealCard, ...prev]);
       setOpenAddCardDialog(false);
       resetClientForm();
       setCardMeta({
@@ -440,9 +497,10 @@ export default function KanbanBoard() {
         assignedUser: "",
         tag: "",
         createdAt: new Date().toISOString().slice(0, 10),
+        contactName: "",
       });
     } catch (err: any) {
-      setActionError(err?.message || "Failed to create card/client");
+      setActionError(err?.message || "Failed to add deal");
     }
   };
 
@@ -717,7 +775,6 @@ export default function KanbanBoard() {
                 <MenuItem value="INDIVIDUAL">Individual</MenuItem>
               </TextField>
               <TextField select fullWidth size="small" label="Status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}>
-                <MenuItem value="PROSPECT">Prospect</MenuItem>
                 <MenuItem value="ACTIVE">Active</MenuItem>
                 <MenuItem value="INACTIVE">Inactive</MenuItem>
               </TextField>
@@ -824,11 +881,27 @@ export default function KanbanBoard() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={openAddCardDialog} onClose={() => setOpenAddCardDialog(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Add Card (Creates Client)</DialogTitle>
+      <Dialog open={openAddCardDialog} onClose={() => setOpenAddCardDialog(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Add deal</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <Typography variant="subtitle2">Card details</Typography>
+            <Typography variant="body2" color="text.secondary">
+              A deal is a lead in your pipeline. It only becomes a client when you press the ✓
+              on its card (after they sign).
+            </Typography>
+            <TextField
+              label="Deal / prospect name"
+              size="small"
+              required
+              value={formData.displayName}
+              onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+            />
+            <TextField
+              label="Contact name"
+              size="small"
+              value={cardMeta.contactName}
+              onChange={(e) => setCardMeta((p) => ({ ...p, contactName: e.target.value }))}
+            />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
               <TextField select fullWidth size="small" label="Stage" value={cardMeta.stage} onChange={(e) => setCardMeta((p) => ({ ...p, stage: e.target.value as Stage }))}>
                 {STAGES.map((s) => (
@@ -836,7 +909,6 @@ export default function KanbanBoard() {
                 ))}
               </TextField>
               <TextField fullWidth size="small" type="number" label="Deal value" value={cardMeta.dealValue} onChange={(e) => setCardMeta((p) => ({ ...p, dealValue: e.target.value }))} />
-              <TextField fullWidth size="small" type="number" label="Days in stage" value={cardMeta.daysInStage} onChange={(e) => setCardMeta((p) => ({ ...p, daysInStage: e.target.value }))} />
             </Stack>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
               <TextField
@@ -858,116 +930,16 @@ export default function KanbanBoard() {
                 })}
               </TextField>
               <TextField fullWidth size="small" label="Tag" value={cardMeta.tag} onChange={(e) => setCardMeta((p) => ({ ...p, tag: e.target.value }))} />
+            </Stack>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <TextField fullWidth size="small" type="number" label="Days in stage" value={cardMeta.daysInStage} onChange={(e) => setCardMeta((p) => ({ ...p, daysInStage: e.target.value }))} />
               <TextField fullWidth size="small" type="date" label="Created date" value={cardMeta.createdAt} onChange={(e) => setCardMeta((p) => ({ ...p, createdAt: e.target.value }))} InputLabelProps={{ shrink: true }} />
             </Stack>
-            <Typography variant="subtitle2">Client details</Typography>
-            <TextField label="Company / display name" size="small" value={formData.displayName} onChange={(e) => setFormData({ ...formData, displayName: e.target.value })} />
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField select fullWidth size="small" label="Client type" value={formData.clientType} onChange={(e) => setFormData({ ...formData, clientType: e.target.value as any })}>
-                <MenuItem value="COMPANY">Company</MenuItem>
-                <MenuItem value="INDIVIDUAL">Individual</MenuItem>
-              </TextField>
-              <TextField select fullWidth size="small" label="Status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}>
-                <MenuItem value="PROSPECT">Prospect</MenuItem>
-                <MenuItem value="ACTIVE">Active</MenuItem>
-                <MenuItem value="INACTIVE">Inactive</MenuItem>
-              </TextField>
-            </Stack>
-            <TextField label="Street" size="small" value={formData.billingStreet} onChange={(e) => setFormData({ ...formData, billingStreet: e.target.value })} />
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField fullWidth label="City" size="small" value={formData.billingCity} onChange={(e) => setFormData({ ...formData, billingCity: e.target.value })} />
-              <TextField fullWidth label="Postal code" size="small" value={formData.billingPostalCode} onChange={(e) => setFormData({ ...formData, billingPostalCode: e.target.value })} />
-            </Stack>
-            <TextField label="Country" size="small" value={formData.billingCountry} onChange={(e) => setFormData({ ...formData, billingCountry: e.target.value })} />
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField select fullWidth size="small" label="Default currency" value={formData.defaultCurrency} onChange={(e) => setFormData({ ...formData, defaultCurrency: e.target.value })}>
-                {CURRENCY_CODES.map((c) => (
-                  <MenuItem key={c} value={c}>
-                    {CURRENCY_DETAILS[c]?.label ?? c}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField select fullWidth size="small" label="Default payment terms" value={formData.paymentTerms} onChange={(e) => setFormData({ ...formData, paymentTerms: e.target.value })}>
-                {PAYMENT_TERMS.map((pt) => (
-                  <MenuItem key={pt.value} value={pt.value}>
-                    {pt.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Stack>
-            <TextField size="small" label="Tax number / VAT / NTN" value={formData.taxNumber} onChange={(e) => setFormData({ ...formData, taxNumber: e.target.value })} />
-            <TextField size="small" type="number" label="Default tax rate (%)" value={formData.defaultTaxRate} onChange={(e) => setFormData({ ...formData, defaultTaxRate: e.target.value })} />
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField fullWidth size="small" label="Website" value={formData.website} onChange={(e) => setFormData({ ...formData, website: e.target.value })} />
-              <TextField fullWidth size="small" label="Industry" value={formData.industry} onChange={(e) => setFormData({ ...formData, industry: e.target.value })} />
-            </Stack>
-            <TextField size="small" type="date" label="Client since" value={formData.clientSince} onChange={(e) => setFormData({ ...formData, clientSince: e.target.value })} InputLabelProps={{ shrink: true }} />
-            <TextField size="small" multiline minRows={2} label="Internal notes" value={formData.internalNotes} onChange={(e) => setFormData({ ...formData, internalNotes: e.target.value })} />
-            <FormControlLabel control={<Checkbox checked={formData.chargeTax} onChange={(e) => setFormData({ ...formData, chargeTax: e.target.checked })} />} label="Charge tax on invoices (default)" />
-            <TextField
-              size="small"
-              label="Add tag"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  const t = tagInput.trim();
-                  if (t && !formData.tags.includes(t)) {
-                    setFormData({ ...formData, tags: [...formData.tags, t] });
-                    setTagInput("");
-                  }
-                }
-              }}
-            />
-            <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
-              {formData.tags.map((tag) => (
-                <Chip key={tag} label={tag} size="small" onDelete={() => setFormData({ ...formData, tags: formData.tags.filter((x) => x !== tag) })} />
-              ))}
-            </Box>
-            <Typography variant="subtitle2">Contacts</Typography>
-            {formData.contacts.map((row, idx) => (
-              <Paper key={row.key} variant="outlined" sx={{ p: 1.25, borderColor: "divider" }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                  <Typography variant="body2">Contact {idx + 1}</Typography>
-                  {formData.contacts.length > 1 ? (
-                    <IconButton size="small" onClick={() => setFormData((prev) => ({ ...prev, contacts: prev.contacts.filter((x) => x.key !== row.key) }))}>
-                      <DeleteOutline fontSize="small" />
-                    </IconButton>
-                  ) : null}
-                </Stack>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                  <TextField size="small" label="First name" value={row.firstName} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, firstName: e.target.value } : c)) }))} />
-                  <TextField size="small" label="Last name" value={row.lastName} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, lastName: e.target.value } : c)) }))} />
-                </Stack>
-                <TextField fullWidth size="small" label="Email" value={row.email} sx={{ mt: 1 }} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, email: e.target.value } : c)) }))} />
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mt: 1 }}>
-                  <TextField size="small" label="Phone" value={row.phone} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, phone: e.target.value } : c)) }))} />
-                  <TextField size="small" label="Mobile" value={row.mobile} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, mobile: e.target.value } : c)) }))} />
-                </Stack>
-                <TextField fullWidth size="small" label="Job title" sx={{ mt: 1 }} value={row.jobTitle} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, jobTitle: e.target.value } : c)) }))} />
-                <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
-                  <FormControlLabel control={<Checkbox checked={row.isPrimaryContact} onChange={() => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => ({ ...c, isPrimaryContact: c.key === row.key })) }))} />} label="Primary" />
-                  <FormControlLabel control={<Checkbox checked={row.isBillingContact} onChange={(e) => setFormData((prev) => ({ ...prev, contacts: prev.contacts.map((c) => (c.key === row.key ? { ...c, isBillingContact: e.target.checked } : c)) }))} />} label="Billing" />
-                </Stack>
-              </Paper>
-            ))}
-            <Button
-              startIcon={<AddCircleOutline />}
-              onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
-                  contacts: [...prev.contacts, emptyContact(false)],
-                }))
-              }
-            >
-              Add contact
-            </Button>
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOpenAddCardDialog(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleAddCardWithClient}>Create Card</Button>
+          <Button variant="contained" onClick={handleAddDeal}>Add deal</Button>
         </DialogActions>
       </Dialog>
 

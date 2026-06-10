@@ -243,6 +243,30 @@ export const crmContactsApi = {
     apiRequest<void>(`/crm-contacts/${id}`, { method: 'DELETE' }),
 };
 
+export type DealRow = {
+  id: string;
+  clientName: string;
+  clientId?: string;
+  dealValue: number;
+  contactName: string;
+  daysInStage: number;
+  assignedUser: string;
+  tag: string;
+  createdAt: string;
+  stage: string;
+};
+
+export const dealsApi = {
+  list: (boardKey: string) =>
+    apiRequest<DealRow[]>(`/deals?boardKey=${encodeURIComponent(boardKey)}`),
+  create: (data: Record<string, unknown>) =>
+    apiRequest<DealRow>('/deals', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<DealRow>(`/deals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id: string) =>
+    apiRequest<void>(`/deals/${id}`, { method: 'DELETE' }),
+};
+
 export type EmsOverviewStats = {
   userCount: number;
   activeProfiles: number;
