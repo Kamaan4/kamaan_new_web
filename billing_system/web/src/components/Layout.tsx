@@ -32,7 +32,6 @@ import {
   EditNote,
   Assessment,
   AttachMoney,
-  ViewKanban,
   TaskAlt,
   Business,
   GridView,
@@ -137,7 +136,6 @@ export default function Layout() {
 
   const taskFlatNav: PrimaryNavItem[] = [
     { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
-    { key: "task-kanban", text: "Kanban", icon: <ViewKanban fontSize="small" />, path: "/app/sales/kanban" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
@@ -248,7 +246,6 @@ export default function Layout() {
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
     if (pathname.startsWith("/app/tasks/all-tasks") || pathname === "/app/tasks/overview") return "task-overview";
-    if (pathname.startsWith("/app/sales/kanban") || pathname.startsWith("/app/space/")) return "task-kanban";
     if (pathname.startsWith("/app/clients")) return "task-overview";
     return "task-overview";
   };
