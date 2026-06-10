@@ -352,12 +352,12 @@ export default function Layout() {
             textTransform: "none",
             px: 1.25,
             py: 0.85,
-            color: flowColors.navy,
+            color: flowPage.text,
             borderRadius: 2,
-            border: `1px solid ${flowColors.border}`,
+            border: `1px solid ${flowPage.border}`,
             bgcolor: "action.hover",
             boxShadow: "none",
-            "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowColors.borderStrong, boxShadow: "none" },
+            "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowPage.border, boxShadow: "none" },
           }}
         >
           <Box sx={{ textAlign: "left", minWidth: 0, overflow: "hidden" }}>
@@ -367,7 +367,7 @@ export default function Layout() {
             >
               WORKSPACE
             </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: flowColors.navy, lineHeight: 1.25 }} noWrap>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text, lineHeight: 1.25 }} noWrap>
               {WORKSPACE_LABELS[workspace].title}
             </Typography>
           </Box>
@@ -394,7 +394,7 @@ export default function Layout() {
                   mb: 0.35,
                   py: 0.85,
                   color: mutedColor,
-                  "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowColors.navy },
+                  "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
                   "& .MuiListItemIcon-root": { minWidth: 34, color: "inherit" },
                   "&.Mui-selected": {
                     bgcolor: shellTokens.navActiveBg,
