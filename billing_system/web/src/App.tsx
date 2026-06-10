@@ -22,7 +22,6 @@ import Teams from "./pages/Teams";
 import AllPeople from "./pages/AllPeople";
 import TeamUsers from "./pages/TeamUsers";
 import RolesPermissions from "./pages/RolesPermissions";
-import KanbanBoard from "./pages/KanbanBoard";
 import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
 import AllTasksBoard from "./pages/AllTasksBoard";
@@ -108,8 +107,6 @@ function App() {
               <Route path="team/people" element={<AllPeople />} />
               <Route path="team/users" element={<TeamUsers />} />
               <Route path="team/roles" element={<RolesPermissions />} />
-              <Route path="sales/kanban" element={<KanbanBoard />} />
-              <Route path="space/:spaceName/file/:fileName" element={<KanbanBoard />} />
               <Route path="crm/contacts" element={<CrmContacts />} />
               <Route path="crm/pipeline" element={<CrmPipeline />} />
               <Route path="crm/clients" element={<Clients />} />

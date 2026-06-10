@@ -71,9 +71,6 @@ export function workspaceFromPathname(pathname: string): WorkspaceId {
   ) {
     return "billing";
   }
-  if (pathname.startsWith("/app/sales/") || pathname.startsWith("/app/space/")) {
-    return "task";
-  }
   if (pathname.startsWith("/app/clients")) {
     const s = readStoredWorkspace();
     if (s === "crm") return "crm";

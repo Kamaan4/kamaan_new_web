@@ -77,12 +77,8 @@ type DealCard = {
   stage: Stage;
 };
 
-const initialDeals: DealCard[] = [
-  { id: "d1", clientName: "Acme Corp", dealValue: 15000, contactName: "Sarah Lee", daysInStage: 0, assignedUser: "Badar F.", tag: "Enterprise", createdAt: "2026-04-01", stage: "Lead" },
-  { id: "d2", clientName: "Nova Media", dealValue: 9500, contactName: "Ali Khan", daysInStage: 5, assignedUser: "Badar F.", tag: "Marketing", createdAt: "2026-04-03", stage: "Qualified" },
-  { id: "d3", clientName: "Vertex Labs", dealValue: 22000, contactName: "Hina Tariq", daysInStage: 2, assignedUser: "AZ", tag: "SaaS", createdAt: "2026-04-06", stage: "Proposal Sent" },
-  { id: "d4", clientName: "Dentia", dealValue: 14000, contactName: "Tahir", daysInStage: 7, assignedUser: "AZ", tag: "Healthcare", createdAt: "2026-04-02", stage: "Negotiation" },
-];
+/** No seeded demo deals — boards start empty for a clean, real workspace. */
+const initialDeals: DealCard[] = [];
 
 type ContactForm = {
   key: string;
@@ -390,7 +386,7 @@ export default function KanbanBoard() {
           {
             firstName,
             lastName,
-            email: `${deal.clientName.toLowerCase().replace(/[^a-z0-9]+/g, "")}@example.com`,
+            email: "",
             phone: null,
             mobile: null,
             jobTitle: null,
