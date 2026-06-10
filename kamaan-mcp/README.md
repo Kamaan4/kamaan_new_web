@@ -5,7 +5,7 @@ Billing/Ops API to a Claude chat so you can run your team and business in natura
 language — **people & EMS, messaging, CRM, clients, and billing** — through one
 scoped service account.
 
-This is the **Claude control layer** described in [`../SITEMAP.md`](../SITEMAP.md).
+This is the **Claude control layer** described in [`../docs/SITEMAP.md`](../docs/SITEMAP.md).
 
 ---
 
@@ -137,7 +137,7 @@ So task management (your #1 goal) is **not** in this v1. What *is* possible toda
 3. Migrate `AllTasksBoard` to read/write the API instead of `localStorage`.
 4. Add `kamaan_list_tasks` / `create` / `update` / `assign` / `move` tools here.
 
-That's the recommended immediate next step — see `../SITEMAP.md`.
+That's the recommended immediate next step — see `../docs/SITEMAP.md`.
 
 ## Roadmap
 
