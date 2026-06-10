@@ -29,7 +29,7 @@ function yearSuffix2(): string {
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
-async function nextDraftInvoiceNumber(companyId: string, db: DbClient = prisma): Promise<string> {
+export async function nextDraftInvoiceNumber(companyId: string, db: DbClient = prisma): Promise<string> {
   const yy = yearSuffix2();
   const prefix = `D-${yy}-`;
   const last = await db.invoice.findFirst({
@@ -126,6 +126,7 @@ router.get("/invoices/:id", requireAuth, async (req: Request, res: Response) => 
         bankAccount: true,
         company: true,
         items: { orderBy: { sortOrder: "asc" } },
+        payments: { orderBy: { paidAt: "desc" } },
       },
     });
     if (!invoice) {
@@ -235,6 +236,8 @@ router.put("/invoices/:id", requireAuth, async (req: Request, res: Response) => 
       items,
       currency,
       tags,
+      discountCents,
+      shippingCents,
     } = req.body;
 
     const existing = await prisma.invoice.findFirst({
@@ -277,31 +280,57 @@ router.put("/invoices/:id", requireAuth, async (req: Request, res: Response) => 
     if (currency !== undefined) updates.currency = currency;
     if (tags !== undefined) updates.tags = typeof tags === "string" ? tags : Array.isArray(tags) ? tags.join(",") : tags;
 
-    if (Array.isArray(items) && items.length >= 0) {
-      await prisma.invoiceItem.deleteMany({ where: { invoiceId: id } });
-      let subtotalCents = 0;
-      const createMany = items.map((item: any, index: number) => {
-        const qty = parseFloat(item.quantity) || 1;
-        const unitCents = parseInt(item.unitPriceCents, 10) || 0;
-        const lineTotalCents = Math.round(qty * unitCents);
-        subtotalCents += lineTotalCents;
-        return {
-          invoiceId: id,
-          sortOrder: item.sortOrder ?? index,
-          description: item.description || "",
-          quantity: qty,
-          unitPriceCents: unitCents,
-          taxRate: parseFloat(item.taxRate) || 0,
-          lineTotalCents,
-        };
-      });
-      if (createMany.length) {
-        await prisma.invoiceItem.createMany({ data: createMany });
+    // Order-level discount / shipping (cents). Clamp to >= 0; fall back to existing.
+    const toCents = (v: unknown, fallback: number): number => {
+      if (v === undefined || v === null || v === "") return fallback;
+      const n = parseInt(String(v), 10);
+      return Number.isFinite(n) ? Math.max(0, n) : fallback;
+    };
+    const nextDiscount = toCents(discountCents, existing.discountCents);
+    const nextShipping = toCents(shippingCents, existing.shippingCents);
+    if (discountCents !== undefined) updates.discountCents = nextDiscount;
+    if (shippingCents !== undefined) updates.shippingCents = nextShipping;
+
+    // Recompute money whenever items, discount, or shipping change.
+    const moneyChanged =
+      (Array.isArray(items) && items.length >= 0) ||
+      discountCents !== undefined ||
+      shippingCents !== undefined;
+
+    if (moneyChanged) {
+      let subtotalCents = existing.subtotalCents;
+      let taxCents = existing.taxCents;
+
+      if (Array.isArray(items)) {
+        await prisma.invoiceItem.deleteMany({ where: { invoiceId: id } });
+        subtotalCents = 0;
+        taxCents = 0;
+        const createMany = items.map((item: any, index: number) => {
+          const qty = parseFloat(item.quantity) || 1;
+          const unitCents = parseInt(item.unitPriceCents, 10) || 0;
+          const taxRate = parseFloat(item.taxRate) || 0;
+          const lineTotalCents = Math.round(qty * unitCents);
+          subtotalCents += lineTotalCents;
+          taxCents += Math.round((lineTotalCents * taxRate) / 100);
+          return {
+            invoiceId: id,
+            sortOrder: item.sortOrder ?? index,
+            description: item.description || "",
+            quantity: qty,
+            unitPriceCents: unitCents,
+            taxRate,
+            lineTotalCents,
+          };
+        });
+        if (createMany.length) {
+          await prisma.invoiceItem.createMany({ data: createMany });
+        }
       }
-      const taxCents = Math.round(subtotalCents * 0); // no default tax; could use client chargeTax
+
       updates.subtotalCents = subtotalCents;
       updates.taxCents = taxCents;
-      updates.totalCents = subtotalCents + taxCents;
+      // Total = subtotal − discount + shipping + tax (never below zero).
+      updates.totalCents = Math.max(0, subtotalCents - nextDiscount + nextShipping + taxCents);
     }
 
     const updated = await prisma.invoice.update({
@@ -462,6 +491,11 @@ router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Res
           sentAt,
         },
       });
+      // Any billable items pulled onto this invoice are now billed.
+      await tx.billableItem.updateMany({
+        where: { invoiceId: id, status: "ADDED_TO_INVOICE" },
+        data: { status: "BILLED" },
+      });
       if (invoice.clientId) {
         await tx.clientActivityLog.create({
           data: activityLogData({
@@ -592,6 +626,281 @@ router.post("/invoices/:id/mark-paid", requireAuth, async (req: Request, res: Re
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to mark invoice as paid" });
+  }
+});
+
+// Record a payment of any amount (partial-aware). Status becomes PAID only when fully covered.
+const PAYMENT_METHODS = ["BANK_TRANSFER", "CASH", "STRIPE", "PAYPAL", "OTHER"] as const;
+router.post("/invoices/:id/payments", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const { amountCents, method, reference, paidAt } = req.body || {};
+
+    const amount = parseInt(String(amountCents), 10);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ message: "A payment amount greater than zero is required." });
+    }
+    const payMethod = PAYMENT_METHODS.includes(method) ? method : "BANK_TRANSFER";
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: { client: true },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status === "CANCELLED") {
+      return res.status(400).json({ message: "Cannot record a payment on a cancelled invoice." });
+    }
+    if (invoice.status === "PAID") {
+      return res.status(400).json({ message: "Invoice is already fully paid." });
+    }
+    if (invoice.client) {
+      if (invoice.client.status === "INACTIVE") {
+        return res.status(400).json({
+          message: "Cannot record payment for inactive clients. Reactivate the client first.",
+          code: "CLIENT_INACTIVE",
+        });
+      }
+      if (invoice.client.status === "PROSPECT") {
+        return res.status(400).json({
+          message: "Activate the client before recording payment on an invoice.",
+          code: "CLIENT_NEEDS_ACTIVATION",
+        });
+      }
+    }
+
+    const companyId = user.companyId as string;
+    const updated = await prisma.$transaction(async (tx) => {
+      // A draft becomes a real issued invoice the moment money is recorded against it.
+      const data: any = {};
+      if (invoice.status === "DRAFT") {
+        data.invoiceNumber = await nextInvoiceNumber(companyId);
+        data.status = "SENT";
+        data.sentAt = new Date();
+      }
+      if (Object.keys(data).length) {
+        await tx.invoice.update({ where: { id }, data });
+      }
+      if (invoice.status === "DRAFT") {
+        await tx.billableItem.updateMany({
+          where: { invoiceId: id, status: "ADDED_TO_INVOICE" },
+          data: { status: "BILLED" },
+        });
+      }
+
+      await tx.payment.create({
+        data: {
+          invoiceId: id,
+          amountCents: amount,
+          method: payMethod,
+          reference: reference ? String(reference) : null,
+          ...(paidAt ? { paidAt: new Date(paidAt) } : {}),
+        },
+      });
+      const afterPay = await tx.invoice.update({
+        where: { id },
+        data: { amountPaidCents: { increment: amount } },
+      });
+
+      // Fully covered → PAID; otherwise leave issued (SENT/OVERDUE) so it shows as partially paid.
+      const fullyPaid = afterPay.amountPaidCents >= afterPay.totalCents;
+      if (fullyPaid && afterPay.status !== "PAID") {
+        await tx.invoice.update({ where: { id }, data: { status: "PAID" } });
+      }
+
+      const finalInv = await tx.invoice.findUniqueOrThrow({ where: { id } });
+      if (invoice.clientId) {
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId,
+            companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: fullyPaid ? "PAYMENT_RECORDED" : "PAYMENT_PARTIAL",
+            summary: fullyPaid
+              ? `Payment recorded — ${finalInv.invoiceNumber} fully paid`
+              : `Partial payment recorded on ${finalInv.invoiceNumber}`,
+            invoiceId: id,
+            metadata: { amountCents: amount, paymentMethod: payMethod },
+          }),
+        });
+      }
+      return tx.invoice.findUnique({
+        where: { id },
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          company: true,
+          items: { orderBy: { sortOrder: "asc" } },
+          payments: { orderBy: { paidAt: "desc" } },
+        },
+      });
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to record payment" });
+  }
+});
+
+// Cancel (void) an invoice. Frees any attached billable items so they can be re-billed.
+router.post("/invoices/:id/cancel", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status === "CANCELLED") {
+      return res.status(400).json({ message: "Invoice is already cancelled." });
+    }
+    if (invoice.status === "PAID") {
+      return res.status(400).json({ message: "Paid invoices cannot be cancelled." });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.billableItem.updateMany({
+        where: { invoiceId: id },
+        data: { invoiceId: null, status: "UNBILLED" },
+      });
+      await tx.invoice.update({ where: { id }, data: { status: "CANCELLED" } });
+      if (invoice.clientId) {
+        await tx.clientActivityLog.create({
+          data: activityLogData({
+            clientId: invoice.clientId,
+            companyId: user.companyId,
+            userId: user.id,
+            userEmail: user.email ?? null,
+            kind: "INVOICE_CANCELLED",
+            summary: `Invoice ${invoice.invoiceNumber} cancelled`,
+            invoiceId: id,
+          }),
+        });
+      }
+      return tx.invoice.findFirstOrThrow({
+        where: { id },
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          items: { orderBy: { sortOrder: "asc" } },
+          payments: { orderBy: { paidAt: "desc" } },
+        },
+      });
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to cancel invoice" });
+  }
+});
+
+// Pull selected unbilled billable items onto a draft invoice as line items.
+router.post("/invoices/:id/add-billable-items", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+    const rawIds = (req.body || {}).itemIds;
+    const itemIds = Array.isArray(rawIds)
+      ? [...new Set(rawIds.filter((x): x is string => typeof x === "string" && x.length > 0))]
+      : [];
+    if (itemIds.length === 0) {
+      return res.status(400).json({ message: "Select at least one item to add." });
+    }
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: { items: true },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status !== "DRAFT") {
+      return res.status(400).json({ message: "Only draft invoices can have items added." });
+    }
+
+    const billables = await prisma.billableItem.findMany({
+      where: { id: { in: itemIds }, companyId: user.companyId, status: "UNBILLED", billable: true },
+      include: { client: true },
+    });
+    if (billables.length === 0) {
+      return res.status(400).json({ message: "No unbilled items were found to add." });
+    }
+
+    // All items must belong to one client; that client becomes the invoice client.
+    const clientIds = [...new Set(billables.map((b) => b.clientId))];
+    if (clientIds.length > 1) {
+      return res.status(400).json({ message: "Selected items belong to different clients." });
+    }
+    const itemClientId = clientIds[0]!;
+    if (invoice.clientId && invoice.clientId !== itemClientId) {
+      return res.status(400).json({ message: "These items belong to a different client than the invoice." });
+    }
+    const client = billables[0]!.client;
+    if (client.status === "INACTIVE") {
+      return res.status(400).json({ message: "Cannot bill an inactive client.", code: "CLIENT_INACTIVE" });
+    }
+    if (client.status === "PROSPECT") {
+      return res.status(400).json({
+        message: "Activate the client before adding billable items to an invoice.",
+        code: "CLIENT_PROSPECT",
+      });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      let nextSort = invoice.items.reduce((m, it) => Math.max(m, it.sortOrder + 1), invoice.items.length);
+      for (const b of billables) {
+        const lineTotalCents = Math.round(b.quantity * b.rateCents);
+        await tx.invoiceItem.create({
+          data: {
+            invoiceId: id,
+            sortOrder: nextSort++,
+            description: b.description,
+            quantity: b.quantity,
+            unitPriceCents: b.rateCents,
+            taxRate: 0,
+            lineTotalCents,
+          },
+        });
+      }
+      await tx.billableItem.updateMany({
+        where: { id: { in: billables.map((b) => b.id) } },
+        data: { status: "ADDED_TO_INVOICE", invoiceId: id },
+      });
+      if (!invoice.clientId) {
+        await tx.invoice.update({ where: { id }, data: { clientId: itemClientId } });
+      }
+
+      // Recompute money from the full item set (existing + newly added).
+      const allItems = await tx.invoiceItem.findMany({ where: { invoiceId: id } });
+      let subtotalCents = 0;
+      let taxCents = 0;
+      for (const it of allItems) {
+        subtotalCents += it.lineTotalCents;
+        taxCents += Math.round((it.lineTotalCents * (it.taxRate || 0)) / 100);
+      }
+      const totalCents = Math.max(0, subtotalCents - invoice.discountCents + invoice.shippingCents + taxCents);
+      await tx.invoice.update({ where: { id }, data: { subtotalCents, taxCents, totalCents } });
+
+      return tx.invoice.findFirstOrThrow({
+        where: { id },
+        include: {
+          client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+          bankAccount: true,
+          items: { orderBy: { sortOrder: "asc" } },
+          payments: { orderBy: { paidAt: "desc" } },
+        },
+      });
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to add billable items" });
   }
 });
 
@@ -857,6 +1166,8 @@ router.get("/invoices/:id/pdf", authQueryToken, requireAuth, async (req: Request
   <div class="totals-wrap">
     <table class="totals">
       <tr><td>Sub Total:</td><td>${fmt(invoice.subtotalCents)}</td></tr>
+      ${invoice.discountCents > 0 ? `<tr><td>Discount:</td><td>-${fmt(invoice.discountCents)}</td></tr>` : ""}
+      ${invoice.shippingCents > 0 ? `<tr><td>Shipping:</td><td>${fmt(invoice.shippingCents)}</td></tr>` : ""}
       <tr><td>Tax:</td><td>${fmt(invoice.taxCents)}</td></tr>
       <tr class="grand"><td>GRAND TOTAL :</td><td>${fmt(invoice.totalCents)}</td></tr>
     </table>

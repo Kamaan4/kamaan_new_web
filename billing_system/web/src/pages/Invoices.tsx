@@ -50,10 +50,14 @@ import {
 import { apiRequest, invoicePdfUrl } from "../utils/api";
 import {
   classifyInvoice,
+  isInvoiceDraft,
   GROUP_ORDER,
   GROUP_LABELS,
   type InvoiceGroupId,
 } from "../utils/invoiceGrouping";
+
+/** Drafts have a dedicated page, so the Invoices list shows only finalized statuses. */
+const DISPLAY_GROUPS: InvoiceGroupId[] = GROUP_ORDER.filter((g) => g !== "draft");
 
 interface ContactRow {
   id?: string;
@@ -171,10 +175,13 @@ export default function Invoices() {
     loadInvoices();
   }, [loadInvoices]);
 
+  // Drafts live on the dedicated Drafts page; never show them on the Invoices list.
+  const nonDraftInvoices = useMemo(() => invoices.filter((inv) => !isInvoiceDraft(inv)), [invoices]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return invoices;
-    return invoices.filter((inv) => {
+    if (!q) return nonDraftInvoices;
+    return nonDraftInvoices.filter((inv) => {
       const num = inv.invoiceNumber.toLowerCase();
       const client = inv.client?.displayName?.toLowerCase() ?? "";
       const email =
@@ -184,7 +191,7 @@ export default function Invoices() {
       const tags = (inv.tags || "").toLowerCase();
       return num.includes(q) || client.includes(q) || email.toLowerCase().includes(q) || tags.includes(q);
     });
-  }, [invoices, search]);
+  }, [nonDraftInvoices, search]);
 
   const { grouped, cancelled } = useMemo(() => {
     const map: Record<InvoiceGroupId, Invoice[]> = {
@@ -368,12 +375,12 @@ export default function Invoices() {
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, 1fr)", lg: "repeat(5, 1fr)" },
+          gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" },
           gap: 2,
           mb: 3,
         }}
       >
-        {GROUP_ORDER.map((gid) => {
+        {DISPLAY_GROUPS.map((gid) => {
           const cfg = statConfig[gid];
           const count = grouped[gid].length;
           const total = totals[gid];
@@ -465,10 +472,10 @@ export default function Invoices() {
         </Box>
       </Paper>
 
-      {invoices.length === 0 && !loading ? (
+      {nonDraftInvoices.length === 0 && !loading ? (
         <Paper variant="outlined" sx={{ borderRadius: 2, p: 6, textAlign: "center", borderColor: "divider" }}>
           <Typography color="text.secondary" gutterBottom>
-            No invoices yet
+            No finalized invoices yet
           </Typography>
           <Button
             variant="contained"
@@ -490,7 +497,7 @@ export default function Invoices() {
         </Paper>
       ) : (
         <Stack spacing={1}>
-          {GROUP_ORDER.map((gid) => {
+          {DISPLAY_GROUPS.map((gid) => {
             const rows = grouped[gid];
             const label = GROUP_LABELS[gid];
             return (

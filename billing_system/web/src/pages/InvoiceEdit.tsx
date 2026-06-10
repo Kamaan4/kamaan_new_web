@@ -96,6 +96,14 @@ interface InvoiceLine {
   productId?: string;
 }
 
+interface Payment {
+  id: string;
+  amountCents: number;
+  method: string;
+  reference: string | null;
+  paidAt: string;
+}
+
 interface Invoice {
   id: string;
   invoiceNumber: string;
@@ -104,16 +112,28 @@ interface Invoice {
   status: string;
   currency: string;
   subtotalCents: number;
+  discountCents?: number;
+  shippingCents?: number;
   taxCents: number;
   totalCents: number;
+  amountPaidCents?: number;
   internalNotes: string | null;
   clientId: string | null;
   bankAccountId: string | null;
   client: Client | null;
   bankAccount: BankAccount | null;
   items: InvoiceLine[];
+  payments?: Payment[];
   tags?: string | null;
 }
+
+const PAYMENT_METHODS: { value: string; label: string }[] = [
+  { value: 'BANK_TRANSFER', label: 'Bank transfer' },
+  { value: 'CASH', label: 'Cash' },
+  { value: 'STRIPE', label: 'Stripe' },
+  { value: 'PAYPAL', label: 'PayPal' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 function AddCustomLineDialog({
   open,
@@ -177,8 +197,13 @@ export default function InvoiceEdit() {
   const [clientSearch, setClientSearch] = useState('');
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [showAddProductDialog, setShowAddProductDialog] = useState(false);
-  const [markPaidOpen, setMarkPaidOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('BANK_TRANSFER');
+  const [payReference, setPayReference] = useState('');
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const createdRef = React.useRef(false);
 
@@ -192,6 +217,7 @@ export default function InvoiceEdit() {
   const [lines, setLines] = useState<InvoiceLine[]>([]);
   const [discountCents, setDiscountCents] = useState(0);
   const [shippingCents, setShippingCents] = useState(0);
+  const [taxRatePct, setTaxRatePct] = useState(0);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [shippingOpen, setShippingOpen] = useState(false);
   const [discountInput, setDiscountInput] = useState('');
@@ -209,6 +235,10 @@ export default function InvoiceEdit() {
       setInvoiceTags(data.tags ? data.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : []);
       setInternalNotes(data.internalNotes || '');
       setDueDate(data.dueDate ? data.dueDate.split('T')[0] : '');
+      setDiscountCents(data.discountCents ?? 0);
+      setShippingCents(data.shippingCents ?? 0);
+      // Tax rate is stored per line; surface the first line's rate as the invoice-level rate.
+      setTaxRatePct((data.items || [])[0]?.taxRate ?? 0);
       setLines(
         (data.items || []).map((item: any, i: number) => ({
           id: item.id,
@@ -260,6 +290,9 @@ export default function InvoiceEdit() {
       setInvoiceTags([]);
       setInternalNotes('');
       setDueDate('');
+      setDiscountCents(0);
+      setShippingCents(0);
+      setTaxRatePct(0);
       loadProducts();
       loadClients();
       loadBankAccounts();
@@ -393,12 +426,14 @@ export default function InvoiceEdit() {
         dueDate: dueDate || null,
         currency: currency,
         tags: invoiceTags.length ? invoiceTags.join(',') : undefined,
+        discountCents,
+        shippingCents,
         items: lines.map((l, i) => ({
           sortOrder: i,
           description: l.description,
           quantity: l.quantity,
           unitPriceCents: l.unitPriceCents,
-          taxRate: l.taxRate ?? 0,
+          taxRate: taxRatePct,
         })),
       };
       const data = await apiRequest<Invoice>(`/invoices/${invoice.id}`, {
@@ -425,6 +460,32 @@ export default function InvoiceEdit() {
     }
   };
 
+  const addBillableItems = async (itemIds: string[]) => {
+    if (!invoice) throw new Error('Invoice still loading');
+    // Persist current edits first so they aren't lost when we reload after adding.
+    await saveDraft();
+    await apiRequest(`/invoices/${invoice.id}/add-billable-items`, {
+      method: 'POST',
+      body: JSON.stringify({ itemIds }),
+    });
+    await loadInvoice();
+  };
+
+  const handleCancelInvoice = async () => {
+    if (!invoice) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await apiRequest(`/invoices/${invoice.id}/cancel`, { method: 'POST' });
+      setCancelOpen(false);
+      loadInvoice();
+    } catch (e: any) {
+      setError(e.message || 'Failed to cancel invoice');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const openPdf = () => {
     if (!invoice) return;
     const url = invoicePdfUrl(invoice.id);
@@ -435,19 +496,39 @@ export default function InvoiceEdit() {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const handleMarkPaid = async () => {
+  const balanceCents = invoice ? Math.max(0, invoice.totalCents - (invoice.amountPaidCents || 0)) : 0;
+
+  const openPaymentDialog = () => {
+    setPayAmount((balanceCents / 100).toFixed(2));
+    setPayMethod('BANK_TRANSFER');
+    setPayReference('');
+    setPayDate(new Date().toISOString().split('T')[0]);
+    setPaymentOpen(true);
+  };
+
+  const handleRecordPayment = async () => {
     if (!invoice) return;
+    const amountCents = Math.round((parseFloat(payAmount) || 0) * 100);
+    if (amountCents <= 0) {
+      setError('Enter a payment amount greater than zero.');
+      return;
+    }
     try {
       setSaving(true);
       setError(null);
-      await apiRequest(`/invoices/${invoice.id}/mark-paid`, {
+      await apiRequest(`/invoices/${invoice.id}/payments`, {
         method: 'POST',
-        body: JSON.stringify({ amountCents: invoice.totalCents, method: 'BANK_TRANSFER' }),
+        body: JSON.stringify({
+          amountCents,
+          method: payMethod,
+          reference: payReference || undefined,
+          paidAt: payDate || undefined,
+        }),
       });
-      setMarkPaidOpen(false);
+      setPaymentOpen(false);
       loadInvoice();
     } catch (e: any) {
-      setError(e.message || 'Failed to mark as paid');
+      setError(e.message || 'Failed to record payment');
     } finally {
       setSaving(false);
     }
@@ -466,12 +547,14 @@ export default function InvoiceEdit() {
         dueDate: dueDate || null,
         currency: currency,
         tags: invoiceTags.length ? invoiceTags.join(',') : undefined,
+        discountCents,
+        shippingCents,
         items: lines.map((l, i) => ({
           sortOrder: i,
           description: l.description,
           quantity: l.quantity,
           unitPriceCents: l.unitPriceCents,
-          taxRate: l.taxRate ?? 0,
+          taxRate: taxRatePct,
         })),
       };
       await apiRequest(`/invoices/${invoice.id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -499,10 +582,14 @@ export default function InvoiceEdit() {
     }
   };
 
-  const subtotalCents = lines.reduce((s, l) => s + (l.quantity * l.unitPriceCents), 0);
-  const taxCents = 0;
+  const subtotalCents = lines.reduce((s, l) => s + Math.round(l.quantity * l.unitPriceCents), 0);
+  // Tax is the invoice-level rate applied per line (matches the server calculation).
+  const taxCents = lines.reduce(
+    (s, l) => s + Math.round((Math.round(l.quantity * l.unitPriceCents) * taxRatePct) / 100),
+    0
+  );
   const estimatedTotalCents = Math.max(0, subtotalCents - discountCents + shippingCents + taxCents);
-  const totalCents = subtotalCents + taxCents;
+  const totalCents = estimatedTotalCents;
   const showDraftCreateOrder = invoice?.status === 'DRAFT' || (isNew && creating && !invoice);
 
   if (loading && !invoice && !isNew) {
@@ -581,6 +668,8 @@ export default function InvoiceEdit() {
           setDueDate={setDueDate}
           subtotalCents={subtotalCents}
           taxCents={taxCents}
+          taxRatePct={taxRatePct}
+          setTaxRatePct={setTaxRatePct}
           estimatedTotalCents={estimatedTotalCents}
           discountCents={discountCents}
           shippingCents={shippingCents}
@@ -598,6 +687,7 @@ export default function InvoiceEdit() {
           saveDraft={saveDraft}
           openPdf={openPdf}
           setFinalizeOpen={setFinalizeOpen}
+          onAddBillables={addBillableItems}
         />
       ) : (
     <Box>
@@ -933,9 +1023,44 @@ export default function InvoiceEdit() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              Subtotal: ${(subtotalCents / 100).toFixed(2)} • Total: ${(totalCents / 100).toFixed(2)}
-            </Typography>
+            <Stack spacing={0.5} sx={{ mt: 2, maxWidth: 280, ml: 'auto' }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Subtotal</Typography>
+                <Typography variant="body2">${(subtotalCents / 100).toFixed(2)}</Typography>
+              </Box>
+              {discountCents > 0 && (
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" color="text.secondary">Discount</Typography>
+                  <Typography variant="body2">−${(discountCents / 100).toFixed(2)}</Typography>
+                </Box>
+              )}
+              {shippingCents > 0 && (
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" color="text.secondary">Shipping</Typography>
+                  <Typography variant="body2">${(shippingCents / 100).toFixed(2)}</Typography>
+                </Box>
+              )}
+              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <Typography variant="body2" color="text.secondary">Tax{taxRatePct ? ` (${taxRatePct}%)` : ''}</Typography>
+                <Typography variant="body2">${(taxCents / 100).toFixed(2)}</Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', pt: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="body2" fontWeight={700}>Total</Typography>
+                <Typography variant="body2" fontWeight={700}>${(totalCents / 100).toFixed(2)}</Typography>
+              </Box>
+              {(invoice!.amountPaidCents || 0) > 0 && (
+                <>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">Paid</Typography>
+                    <Typography variant="body2" color="success.main">−${((invoice!.amountPaidCents || 0) / 100).toFixed(2)}</Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" fontWeight={700}>Balance due</Typography>
+                    <Typography variant="body2" fontWeight={700}>${(balanceCents / 100).toFixed(2)}</Typography>
+                  </Box>
+                </>
+              )}
+            </Stack>
           </CardContent>
         </Card>
 
@@ -956,6 +1081,39 @@ export default function InvoiceEdit() {
             />
           </CardContent>
         </Card>
+
+        {/* Payment history */}
+        {(invoice!.payments?.length ?? 0) > 0 && (
+          <Card>
+            <CardContent>
+              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <AccountBalance /> Payments
+              </Typography>
+              <TableContainer component={Paper} variant="outlined">
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Date</TableCell>
+                      <TableCell>Method</TableCell>
+                      <TableCell>Reference</TableCell>
+                      <TableCell align="right">Amount</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(invoice!.payments || []).map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell>{new Date(p.paidAt).toLocaleDateString()}</TableCell>
+                        <TableCell>{PAYMENT_METHODS.find((m) => m.value === p.method)?.label || p.method}</TableCell>
+                        <TableCell>{p.reference || '—'}</TableCell>
+                        <TableCell align="right">${(p.amountCents / 100).toFixed(2)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Actions */}
         <Stack direction="row" spacing={2} flexWrap="wrap">
@@ -985,14 +1143,22 @@ export default function InvoiceEdit() {
                 View PDF
               </Button>
               <Button
-                variant="outlined"
+                variant="contained"
                 color="success"
                 startIcon={<CheckCircle />}
-                onClick={() => setMarkPaidOpen(true)}
+                onClick={openPaymentDialog}
               >
-                Mark as paid
+                Record payment
+              </Button>
+              <Button variant="text" color="error" onClick={() => setCancelOpen(true)}>
+                Cancel invoice
               </Button>
             </>
+          )}
+          {invoice!.status === 'PAID' && (
+            <Button variant="outlined" startIcon={<PictureAsPdf />} onClick={openPdf}>
+              View PDF
+            </Button>
           )}
         </Stack>
       </Stack>
@@ -1073,17 +1239,75 @@ export default function InvoiceEdit() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={markPaidOpen} onClose={() => setMarkPaidOpen(false)}>
-        <DialogTitle>Mark invoice as paid?</DialogTitle>
+      <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)}>
+        <DialogTitle>Cancel this invoice?</DialogTitle>
         <DialogContent>
           <Typography>
-            This will mark the invoice as paid.
+            The invoice will be marked <strong>Cancelled</strong> and moved to the Cancelled list. Any billable items
+            attached to it are released back to “Unbilled” so you can re-bill them. This does not delete the invoice.
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setMarkPaidOpen(false)}>Cancel</Button>
-          <Button variant="contained" color="success" onClick={handleMarkPaid} disabled={saving}>
-            Mark as paid
+          <Button onClick={() => setCancelOpen(false)}>Keep invoice</Button>
+          <Button variant="contained" color="error" onClick={handleCancelInvoice} disabled={saving}>
+            Cancel invoice
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={paymentOpen} onClose={() => setPaymentOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Record payment</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Balance due: <strong>${(balanceCents / 100).toFixed(2)}</strong>. Recording the full balance marks the
+            invoice paid; a smaller amount leaves it partially paid.
+          </Typography>
+          <Stack spacing={2}>
+            <TextField
+              autoFocus
+              fullWidth
+              size="small"
+              label="Amount"
+              type="number"
+              value={payAmount}
+              onChange={(e) => setPayAmount(e.target.value)}
+              inputProps={{ min: 0.01, step: 0.01 }}
+            />
+            <TextField
+              select
+              fullWidth
+              size="small"
+              label="Method"
+              value={payMethod}
+              onChange={(e) => setPayMethod(e.target.value)}
+            >
+              {PAYMENT_METHODS.map((m) => (
+                <MenuItem key={m.value} value={m.value}>{m.label}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              fullWidth
+              size="small"
+              label="Reference (optional)"
+              value={payReference}
+              onChange={(e) => setPayReference(e.target.value)}
+              placeholder="Bank ref, transaction id…"
+            />
+            <TextField
+              fullWidth
+              size="small"
+              label="Payment date"
+              type="date"
+              value={payDate}
+              onChange={(e) => setPayDate(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPaymentOpen(false)}>Cancel</Button>
+          <Button variant="contained" color="success" onClick={handleRecordPayment} disabled={saving}>
+            Record payment
           </Button>
         </DialogActions>
       </Dialog>

@@ -641,10 +641,23 @@ model Quote {
   quoteNumber String
   title       String      @default("")
   status      QuoteStatus @default(DRAFT)
-  totalCents  Int         @default(0)
   currency    String
   issueDate   DateTime    @default(now())
+  /// Optional "valid until" date.
+  dueDate     DateTime?
 
+  subtotalCents Int @default(0)
+  discountCents Int @default(0)
+  shippingCents Int @default(0)
+  taxCents      Int @default(0)
+  totalCents    Int @default(0)
+
+  internalNotes String?
+
+  /// Set once the quote has been turned into a draft invoice.
+  convertedInvoiceId String?
+
+  items        QuoteItem[]
   activityLogs ClientActivityLog[]
 
   createdAt DateTime @default(now())
@@ -652,6 +665,22 @@ model Quote {
 
   @@unique([companyId, quoteNumber])
   @@index([companyId, clientId])
+}
+
+model QuoteItem {
+  id        String   @id @default(cuid())
+
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  quoteId String
+
+  sortOrder      Int    @default(0)
+  description    String
+  quantity       Float  @default(1)
+  unitPriceCents Int
+  taxRate        Float  @default(0)
+  lineTotalCents Int
+
+  @@index([quoteId])
 }
 
 enum QuoteStatus {
@@ -806,6 +835,10 @@ model Invoice {
 
   currency       String
   subtotalCents  Int
+  /// Order-level discount applied to the subtotal (before tax). Stored in cents.
+  discountCents  Int @default(0)
+  /// Shipping / delivery charge added after discount. Stored in cents.
+  shippingCents  Int @default(0)
   taxCents       Int
   totalCents     Int
   amountPaidCents Int @default(0)

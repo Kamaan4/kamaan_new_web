@@ -142,7 +142,7 @@ export default function Layout() {
 
   const billingFlatNav: PrimaryNavItem[] = [
     { key: "bill-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/dashboard" },
-    { key: "bill-quotes", text: "Quotes", icon: <Description fontSize="small" />, path: "/app/quotes/new" },
+    { key: "bill-quotes", text: "Quotes", icon: <Description fontSize="small" />, path: "/app/quotes" },
     { key: "bill-drafts", text: "Drafts", icon: <EditNote fontSize="small" />, path: "/app/drafts" },
     { key: "bill-invoices", text: "Invoices", icon: <Receipt fontSize="small" />, path: "/app/invoices" },
     { key: "bill-products", text: "Products", icon: <Inventory fontSize="small" />, path: "/app/products" },

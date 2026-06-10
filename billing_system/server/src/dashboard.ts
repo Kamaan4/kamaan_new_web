@@ -22,7 +22,7 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    const [clientCount, invoiceStats, overdueCount, unpaidTotal, activity, recentInvoices, expenseItems, clientRevenues] = await Promise.all([
+    const [clientCount, invoiceStats, openInvoices, unpaidTotal, collectedTotal, activity, recentInvoices, expenseItems, clientRevenues] = await Promise.all([
       prisma.client.count({ where: { companyId: user.companyId } }),
       prisma.invoice.groupBy({
         by: ["status"],
@@ -30,11 +30,13 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
         _sum: { totalCents: true },
         _count: { _all: true },
       }),
-      prisma.invoice.count({
+      // Open invoices; "overdue" is derived from the due date so it matches the Invoices list.
+      prisma.invoice.findMany({
         where: {
           companyId: user.companyId,
-          status: "OVERDUE",
+          status: { in: ["SENT", "OVERDUE"] },
         },
+        select: { dueDate: true, totalCents: true, amountPaidCents: true },
       }),
       prisma.invoice.aggregate({
         where: {
@@ -45,6 +47,14 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
           totalCents: true,
           amountPaidCents: true,
         },
+      }),
+      // Total cash actually collected (includes partial payments on still-open invoices).
+      prisma.invoice.aggregate({
+        where: {
+          companyId: user.companyId,
+          status: { in: ["SENT", "OVERDUE", "PAID"] },
+        },
+        _sum: { amountPaidCents: true },
       }),
       prisma.clientActivityLog.findMany({
         where: { companyId: user.companyId },
@@ -90,6 +100,10 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
         },
       }),
     ]);
+
+    const overdueCount = openInvoices.filter(
+      (inv) => inv.dueDate && new Date(inv.dueDate) < now && inv.totalCents - inv.amountPaidCents > 0
+    ).length;
 
     const statusMap: Record<string, { count: number; totalCents: number }> = {};
     invoiceStats.forEach((row) => {
@@ -164,6 +178,7 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
         currency: "USD",
         totalBilledCents,
         unpaidCents,
+        collectedCents: collectedTotal._sum.amountPaidCents || 0,
       },
       activity: activity.map((row) => ({
         id: row.id,
