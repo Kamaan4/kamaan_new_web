@@ -102,7 +102,7 @@ export default function AttendanceLedger({ monthLabel, days, onPrevMonth, onNext
               height: 56,
               borderRadius: 999,
               flexShrink: 0,
-              bgcolor: "#111827",
+              bgcolor: "text.primary",
               border: "1px solid rgba(148,163,184,0.12)",
               background: COLORS[d.status].fill,
             }}

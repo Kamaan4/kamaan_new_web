@@ -664,7 +664,7 @@ export default function Teams() {
         .
       </Typography>
 
-      <Accordion defaultExpanded={false} sx={{ "&:before": { display: "none" }, boxShadow: "none", border: "1px solid #e8eaed" }}>
+      <Accordion defaultExpanded={false} sx={{ "&:before": { display: "none" }, boxShadow: "none", border: "1px solid", borderColor: "divider" }}>
         <AccordionSummary expandIcon={<ExpandMore />}>
           <Typography fontWeight={700}>Team setup</Typography>
           <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
@@ -672,7 +672,7 @@ export default function Teams() {
           </Typography>
         </AccordionSummary>
         <AccordionDetails sx={{ pt: 0 }}>
-          <Paper variant="outlined" sx={{ p: 2, borderColor: "#e8eaed", mb: 2 }}>
+          <Paper variant="outlined" sx={{ p: 2, borderColor: "divider", mb: 2 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
               Create team
             </Typography>
@@ -730,7 +730,7 @@ export default function Teams() {
 
           <Stack spacing={2}>
             {teams.map((team) => (
-              <Paper key={team.id} variant="outlined" sx={{ p: 2, borderColor: "#e8eaed" }}>
+              <Paper key={team.id} variant="outlined" sx={{ p: 2, borderColor: "divider" }}>
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
                   {team.name}
                 </Typography>
@@ -765,7 +765,7 @@ export default function Teams() {
                           variant="outlined"
                           sx={{
                             p: 1.25,
-                            borderColor: "#e8eaed",
+                            borderColor: "divider",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
@@ -837,7 +837,7 @@ export default function Teams() {
               </Paper>
             ))}
             {teams.length === 0 ? (
-              <Paper variant="outlined" sx={{ p: 2, borderColor: "#e8eaed" }}>
+              <Paper variant="outlined" sx={{ p: 2, borderColor: "divider" }}>
                 <Typography variant="body2" color="text.secondary">
                   No teams created yet.
                 </Typography>
@@ -845,7 +845,7 @@ export default function Teams() {
             ) : null}
           </Stack>
 
-          <Paper variant="outlined" sx={{ mt: 2, p: 2, borderColor: "#e8eaed" }}>
+          <Paper variant="outlined" sx={{ mt: 2, p: 2, borderColor: "divider" }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
               Create Role
             </Typography>

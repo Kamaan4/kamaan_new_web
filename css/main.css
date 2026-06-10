@@ -3403,6 +3403,12 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   line-height: 1.7;
 }
 
+/* Contact page: tighten the gap between the hero text and the form. */
+.page-hero.contact-hero {
+  min-height: auto;
+  padding-bottom: 32px;
+}
+
 /* Services hero variant */
 .services-hero {
   min-height: auto;

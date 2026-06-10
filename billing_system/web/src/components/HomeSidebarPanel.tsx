@@ -27,6 +27,7 @@ import {
   ToggleButtonGroup,
   Snackbar,
   Alert,
+  useTheme,
 } from "@mui/material";
 import {
   MailOutline,
@@ -929,7 +930,8 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
     setToast("Space shown in sidebar");
   };
 
-  const subtle = "rgba(95, 99, 104, 0.9)";
+  const theme = useTheme();
+  const subtle = theme.palette.text.secondary;
 
   const navSelected = (view: string) => isAllTasksPath && taskView === view;
 
@@ -960,9 +962,9 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
   }, [sortedColleagues, colleaguesLoadFailed, user]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: "#f5f5f7" }}>
-      <Box sx={{ px: 1.25, py: 1, display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #e8eaed" }}>
-        <Typography sx={{ fontWeight: 700, fontSize: "1rem", color: "#202124" }}>Home</Typography>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: "background.paper" }}>
+      <Box sx={{ px: 1.25, py: 1, display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid", borderBottomColor: "divider" }}>
+        <Typography sx={{ fontWeight: 700, fontSize: "1rem", color: "text.primary" }}>Home</Typography>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
           <IconButton size="small" sx={{ color: subtle }} aria-label="Search tasks" onClick={openBoardSearch} title="Search tasks">
             <Search fontSize="small" />
@@ -981,7 +983,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           </IconButton>
           <IconButton
             size="small"
-            sx={{ color: subtle, bgcolor: "#e8eaed", borderRadius: 1 }}
+            sx={{ color: subtle, bgcolor: "action.selected", borderRadius: 1 }}
             aria-label="Quick create task"
             onClick={quickCreateTask}
             title="New task"
@@ -1206,7 +1208,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
               autoFocus
             />
             <Box>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: "#5f6368", display: "block", mb: 0.75 }}>
+              <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 0.75 }}>
                 View type
               </Typography>
               <ToggleButtonGroup
@@ -1279,7 +1281,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
                   height: 20,
                   px: 0.75,
                   borderRadius: 10,
-                  bgcolor: "#7c3aed",
+                  bgcolor: "primary.main",
                   color: "#fff",
                   fontSize: "0.7rem",
                   fontWeight: 700,
@@ -1342,9 +1344,9 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           </ListItemButton>
         </List>
 
-        <Divider sx={{ my: 1, borderColor: "#e8eaed" }} />
+        <Divider sx={{ my: 1, borderColor: "divider" }} />
 
-        <Typography variant="caption" sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.5, fontWeight: 700, color: "#202124" }}>
+        <Typography variant="caption" sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.5, fontWeight: 700, color: "text.primary" }}>
           Shared with Me
         </Typography>
         <List dense sx={{ py: 0, px: 0.5 }}>
@@ -1391,7 +1393,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           ))}
         </List>
 
-        <Typography variant="caption" sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.5, fontWeight: 700, color: "#202124" }}>
+        <Typography variant="caption" sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.5, fontWeight: 700, color: "text.primary" }}>
           Channels
         </Typography>
         <List dense sx={{ py: 0, px: 0.5 }}>
@@ -1478,7 +1480,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
                   mb: 0.125,
                   py: 0.5,
                   color: hasUnread ? "#4f46e5" : mutedColor,
-                  ...(isYou && !hasUnread ? { bgcolor: "rgba(0,0,0,0.04)" } : {}),
+                  ...(isYou && !hasUnread ? { bgcolor: "action.hover" } : {}),
                   ...(hasUnread
                     ? {
                         bgcolor: "rgba(99, 102, 241, 0.14)",
@@ -1548,7 +1550,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           </ListItemButton>
         </List>
 
-        <Divider sx={{ my: 1, borderColor: "#e8eaed" }} />
+        <Divider sx={{ my: 1, borderColor: "divider" }} />
 
         <Typography variant="caption" sx={{ color: mutedColor, px: 1.5, mt: 0.5, mb: 0.5, display: "block", letterSpacing: "0.04em" }}>
           MY TASK

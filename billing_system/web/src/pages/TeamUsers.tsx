@@ -111,7 +111,7 @@ export default function TeamUsers() {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ mb: 0.5, color: "#0f172a", fontWeight: 700 }}>
+      <Typography variant="h4" sx={{ mb: 0.5, color: "text.primary", fontWeight: 700 }}>
         Users
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
@@ -131,7 +131,7 @@ export default function TeamUsers() {
         </Alert>
       ) : null}
 
-      <Paper variant="outlined" sx={{ p: 2, borderColor: "#e8eaed", mb: 2.5 }}>
+      <Paper variant="outlined" sx={{ p: 2, borderColor: "divider", mb: 2.5 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.25 }}>
           Create New User
         </Typography>
@@ -183,7 +183,7 @@ export default function TeamUsers() {
         </Stack>
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 1.5, borderColor: "#e8eaed" }}>
+      <Paper variant="outlined" sx={{ p: 1.5, borderColor: "divider" }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
           Users Table
         </Typography>

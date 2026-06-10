@@ -52,7 +52,7 @@ const TAG_CHIP_COLORS: Record<string, { bg: string; color: string }> = {
   Enterprise: { bg: "#e0e7ff", color: "#4338ca" },
   Marketing: { bg: "#ffedd5", color: "#c2410c" },
   Healthcare: { bg: "#d1fae5", color: "#047857" },
-  General: { bg: "#f1f5f9", color: "#475569" },
+  General: { bg: "#f1f5f9", color: "text.secondary" },
 };
 
 function tagChipStyle(tag: string, stage: Stage): { bgcolor: string; color: string } {
@@ -448,10 +448,10 @@ export default function KanbanBoard() {
 
   return (
     <Box sx={{ minHeight: "100%" }}>
-      <Typography variant="h4" fontWeight={800} sx={{ color: "#0f172a", mb: 0.35, letterSpacing: "-0.02em" }}>
+      <Typography variant="h4" fontWeight={800} sx={{ color: "text.primary", mb: 0.35, letterSpacing: "-0.02em" }}>
         {fileName}
       </Typography>
-      <Typography variant="body2" sx={{ color: "#64748b", mb: 2.5, fontWeight: 500 }}>
+      <Typography variant="body2" sx={{ color: "text.secondary", mb: 2.5, fontWeight: 500 }}>
         Space: {spaceName} · Kanban board view
       </Typography>
       {actionError ? (
@@ -464,8 +464,8 @@ export default function KanbanBoard() {
         elevation={0}
         sx={{
           p: 2,
-          border: "1px solid #e2e8f0",
-          bgcolor: "#eef1f6",
+          border: "1px solid", borderColor: "divider",
+          bgcolor: "action.hover",
           borderRadius: 3,
           mb: 2.5,
         }}
@@ -477,7 +477,7 @@ export default function KanbanBoard() {
             label="Assignee"
             value={assigneeFilter}
             onChange={(e) => setAssigneeFilter(e.target.value)}
-            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "background.paper", borderRadius: 2 } }}
           >
             <MenuItem value="ALL">All assignees</MenuItem>
             {assignees.map((a) => (
@@ -492,7 +492,7 @@ export default function KanbanBoard() {
             label="Tag"
             value={tagFilter}
             onChange={(e) => setTagFilter(e.target.value)}
-            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "background.paper", borderRadius: 2 } }}
           >
             <MenuItem value="ALL">All tags</MenuItem>
             {tags.map((t) => (
@@ -508,7 +508,7 @@ export default function KanbanBoard() {
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
             InputLabelProps={{ shrink: true }}
-            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "background.paper", borderRadius: 2 } }}
           />
           <TextField
             size="small"
@@ -517,7 +517,7 @@ export default function KanbanBoard() {
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
             InputLabelProps={{ shrink: true }}
-            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "#fff", borderRadius: 2 } }}
+            sx={{ "& .MuiOutlinedInput-root": { bgcolor: "background.paper", borderRadius: 2 } }}
           />
           <Box sx={{ flex: 1 }} />
           <Button
@@ -598,7 +598,7 @@ export default function KanbanBoard() {
                       sx={{
                         p: 1.5,
                         cursor: "grab",
-                        bgcolor: "#fff",
+                        bgcolor: "background.paper",
                         borderRadius: "14px",
                         border: "1px solid rgba(15, 23, 42, 0.06)",
                         boxShadow: "0 2px 10px rgba(15, 23, 42, 0.07)",
@@ -619,7 +619,7 @@ export default function KanbanBoard() {
                           mb: 0.75,
                         }}
                       >
-                        <Typography variant="body2" fontWeight={700} sx={{ color: "#0f172a", lineHeight: 1.35 }}>
+                        <Typography variant="body2" fontWeight={700} sx={{ color: "text.primary", lineHeight: 1.35 }}>
                           {deal.clientName}
                         </Typography>
                         <IconButton
@@ -644,16 +644,16 @@ export default function KanbanBoard() {
                           <CheckCircleOutline sx={{ fontSize: 17 }} />
                         </IconButton>
                       </Box>
-                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55 }}>
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: "block", lineHeight: 1.55 }}>
                         Deal value: ${deal.dealValue.toLocaleString()}
                       </Typography>
-                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55 }}>
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: "block", lineHeight: 1.55 }}>
                         Contact: {deal.contactName}
                       </Typography>
-                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55 }}>
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: "block", lineHeight: 1.55 }}>
                         Days in stage: {deal.daysInStage}
                       </Typography>
-                      <Typography variant="caption" sx={{ color: "#64748b", display: "block", lineHeight: 1.55, mb: 0.75 }}>
+                      <Typography variant="caption" sx={{ color: "text.secondary", display: "block", lineHeight: 1.55, mb: 0.75 }}>
                         Assigned: {deal.assignedUser}
                       </Typography>
                       <Chip
@@ -778,7 +778,7 @@ export default function KanbanBoard() {
 
             <Typography variant="subtitle2">Contacts</Typography>
             {formData.contacts.map((row, idx) => (
-              <Paper key={row.key} variant="outlined" sx={{ p: 1.25, borderColor: "#e8eaed" }}>
+              <Paper key={row.key} variant="outlined" sx={{ p: 1.25, borderColor: "divider" }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="body2">Contact {idx + 1}</Typography>
                   {formData.contacts.length > 1 ? (
@@ -927,7 +927,7 @@ export default function KanbanBoard() {
             </Box>
             <Typography variant="subtitle2">Contacts</Typography>
             {formData.contacts.map((row, idx) => (
-              <Paper key={row.key} variant="outlined" sx={{ p: 1.25, borderColor: "#e8eaed" }}>
+              <Paper key={row.key} variant="outlined" sx={{ p: 1.25, borderColor: "divider" }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="body2">Contact {idx + 1}</Typography>
                   {formData.contacts.length > 1 ? (

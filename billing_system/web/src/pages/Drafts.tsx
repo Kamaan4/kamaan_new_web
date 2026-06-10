@@ -167,7 +167,7 @@ export default function Drafts() {
         }}
       >
         <Box>
-          <Typography variant="h4" fontWeight={700} sx={{ color: "#0f172a", letterSpacing: "-0.02em" }}>
+          <Typography variant="h4" fontWeight={700} sx={{ color: "text.primary", letterSpacing: "-0.02em" }}>
             Drafts
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -176,7 +176,7 @@ export default function Drafts() {
         </Box>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
           <Tooltip title="Refresh">
-            <IconButton onClick={() => load()} aria-label="Refresh" size="small" sx={{ color: "#64748b" }}>
+            <IconButton onClick={() => load()} aria-label="Refresh" size="small" sx={{ color: "text.secondary" }}>
               <Refresh />
             </IconButton>
           </Tooltip>
@@ -184,7 +184,7 @@ export default function Drafts() {
             variant="outlined"
             startIcon={<Description />}
             onClick={() => navigate("/app/quotes/new")}
-            sx={{ textTransform: "none", fontWeight: 600, borderColor: "#e8eaed", color: "#1e3a5f" }}
+            sx={{ textTransform: "none", fontWeight: 600, borderColor: "divider", color: "#1e3a5f" }}
           >
             New quote
           </Button>
@@ -212,8 +212,8 @@ export default function Drafts() {
         </Alert>
       )}
 
-      <Paper variant="outlined" sx={{ borderRadius: 2, borderColor: "#e8eaed", overflow: "hidden" }}>
-        <Box sx={{ p: 2, borderBottom: "1px solid #e8eaed", bgcolor: "#fafbfc" }}>
+      <Paper variant="outlined" sx={{ borderRadius: 2, borderColor: "divider", overflow: "hidden" }}>
+        <Box sx={{ p: 2, borderBottom: "1px solid #e8eaed", bgcolor: "action.hover" }}>
           <TextField
             size="small"
             placeholder="Search drafts…"
@@ -226,7 +226,7 @@ export default function Drafts() {
                 </InputAdornment>
               ),
             }}
-            sx={{ maxWidth: 360, bgcolor: "#fff" }}
+            sx={{ maxWidth: 360, bgcolor: "background.paper" }}
             fullWidth
           />
         </Box>
@@ -241,7 +241,7 @@ export default function Drafts() {
               <col style={{ width: "12%" }} />
             </colgroup>
             <TableHead>
-              <TableRow sx={{ bgcolor: "#f8fafc" }}>
+              <TableRow sx={{ bgcolor: "action.hover" }}>
                 <TableCell sx={{ fontWeight: 600, fontSize: "0.75rem", color: "text.secondary" }}>Type</TableCell>
                 <TableCell sx={{ fontWeight: 600, fontSize: "0.75rem", color: "text.secondary" }}>Document</TableCell>
                 <TableCell sx={{ fontWeight: 600, fontSize: "0.75rem", color: "text.secondary" }}>Customer</TableCell>

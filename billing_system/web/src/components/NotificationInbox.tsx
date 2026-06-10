@@ -103,7 +103,7 @@ function spaceMeta(n: WorkspaceNotificationRow): { label: string; color: string;
   if (n.type === "TASK_ASSIGNED") {
     return { label: "All Tasks", color: "#8b5cf6", letter: "A" };
   }
-  return { label: "Workspace", color: "#64748b", letter: "W" };
+  return { label: "Workspace", color: "text.secondary", letter: "W" };
 }
 
 function activityLine(n: WorkspaceNotificationRow): string {
@@ -180,7 +180,7 @@ function NotificationRow({
         }}
       />
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2" sx={{ fontWeight: 700, color: "#1d2125", mb: 0.35 }}>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: "text.primary", mb: 0.35 }}>
           {space.label}
         </Typography>
         <Stack direction="row" spacing={0.75} alignItems="flex-start">
@@ -205,7 +205,7 @@ function NotificationRow({
               <Typography
                 variant="body2"
                 sx={{
-                  color: "#64748b",
+                  color: "text.secondary",
                   mt: 0.35,
                   fontWeight: 500,
                   overflow: "hidden",
@@ -230,11 +230,11 @@ function NotificationRow({
                 e.stopPropagation();
                 onOpen();
               }}
-              sx={{ color: "#64748b" }}
+              sx={{ color: "text.secondary" }}
             >
               <Launch sx={{ fontSize: 16 }} />
             </IconButton>
-            <IconButton size="small" title="Copy link" sx={{ color: "#64748b" }} onClick={(e) => e.stopPropagation()}>
+            <IconButton size="small" title="Copy link" sx={{ color: "text.secondary" }} onClick={(e) => e.stopPropagation()}>
               <LinkIcon sx={{ fontSize: 16 }} />
             </IconButton>
             <Button
@@ -251,16 +251,16 @@ function NotificationRow({
                 py: 0.25,
                 px: 1.25,
                 minWidth: 0,
-                bgcolor: "#7c3aed",
+                bgcolor: "primary.main",
                 boxShadow: "none",
-                "&:hover": { bgcolor: "#6d28d9" },
+                "&:hover": { bgcolor: "primary.dark" },
               }}
             >
               Clear
             </Button>
           </Stack>
         ) : null}
-        <Typography variant="caption" sx={{ color: "#94a3b8", fontWeight: 500, whiteSpace: "nowrap" }}>
+        <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 500, whiteSpace: "nowrap" }}>
           {formatTimeLabel(n.createdAt)}
         </Typography>
       </Box>
@@ -376,9 +376,9 @@ export default function NotificationInbox() {
   return (
     <Box
       sx={{
-        bgcolor: "#fff",
+        bgcolor: "background.paper",
         borderRadius: 2,
-        border: "1px solid #e8eaed",
+        border: "1px solid", borderColor: "divider",
         overflow: "hidden",
         minHeight: 520,
         boxShadow: "0 1px 3px rgba(15,23,42,0.04)",
@@ -402,7 +402,7 @@ export default function NotificationInbox() {
                   pt: 0.5,
                   minWidth: 0,
                   borderBottom: active ? "3px solid #1d2125" : "3px solid transparent",
-                  "&:hover": { bgcolor: "transparent", color: "#1d2125" },
+                  "&:hover": { bgcolor: "transparent", color: "text.primary" },
                 }}
               >
                 {t.label}
@@ -434,7 +434,7 @@ export default function NotificationInbox() {
         <Button
           startIcon={<FilterList sx={{ fontSize: 18 }} />}
           onClick={(e) => setFilterAnchor(e.currentTarget)}
-          sx={{ textTransform: "none", color: "#334155", fontWeight: 600, border: "1px solid #e2e8f0", borderRadius: 1.5, px: 1.5 }}
+          sx={{ textTransform: "none", color: "#334155", fontWeight: 600, border: "1px solid", borderColor: "divider", borderRadius: 1.5, px: 1.5 }}
         >
           Filter{filter !== "all" ? `: ${filter}` : ""}
         </Button>
@@ -469,7 +469,7 @@ export default function NotificationInbox() {
         </Menu>
 
         <Stack direction="row" alignItems="center" spacing={0.5}>
-          <IconButton size="small" sx={{ color: "#64748b" }} aria-label="Notification settings">
+          <IconButton size="small" sx={{ color: "text.secondary" }} aria-label="Notification settings">
             <Settings fontSize="small" />
           </IconButton>
           <Button
@@ -493,7 +493,7 @@ export default function NotificationInbox() {
             {error}
           </Typography>
         ) : grouped.length === 0 ? (
-          <Stack alignItems="center" justifyContent="center" sx={{ py: 8, px: 3, color: "#64748b" }}>
+          <Stack alignItems="center" justifyContent="center" sx={{ py: 8, px: 3, color: "text.secondary" }}>
             <Check sx={{ fontSize: 40, mb: 1, opacity: 0.35 }} />
             <Typography variant="body1" fontWeight={600}>
               {tab === "cleared" ? "No cleared notifications" : "You're all caught up"}
@@ -513,8 +513,8 @@ export default function NotificationInbox() {
                   py: 1,
                   fontWeight: 800,
                   fontSize: "0.8125rem",
-                  color: "#1d2125",
-                  bgcolor: "#fafbfc",
+                  color: "text.primary",
+                  bgcolor: "action.hover",
                   borderBottom: "1px solid #f1f2f4",
                   position: "sticky",
                   top: 0,

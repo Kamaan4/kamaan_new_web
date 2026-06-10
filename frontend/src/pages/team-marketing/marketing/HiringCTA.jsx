@@ -17,7 +17,7 @@ export default function HiringCTA() {
         {/* CTA — desktop: inline below subtitle */}
         <div className="hiring-cta-corner">
           <div className="hiring-location">Book a free consultation call</div>
-          <a href="https://calendly.com" target="_blank" rel="noreferrer" className="hiring-btn-primary">
+          <a href="https://calendar.app.google/iiEgTzZgiza6uzX38" target="_blank" rel="noreferrer" className="hiring-btn-primary">
             LET&apos;S TALK ↗
           </a>
         </div>
