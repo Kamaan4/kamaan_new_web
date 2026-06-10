@@ -26,6 +26,7 @@ import {
   Typography,
   InputAdornment,
   Alert,
+  useTheme,
 } from "@mui/material";
 import {
   AutoAwesome,
@@ -495,12 +496,23 @@ export default function AllTasksBoard() {
 
   const userInitial = (user?.name?.[0] || user?.email?.[0] || "?").toUpperCase();
 
+  // Theme-aware colours so the board follows light/dark mode (was hardcoded light).
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const cPageBg = theme.palette.background.default;
+  const cSurface = theme.palette.background.paper;
+  const cColumnBg = isDark ? "rgba(255,248,232,0.045)" : "#f1f2f4";
+  const cBorder = theme.palette.divider;
+  const cTextMain = theme.palette.text.primary;
+  const cTextMuted = theme.palette.text.secondary;
+  const cDashed = isDark ? "rgba(255,248,232,0.22)" : "#cbd5e1";
+
   return (
-    <Box sx={{ bgcolor: "#f8f9fb", minHeight: "100%", ml: { md: -3 }, mr: { md: -3 }, mt: { md: -3 }, mb: { md: -3 }, p: { xs: 2, md: 2.5 } }}>
+    <Box sx={{ bgcolor: cPageBg, minHeight: "100%", ml: { md: -3 }, mr: { md: -3 }, mt: { md: -3 }, mb: { md: -3 }, p: { xs: 2, md: 2.5 } }}>
       <Box sx={{ maxWidth: "100%" }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} sx={{ mb: 1 }}>
           <Box>
-            <Typography variant="h5" sx={{ fontWeight: 700, color: "#1d2125", letterSpacing: "-0.02em" }}>
+            <Typography variant="h5" sx={{ fontWeight: 700, color: cTextMain, letterSpacing: "-0.02em" }}>
               {isInboxView ? "Inbox" : "All Tasks"}
             </Typography>
             {!isInboxView && filterCaption ? (
@@ -536,8 +548,8 @@ export default function AllTasksBoard() {
             sx={{
               minHeight: 40,
               "& .MuiTab-root": { textTransform: "none", fontWeight: 600, fontSize: "0.875rem", minHeight: 40, py: 0 },
-              "& .Mui-selected": { color: "#1d2125 !important" },
-              "& .MuiTabs-indicator": { bgcolor: "#7c3aed", height: 3, borderRadius: 1 },
+              "& .Mui-selected": { color: `${cTextMain} !important` },
+              "& .MuiTabs-indicator": { bgcolor: theme.palette.primary.main, height: 3, borderRadius: 1 },
             }}
           >
             <Tab label="List" value="list" />
@@ -558,26 +570,26 @@ export default function AllTasksBoard() {
               size="small"
               disabled
               title="Coming soon"
-              startIcon={<AutoAwesome sx={{ fontSize: 18, color: "#94a3b8" }} />}
-              sx={{ textTransform: "none", fontWeight: 600, color: "#94a3b8", border: "1px solid #e2e8f0", bgcolor: "#fff", px: 1.5 }}
+              startIcon={<AutoAwesome sx={{ fontSize: 18, color: cTextMuted }} />}
+              sx={{ textTransform: "none", fontWeight: 600, color: cTextMuted, border: "1px solid #e2e8f0", bgcolor: cSurface, px: 1.5 }}
             >
               Ask AI
             </Button>
-            <IconButton size="small" sx={{ color: "#64748b" }} aria-label="Search tasks" onClick={scrollToFiltersAndSearch}>
+            <IconButton size="small" sx={{ color: cTextMuted }} aria-label="Search tasks" onClick={scrollToFiltersAndSearch}>
               <Search fontSize="small" />
             </IconButton>
             <IconButton
               size="small"
-              sx={{ color: "#64748b" }}
+              sx={{ color: cTextMuted }}
               aria-label="Open filters"
               onClick={() => filtersStripRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
             >
               <FilterList fontSize="small" />
             </IconButton>
-            <IconButton size="small" sx={{ color: "#64748b" }}>
+            <IconButton size="small" sx={{ color: cTextMuted }}>
               <Settings fontSize="small" />
             </IconButton>
-            <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem", bgcolor: "#7c3aed" }}>{userInitial}</Avatar>
+            <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem", bgcolor: theme.palette.primary.main }}>{userInitial}</Avatar>
           </Stack>
         </Stack>
 
@@ -585,7 +597,7 @@ export default function AllTasksBoard() {
           ref={filtersStripRef}
           elevation={0}
           sx={{
-            border: "1px solid #e8eaed",
+            border: `1px solid ${cBorder}`,
             borderRadius: 2,
             px: 1.5,
             py: 1,
@@ -594,7 +606,7 @@ export default function AllTasksBoard() {
             alignItems: "center",
             flexWrap: "wrap",
             gap: 1,
-            bgcolor: "#fff",
+            bgcolor: cSurface,
           }}
         >
           <TextField
@@ -669,9 +681,9 @@ export default function AllTasksBoard() {
                   sx={{
                     flex: "0 0 280px",
                     minWidth: 260,
-                    bgcolor: "#f1f2f4",
+                    bgcolor: cColumnBg,
                     borderRadius: 2,
-                    border: "1px solid #e8eaed",
+                    border: `1px solid ${cBorder}`,
                     p: 1,
                     minHeight: 420,
                   }}
@@ -696,7 +708,7 @@ export default function AllTasksBoard() {
                     size="small"
                     startIcon={<Add sx={{ fontSize: 18 }} />}
                     onClick={() => openCreate(col.key)}
-                    sx={{ textTransform: "none", mb: 1, color: "#64748b", border: "1px dashed #cbd5e1", py: 0.5 }}
+                    sx={{ textTransform: "none", mb: 1, color: cTextMuted, border: `1px dashed ${cDashed}`, py: 0.5 }}
                   >
                     Add task
                   </Button>
@@ -712,8 +724,8 @@ export default function AllTasksBoard() {
                           onClick={() => openEdit(task)}
                           elevation={0}
                           sx={{
-                            bgcolor: "#fff",
-                            border: "1px solid #e8eaed",
+                            bgcolor: cSurface,
+                            border: `1px solid ${cBorder}`,
                             borderRadius: 2,
                             p: 1.25,
                             cursor: "pointer",
@@ -732,7 +744,7 @@ export default function AllTasksBoard() {
                               }}
                             />
                           ) : null}
-                          <Typography variant="body2" sx={{ fontWeight: 600, color: "#1d2125", lineHeight: 1.35, mb: 1 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 600, color: cTextMain, lineHeight: 1.35, mb: 1 }}>
                             {task.title}
                           </Typography>
                           {showUrgent ? (
@@ -758,30 +770,30 @@ export default function AllTasksBoard() {
                               </Avatar>
                             </Tooltip>
                             {task.comments > 0 ? (
-                              <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: "#64748b" }}>
+                              <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: cTextMuted }}>
                                 <ChatBubbleOutline sx={{ fontSize: 14 }} />
                                 <Typography variant="caption">{task.comments}</Typography>
                               </Stack>
                             ) : null}
                             {dueLabel ? (
-                              <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: "#64748b" }}>
+                              <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: cTextMuted }}>
                                 <CalendarMonth sx={{ fontSize: 14 }} />
                                 <Typography variant="caption">{dueLabel}</Typography>
                               </Stack>
                             ) : null}
                             {task.attachments > 0 ? (
-                              <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: "#64748b" }}>
+                              <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: cTextMuted }}>
                                 <AttachFile sx={{ fontSize: 14 }} />
                                 <Typography variant="caption">{task.attachments}</Typography>
                               </Stack>
                             ) : null}
-                            {task.tags.length > 0 ? <LabelOutlined sx={{ fontSize: 14, color: "#94a3b8" }} /> : null}
+                            {task.tags.length > 0 ? <LabelOutlined sx={{ fontSize: 14, color: cTextMuted }} /> : null}
                             {task.priority === "low" || task.priority === "normal" ? (
                               <Flag sx={{ fontSize: 14, color: "#cbd5e1" }} />
                             ) : null}
                           </Stack>
                           {task.subtasks > 0 ? (
-                            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 1, color: "#64748b" }}>
+                            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 1, color: cTextMuted }}>
                               <AccountTreeOutlined sx={{ fontSize: 16 }} />
                               <Typography variant="caption">{task.subtasks} subtasks</Typography>
                             </Stack>
@@ -795,7 +807,7 @@ export default function AllTasksBoard() {
             })}
           </Box>
         ) : viewTab === "list" ? (
-          <Paper sx={{ border: "1px solid #e8eaed", overflow: "auto" }}>
+          <Paper sx={{ border: `1px solid ${cBorder}`, overflow: "auto" }}>
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
@@ -832,7 +844,7 @@ export default function AllTasksBoard() {
             </Table>
           </Paper>
         ) : (
-          <Paper sx={{ p: 2, border: "1px solid #e8eaed" }}>
+          <Paper sx={{ p: 2, border: `1px solid ${cBorder}` }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
               By due date
             </Typography>
@@ -854,7 +866,7 @@ export default function AllTasksBoard() {
                       key={task.id}
                       variant="outlined"
                       onClick={() => openEdit(task)}
-                      sx={{ p: 1.25, cursor: "pointer", borderColor: "#e8eaed" }}
+                      sx={{ p: 1.25, cursor: "pointer", borderColor: cBorder }}
                     >
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
                         {task.title}
@@ -875,7 +887,7 @@ export default function AllTasksBoard() {
                             key={task.id}
                             variant="outlined"
                             onClick={() => openEdit(task)}
-                            sx={{ p: 1, cursor: "pointer", borderColor: "#e8eaed" }}
+                            sx={{ p: 1, cursor: "pointer", borderColor: cBorder }}
                           >
                             <Typography variant="body2">{task.title}</Typography>
                           </Paper>
