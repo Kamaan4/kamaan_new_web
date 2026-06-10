@@ -22,7 +22,6 @@ import Teams from "./pages/Teams";
 import AllPeople from "./pages/AllPeople";
 import TeamUsers from "./pages/TeamUsers";
 import RolesPermissions from "./pages/RolesPermissions";
-import KanbanBoard from "./pages/KanbanBoard";
 import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
 import AllTasksBoard from "./pages/AllTasksBoard";
@@ -37,6 +36,8 @@ import EmsHiring from "./pages/EmsHiring";
 import EmsEmployeeAgent from "./pages/EmsEmployeeAgent";
 import MarketingOverview from "./pages/MarketingOverview";
 import MarketingSeo from "./pages/MarketingSeo";
+import MarketingMeta from "./pages/MarketingMeta";
+import MarketingGoogleAds from "./pages/MarketingGoogleAds";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
@@ -108,8 +109,6 @@ function App() {
               <Route path="team/people" element={<AllPeople />} />
               <Route path="team/users" element={<TeamUsers />} />
               <Route path="team/roles" element={<RolesPermissions />} />
-              <Route path="sales/kanban" element={<KanbanBoard />} />
-              <Route path="space/:spaceName/file/:fileName" element={<KanbanBoard />} />
               <Route path="crm/contacts" element={<CrmContacts />} />
               <Route path="crm/pipeline" element={<CrmPipeline />} />
               <Route path="crm/clients" element={<Clients />} />
@@ -136,6 +135,8 @@ function App() {
               <Route path="ems/hiring" element={<EmsHiring />} />
               <Route path="marketing" element={<MarketingOverview />} />
               <Route path="marketing/seo" element={<MarketingSeo />} />
+              <Route path="marketing/meta" element={<MarketingMeta />} />
+              <Route path="marketing/google-ads" element={<MarketingGoogleAds />} />
               <Route index element={<Navigate to="dashboard" replace />} />
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />

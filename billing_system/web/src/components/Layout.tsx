@@ -162,8 +162,8 @@ export default function Layout() {
   const marketingPrimaryNav: PrimaryNavItem[] = [
     { key: "mkt-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/marketing" },
     { key: "mkt-seo", text: "SEO", icon: <TrendingUp fontSize="small" />, path: "/app/marketing/seo" },
-    { key: "mkt-meta", text: "Meta Ads", icon: <Campaign fontSize="small" />, path: null },
-    { key: "mkt-google", text: "Google Ads", icon: <Insights fontSize="small" />, path: null },
+    { key: "mkt-meta", text: "Meta Ads", icon: <Campaign fontSize="small" />, path: "/app/marketing/meta" },
+    { key: "mkt-google", text: "Google Ads", icon: <Insights fontSize="small" />, path: "/app/marketing/google-ads" },
     { key: "mkt-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
 
@@ -238,6 +238,8 @@ export default function Layout() {
     if (ws === "marketing") {
       if (pathname.startsWith("/app/settings")) return "mkt-settings";
       if (pathname.startsWith("/app/marketing/seo")) return "mkt-seo";
+      if (pathname.startsWith("/app/marketing/meta")) return "mkt-meta";
+      if (pathname.startsWith("/app/marketing/google-ads")) return "mkt-google";
       return "mkt-overview";
     }
     if (ws === "billing") {
@@ -252,7 +254,6 @@ export default function Layout() {
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
     if (pathname.startsWith("/app/tasks/all-tasks") || pathname === "/app/tasks/overview") return "task-overview";
-    if (pathname.startsWith("/app/sales/kanban") || pathname.startsWith("/app/space/")) return "task-kanban";
     if (pathname.startsWith("/app/clients")) return "task-overview";
     return "task-overview";
   };
@@ -361,12 +362,12 @@ export default function Layout() {
             textTransform: "none",
             px: 1.25,
             py: 0.85,
-            color: flowColors.navy,
+            color: flowPage.text,
             borderRadius: 2,
-            border: `1px solid ${flowColors.border}`,
+            border: `1px solid ${flowPage.border}`,
             bgcolor: "action.hover",
             boxShadow: "none",
-            "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowColors.borderStrong, boxShadow: "none" },
+            "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowPage.border, boxShadow: "none" },
           }}
         >
           <Box sx={{ textAlign: "left", minWidth: 0, overflow: "hidden" }}>
@@ -376,7 +377,7 @@ export default function Layout() {
             >
               WORKSPACE
             </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: flowColors.navy, lineHeight: 1.25 }} noWrap>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text, lineHeight: 1.25 }} noWrap>
               {WORKSPACE_LABELS[workspace].title}
             </Typography>
           </Box>
@@ -403,7 +404,7 @@ export default function Layout() {
                   mb: 0.35,
                   py: 0.85,
                   color: mutedColor,
-                  "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowColors.navy },
+                  "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
                   "& .MuiListItemIcon-root": { minWidth: 34, color: "inherit" },
                   "&.Mui-selected": {
                     bgcolor: shellTokens.navActiveBg,

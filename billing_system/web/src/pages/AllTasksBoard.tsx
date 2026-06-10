@@ -4,6 +4,7 @@ import {
   Avatar,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
@@ -45,10 +46,11 @@ import {
   HourglassEmpty,
   PersonOutline,
   CheckCircleOutline,
+  Close,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
-import { ALL_TASKS_STORAGE_KEY, dispatchAllTasksUpdated } from "../utils/homeTaskStorage";
-import { usersApi, workspaceNotificationsApi, type ColleagueRow } from "../utils/api";
+import { writeAllTasksCount } from "../utils/homeTaskStorage";
+import { tasksApi, taskCommentsApi, taskSubtasksApi, taskAttachmentsApi, usersApi, workspaceNotificationsApi, type ColleagueRow, type TaskRow, type TaskWriteInput, type TaskCommentRow, type TaskSubtaskRow, type TaskAttachmentRow } from "../utils/api";
 import NotificationInbox from "../components/NotificationInbox";
 
 const STATUSES = [
@@ -105,6 +107,50 @@ function emptyTask(status: StatusKey): AllTaskCard {
   };
 }
 
+const PRIORITY_VALUES = ["low", "normal", "high", "urgent"];
+
+/** Map a server task row to the board's card shape (computes avatar initials/colour). */
+function fromRow(r: TaskRow): AllTaskCard {
+  const name = r.assigneeName || "";
+  return {
+    id: r.id,
+    title: r.title,
+    status: (STATUSES.some((s) => s.key === r.status) ? r.status : "TO DO") as StatusKey,
+    assigneeName: name,
+    assigneeInitials: initialsFromName(name || "U"),
+    assigneeColor: colorForName(name || r.id),
+    startDate: r.startDate,
+    dueDate: r.dueDate,
+    priority: (PRIORITY_VALUES.includes(r.priority) ? r.priority : "") as AllTaskCard["priority"],
+    timeEstimate: r.timeEstimate,
+    trackingActive: r.trackingActive,
+    tags: r.tags,
+    description: r.description,
+    subtasks: r.subtasks,
+    comments: r.comments,
+    attachments: r.attachments,
+    hasCover: r.hasCover,
+  };
+}
+
+/** Build the payload the server accepts from a board card. */
+function toWrite(t: AllTaskCard): TaskWriteInput {
+  return {
+    title: t.title,
+    status: t.status,
+    priority: t.priority,
+    assigneeName: t.assigneeName,
+    startDate: t.startDate,
+    dueDate: t.dueDate,
+    timeEstimate: t.timeEstimate,
+    trackingActive: t.trackingActive,
+    tags: t.tags,
+    description: t.description,
+    // comments / subtasks / attachments are derived from real rows on the server — not sent.
+    hasCover: t.hasCover,
+  };
+}
+
 function initialsFromName(name: string): string {
   const p = name.trim().split(/\s+/).filter(Boolean);
   if (!p.length) return "?";
@@ -126,6 +172,14 @@ function formatDueShort(iso: string): string | undefined {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes < 0) return "0 KB";
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
 }
 
 function normAssigneeToken(s: string): string {
@@ -186,9 +240,9 @@ function emptySidebarViewHint(
       return `“My Tasks” compares the Assignee field to your profile (${profile}). Creating a task from this view pre-fills assignee for you.`;
     case "assigned":
     case "assigned-comments":
-      return `“Assigned Comments” needs tasks assigned to you (${profile}) with Comments (display) set to at least 1. Edit a task and increase that number, or add a task with New task while this view is open.`;
+      return `“Assigned Comments” shows tasks assigned to you (${profile}) that have at least one comment. Open a task and post a comment to see it here.`;
     case "replies":
-      return "“Replies” lists tasks with Comments (display) at least 1. Edit any task and set that field to see it here.";
+      return "“Replies” shows tasks that have at least one comment. Open any task and add a comment to start a discussion.";
     case "today":
       return "This view lists open tasks due today or overdue. Add due dates on your tasks.";
     default:
@@ -229,23 +283,81 @@ export default function AllTasksBoard() {
     }
     return "board";
   });
-  const [tasks, setTasks] = React.useState<AllTaskCard[]>(() => {
-    try {
-      const raw = localStorage.getItem(ALL_TASKS_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as AllTaskCard[];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [tasks, setTasks] = React.useState<AllTaskCard[]>([]);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<AllTaskCard | null>(null);
   const [colleagues, setColleagues] = React.useState<ColleagueRow[]>([]);
+  const [loadError, setLoadError] = React.useState(false);
+
+  // Real comment thread for the task open in the dialog.
+  const [comments, setComments] = React.useState<TaskCommentRow[]>([]);
+  const [commentsLoading, setCommentsLoading] = React.useState(false);
+  const [commentDraft, setCommentDraft] = React.useState("");
+  const [postingComment, setPostingComment] = React.useState(false);
+
+  const loadComments = React.useCallback(async (taskId: string) => {
+    setCommentsLoading(true);
+    try {
+      setComments(await taskCommentsApi.list(taskId));
+    } catch {
+      setComments([]);
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, []);
+
+  // Real subtasks + attachments for the task open in the dialog.
+  const [subtasks, setSubtasks] = React.useState<TaskSubtaskRow[]>([]);
+  const [subtaskDraft, setSubtaskDraft] = React.useState("");
+  const [attachments, setAttachments] = React.useState<TaskAttachmentRow[]>([]);
+  const [uploading, setUploading] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const loadSubtasks = React.useCallback(async (taskId: string) => {
+    try {
+      setSubtasks(await taskSubtasksApi.list(taskId));
+    } catch {
+      setSubtasks([]);
+    }
+  }, []);
+
+  const loadAttachments = React.useCallback(async (taskId: string) => {
+    try {
+      setAttachments(await taskAttachmentsApi.list(taskId));
+    } catch {
+      setAttachments([]);
+    }
+  }, []);
+
+  /** Keep the board card's count for one task in sync after add/remove. */
+  const bumpCount = (taskId: string, field: "subtasks" | "attachments", delta: number) => {
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, [field]: Math.max(0, t[field] + delta) } : t)));
+  };
+
+  const reloadTasks = React.useCallback(async () => {
+    try {
+      const rows = await tasksApi.list();
+      setTasks(rows.map(fromRow));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }, []);
+
+  // Load the shared company board from the server.
   React.useEffect(() => {
-    localStorage.setItem(ALL_TASKS_STORAGE_KEY, JSON.stringify(tasks));
-    dispatchAllTasksUpdated();
+    if (!user) {
+      setTasks([]);
+      return;
+    }
+    void reloadTasks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, reloadTasks]);
+
+  // Keep the sidebar "All Tasks" badge in sync with how many tasks we have.
+  React.useEffect(() => {
+    writeAllTasksCount(tasks.length);
   }, [tasks]);
 
   React.useEffect(() => {
@@ -261,7 +373,11 @@ export default function AllTasksBoard() {
   }, [user?.id]);
 
   const moveCard = (status: StatusKey, taskId: string) => {
+    const target = tasks.find((t) => t.id === taskId);
+    if (!target || target.status === status) return;
+    // Optimistic move; re-sync from server if the save fails.
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
+    void tasksApi.update(taskId, { status }).catch(() => reloadTasks());
   };
 
   const openCreate = (status: StatusKey = "TO DO") => {
@@ -281,18 +397,113 @@ export default function AllTasksBoard() {
       }
     }
     setEditing(base);
+    setComments([]);
+    setCommentDraft("");
+    setSubtasks([]);
+    setSubtaskDraft("");
+    setAttachments([]);
     setDialogOpen(true);
   };
 
   const openEdit = (task: AllTaskCard) => {
     setEditing({ ...task });
+    setComments([]);
+    setCommentDraft("");
+    setSubtasks([]);
+    setSubtaskDraft("");
+    setAttachments([]);
     setDialogOpen(true);
+    void loadComments(task.id);
+    void loadSubtasks(task.id);
+    void loadAttachments(task.id);
+  };
+
+  const addSubtask = () => {
+    const title = subtaskDraft.trim();
+    if (!editing || !title || !tasks.some((t) => t.id === editing.id)) return;
+    const taskId = editing.id;
+    setSubtaskDraft("");
+    void (async () => {
+      try {
+        const row = await taskSubtasksApi.add(taskId, title);
+        setSubtasks((prev) => [...prev, row]);
+        bumpCount(taskId, "subtasks", 1);
+      } catch {
+        /* ignore */
+      }
+    })();
+  };
+
+  const toggleSubtask = (sub: TaskSubtaskRow) => {
+    if (!editing) return;
+    const next = !sub.done;
+    setSubtasks((prev) => prev.map((s) => (s.id === sub.id ? { ...s, done: next } : s)));
+    void taskSubtasksApi.update(editing.id, sub.id, { done: next }).catch(() => {
+      setSubtasks((prev) => prev.map((s) => (s.id === sub.id ? { ...s, done: sub.done } : s)));
+    });
+  };
+
+  const deleteSubtask = (sub: TaskSubtaskRow) => {
+    if (!editing) return;
+    const taskId = editing.id;
+    setSubtasks((prev) => prev.filter((s) => s.id !== sub.id));
+    bumpCount(taskId, "subtasks", -1);
+    void taskSubtasksApi.remove(taskId, sub.id).catch(() => loadSubtasks(taskId));
+  };
+
+  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !editing || !tasks.some((t) => t.id === editing.id)) return;
+    const taskId = editing.id;
+    setUploading(true);
+    void (async () => {
+      try {
+        const row = await taskAttachmentsApi.upload(taskId, file);
+        setAttachments((prev) => [...prev, row]);
+        bumpCount(taskId, "attachments", 1);
+      } catch {
+        /* ignore — file may be too big or a blocked type */
+      } finally {
+        setUploading(false);
+      }
+    })();
+  };
+
+  const deleteAttachment = (att: TaskAttachmentRow) => {
+    if (!editing) return;
+    const taskId = editing.id;
+    setAttachments((prev) => prev.filter((a) => a.id !== att.id));
+    bumpCount(taskId, "attachments", -1);
+    void taskAttachmentsApi.remove(att.id).catch(() => loadAttachments(taskId));
+  };
+
+  const submitComment = () => {
+    const text = commentDraft.trim();
+    if (!editing || !text) return;
+    const taskId = editing.id;
+    // Only existing (saved) tasks can hold a thread — new ones have no server id yet.
+    if (!tasks.some((t) => t.id === taskId)) return;
+    setPostingComment(true);
+    void (async () => {
+      try {
+        const row = await taskCommentsApi.add(taskId, text);
+        setComments((prev) => [...prev, row]);
+        setCommentDraft("");
+        // Bump the card's comment count so the board badge updates immediately.
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, comments: t.comments + 1 } : t)));
+      } catch {
+        /* leave draft so the user can retry */
+      } finally {
+        setPostingComment(false);
+      }
+    })();
   };
 
   const saveTask = () => {
     if (!editing || !editing.title.trim()) return;
     const name = editing.assigneeName.trim();
-    const next: AllTaskCard = {
+    const card: AllTaskCard = {
       ...editing,
       title: editing.title.trim(),
       assigneeName: name,
@@ -300,21 +511,30 @@ export default function AllTasksBoard() {
       assigneeColor: colorForName(name || editing.id),
       tags: editing.tags.map((t) => t.trim()).filter(Boolean),
     };
-    const existed = tasks.some((t) => t.id === next.id);
-    const prevAssignee = existed ? tasks.find((t) => t.id === next.id)?.assigneeName.trim() ?? "" : "";
+    const existing = tasks.find((t) => t.id === card.id);
+    const prevAssignee = existing?.assigneeName.trim() ?? "";
     const assigneeChanged = normAssigneeToken(prevAssignee) !== normAssigneeToken(name);
 
-    setTasks((prev) => {
-      const exists = prev.some((t) => t.id === next.id);
-      if (exists) return prev.map((t) => (t.id === next.id ? next : t));
-      return [...prev, next];
-    });
     setDialogOpen(false);
     setEditing(null);
 
-    if (!user || !assigneeChanged || !name) return;
-
     void (async () => {
+      let saved: AllTaskCard;
+      try {
+        if (existing) {
+          saved = fromRow(await tasksApi.update(card.id, toWrite(card)));
+          setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)));
+        } else {
+          saved = fromRow(await tasksApi.create(toWrite(card)));
+          setTasks((prev) => [...prev, saved]);
+        }
+      } catch {
+        // Save failed — re-sync so the board reflects the real server state.
+        await reloadTasks();
+        return;
+      }
+
+      if (!user || !assigneeChanged || !name) return;
       try {
         let list = colleagues;
         if (!list.length) {
@@ -329,8 +549,8 @@ export default function AllTasksBoard() {
         if (!recipient) return;
         await workspaceNotificationsApi.notifyTaskAssigned({
           recipientUserId: recipient.id,
-          taskTitle: next.title,
-          taskLocalRef: next.id,
+          taskTitle: saved.title,
+          taskLocalRef: saved.id,
         });
       } catch {
         /* non-blocking */
@@ -340,9 +560,11 @@ export default function AllTasksBoard() {
 
   const deleteTask = () => {
     if (!editing) return;
-    setTasks((prev) => prev.filter((t) => t.id !== editing.id));
+    const id = editing.id;
+    setTasks((prev) => prev.filter((t) => t.id !== id));
     setDialogOpen(false);
     setEditing(null);
+    void tasksApi.remove(id).catch(() => reloadTasks());
   };
 
   const updateEditing = (patch: Partial<AllTaskCard>) => {
@@ -586,7 +808,7 @@ export default function AllTasksBoard() {
             >
               <FilterList fontSize="small" />
             </IconButton>
-            <IconButton size="small" sx={{ color: cTextMuted }}>
+            <IconButton size="small" disabled title="Board settings — coming soon" aria-label="Board settings (coming soon)" sx={{ color: cTextMuted }}>
               <Settings fontSize="small" />
             </IconButton>
             <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem", bgcolor: theme.palette.primary.main }}>{userInitial}</Avatar>
@@ -657,6 +879,12 @@ export default function AllTasksBoard() {
             Filters apply to list, board, and due dates
           </Typography>
         </Paper>
+
+        {loadError ? (
+          <Alert severity="warning" sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={() => reloadTasks()}>Retry</Button>}>
+            Couldn’t load tasks from the server. Check your connection or sign in again.
+          </Alert>
+        ) : null}
 
         {showViewEmptyHint && viewEmptyHintText ? (
           <Alert severity="info" sx={{ mb: 1.5 }}>
@@ -1090,46 +1318,189 @@ export default function AllTasksBoard() {
                 onChange={(e) => updateEditing({ description: e.target.value })}
               />
 
-              <Typography variant="caption" color="text.secondary">
-                Quick actions
-              </Typography>
-              <Stack spacing={0.5}>
-                <Typography variant="body2" color="primary" sx={{ cursor: "default" }}>
-                  + Add subtask
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                  Subtasks{subtasks.length > 0 ? ` (${subtasks.filter((s) => s.done).length}/${subtasks.length})` : ""}
                 </Typography>
-                <TextField
-                  type="number"
-                  size="small"
-                  label="Subtask count"
-                  inputProps={{ min: 0 }}
-                  value={editing.subtasks}
-                  onChange={(e) => updateEditing({ subtasks: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                />
-                <Typography variant="body2" color="text.secondary">
-                  Relate items or add dependencies — soon
-                </Typography>
-              </Stack>
+                {tasks.some((t) => t.id === editing.id) ? (
+                  <>
+                    <Stack spacing={0.25} sx={{ mb: 1 }}>
+                      {subtasks.map((s) => (
+                        <Stack key={s.id} direction="row" alignItems="center" spacing={0.5}>
+                          <Checkbox size="small" checked={s.done} onChange={() => toggleSubtask(s)} sx={{ p: 0.5 }} />
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              flex: 1,
+                              textDecoration: s.done ? "line-through" : "none",
+                              color: s.done ? "text.secondary" : "text.primary",
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {s.title}
+                          </Typography>
+                          <IconButton size="small" onClick={() => deleteSubtask(s)} aria-label="Delete subtask">
+                            <Close sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Stack>
+                      ))}
+                    </Stack>
+                    <Stack direction="row" spacing={1}>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        placeholder="Add a subtask…"
+                        value={subtaskDraft}
+                        onChange={(e) => setSubtaskDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addSubtask();
+                          }
+                        }}
+                      />
+                      <Button variant="outlined" size="small" onClick={addSubtask} disabled={!subtaskDraft.trim()} sx={{ textTransform: "none" }}>
+                        Add
+                      </Button>
+                    </Stack>
+                  </>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Save the task first to add subtasks.
+                  </Typography>
+                )}
+              </Box>
 
               <Divider />
 
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <TextField
-                  type="number"
-                  size="small"
-                  label="Comments (display)"
-                  inputProps={{ min: 0 }}
-                  value={editing.comments}
-                  onChange={(e) => updateEditing({ comments: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                />
-                <TextField
-                  type="number"
-                  size="small"
-                  label="Attachments (display)"
-                  inputProps={{ min: 0 }}
-                  value={editing.attachments}
-                  onChange={(e) => updateEditing({ attachments: Math.max(0, parseInt(e.target.value, 10) || 0) })}
-                />
-              </Stack>
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                  Comments{comments.length > 0 ? ` (${comments.length})` : ""}
+                </Typography>
+                {tasks.some((t) => t.id === editing.id) ? (
+                  <>
+                    {commentsLoading ? (
+                      <Typography variant="body2" color="text.secondary">
+                        Loading…
+                      </Typography>
+                    ) : comments.length === 0 ? (
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        No comments yet. Start the discussion below.
+                      </Typography>
+                    ) : (
+                      <Stack spacing={1} sx={{ mb: 1, maxHeight: 220, overflowY: "auto" }}>
+                        {comments.map((c) => (
+                          <Box key={c.id} sx={{ display: "flex", gap: 1 }}>
+                            <Avatar sx={{ width: 26, height: 26, fontSize: "0.65rem", bgcolor: colorForName(c.authorName || c.id) }}>
+                              {initialsFromName(c.authorName || "?")}
+                            </Avatar>
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                              <Stack direction="row" spacing={0.75} alignItems="baseline">
+                                <Typography variant="caption" sx={{ fontWeight: 700, color: cTextMain }}>
+                                  {c.authorName || "Someone"}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  {new Date(c.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                                </Typography>
+                              </Stack>
+                              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                {c.body}
+                              </Typography>
+                            </Box>
+                          </Box>
+                        ))}
+                      </Stack>
+                    )}
+                    <Stack direction="row" spacing={1} alignItems="flex-start">
+                      <TextField
+                        size="small"
+                        fullWidth
+                        multiline
+                        maxRows={4}
+                        placeholder="Write a comment…"
+                        value={commentDraft}
+                        onChange={(e) => setCommentDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                            e.preventDefault();
+                            submitComment();
+                          }
+                        }}
+                      />
+                      <Button
+                        variant="contained"
+                        size="small"
+                        onClick={submitComment}
+                        disabled={!commentDraft.trim() || postingComment}
+                        sx={{ textTransform: "none", mt: 0.25 }}
+                      >
+                        {postingComment ? "…" : "Send"}
+                      </Button>
+                    </Stack>
+                  </>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Save the task first to start a discussion.
+                  </Typography>
+                )}
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                  Attachments{attachments.length > 0 ? ` (${attachments.length})` : ""}
+                </Typography>
+                {tasks.some((t) => t.id === editing.id) ? (
+                  <>
+                    <Stack spacing={0.5} sx={{ mb: 1 }}>
+                      {attachments.map((a) => (
+                        <Stack key={a.id} direction="row" alignItems="center" spacing={0.75}>
+                          <AttachFile sx={{ fontSize: 16, color: "text.secondary" }} />
+                          <Typography
+                            variant="body2"
+                            component="a"
+                            href={taskAttachmentsApi.downloadUrl(a.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            sx={{
+                              flex: 1,
+                              color: "primary.main",
+                              textDecoration: "none",
+                              wordBreak: "break-all",
+                              "&:hover": { textDecoration: "underline" },
+                            }}
+                          >
+                            {a.name}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {formatBytes(a.sizeBytes)}
+                          </Typography>
+                          <IconButton size="small" onClick={() => deleteAttachment(a)} aria-label="Delete attachment">
+                            <Close sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Stack>
+                      ))}
+                    </Stack>
+                    <input ref={fileInputRef} type="file" hidden onChange={onPickFile} />
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<AttachFile />}
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      sx={{ textTransform: "none" }}
+                    >
+                      {uploading ? "Uploading…" : "Attach file"}
+                    </Button>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                      Up to 10 MB — images, PDF, Office docs, text, or ZIP.
+                    </Typography>
+                  </>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Save the task first to attach files.
+                  </Typography>
+                )}
+              </Box>
 
               <Stack direction="row" alignItems="center" spacing={1}>
                 <Typography variant="body2">Cover image strip on card</Typography>

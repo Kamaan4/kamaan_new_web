@@ -33,7 +33,6 @@ import {
   MailOutline,
   TaskAlt,
   ViewKanban,
-  Tag,
   Add,
   InsertDriveFileOutlined,
   Reply,
@@ -1343,6 +1342,22 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
             </ListItemIcon>
             <ListItemText primary="My Tasks" primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 500 }} />
           </ListItemButton>
+          <ListItemButton
+            selected={navSelected("today")}
+            onClick={() => navigateTasks("today")}
+            sx={{
+              borderRadius: 1,
+              mb: 0.125,
+              color: mutedColor,
+              py: 0.5,
+              "&.Mui-selected": { bgcolor: activeBg, color: activeColor },
+            }}
+          >
+            <ListItemIcon sx={{ minWidth: 32, color: "inherit" }}>
+              <CalendarMonth sx={{ fontSize: 18 }} />
+            </ListItemIcon>
+            <ListItemText primary="Today & Overdue" primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 500 }} />
+          </ListItemButton>
         </List>
 
         <Divider sx={{ my: 1, borderColor: "divider" }} />
@@ -1534,111 +1549,9 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
               </Button>
             </Typography>
           ) : null}
-          <ListItemButton
-            onClick={() => {
-              navigate(paths.group);
-              close();
-            }}
-            sx={{ borderRadius: 1, color: activeColor, py: 0.5, mt: 0.25 }}
-          >
-            <ListItemIcon sx={{ minWidth: 28 }}>
-              <Add sx={{ fontSize: 16 }} />
-            </ListItemIcon>
-            <ListItemText
-              primary="# General (team)"
-              primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 600 }}
-            />
-          </ListItemButton>
         </List>
 
         <Divider sx={{ my: 1, borderColor: "divider" }} />
-
-        <Typography variant="caption" sx={{ color: mutedColor, px: 1.5, mt: 0.5, mb: 0.5, display: "block", letterSpacing: "0.04em" }}>
-          MY TASK
-        </Typography>
-        <List dense sx={{ py: 0, px: 0.5 }}>
-          <ListItemButton
-            selected={navSelected("my")}
-            onClick={() => navigateTasks("my")}
-            sx={{
-              borderRadius: 1,
-              mb: 0.125,
-              color: mutedColor,
-              pl: 2,
-              py: 0.45,
-              "&.Mui-selected": { bgcolor: activeBg, color: activeColor },
-            }}
-          >
-            <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-              <TaskAlt sx={{ fontSize: 16 }} />
-          </ListItemIcon>
-          <ListItemText primary="Assigned to me" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
-        </ListItemButton>
-          <ListItemButton
-            selected={navSelected("today")}
-            onClick={() => navigateTasks("today")}
-            sx={{
-              borderRadius: 1,
-              mb: 0.125,
-              color: mutedColor,
-              pl: 2,
-              py: 0.45,
-              "&.Mui-selected": { bgcolor: activeBg, color: activeColor },
-            }}
-          >
-            <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-              <TaskAlt sx={{ fontSize: 16 }} />
-          </ListItemIcon>
-          <ListItemText primary="Today & Overdue" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
-        </ListItemButton>
-        <ListItemButton
-            selected={allTasksSelected}
-            onClick={() => navigateTasks()}
-          sx={{
-              borderRadius: 1,
-              mb: 0.125,
-            color: mutedColor,
-            pl: 2,
-              py: 0.45,
-            "& .MuiListItemIcon-root": { color: "inherit" },
-            "&.Mui-selected": { bgcolor: activeBg, color: activeColor, "& .MuiListItemIcon-root": { color: activeColor } },
-          }}
-        >
-            <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-              <ViewKanban sx={{ fontSize: 16 }} />
-          </ListItemIcon>
-          <ListItemText primary="All Tasks" primaryTypographyProps={{ fontSize: "0.8125rem", fontWeight: 600 }} />
-        </ListItemButton>
-        </List>
-
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.5, mt: 1, mb: 0.5 }}>
-          <Typography variant="caption" sx={{ color: mutedColor, letterSpacing: "0.04em" }}>
-            GROUP SECTION
-          </Typography>
-        </Box>
-        <List dense sx={{ py: 0, px: 0.5 }}>
-          <ListItemButton
-            selected={location.pathname === paths.group}
-            onClick={() => {
-              navigate(paths.group);
-              close();
-            }}
-            sx={{
-              borderRadius: 1,
-              mb: 0.125,
-              color: mutedColor,
-              pl: 2,
-              py: 0.45,
-              "& .MuiListItemIcon-root": { color: "inherit" },
-              "&.Mui-selected": { bgcolor: activeBg, color: activeColor, "& .MuiListItemIcon-root": { color: activeColor } },
-            }}
-          >
-            <ListItemIcon sx={{ minWidth: 28, color: "inherit" }}>
-              <Tag sx={{ fontSize: 16 }} />
-            </ListItemIcon>
-            <ListItemText primary="# Group Section" primaryTypographyProps={{ fontSize: "0.8125rem" }} />
-          </ListItemButton>
-        </List>
 
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", px: 1.5, mt: 1, mb: 0.5 }}>
           <Typography variant="caption" sx={{ color: mutedColor, letterSpacing: "0.04em" }}>

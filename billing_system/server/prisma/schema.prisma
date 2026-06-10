@@ -43,6 +43,10 @@ model Company {
   employeeActivities EmployeeActivity[]
   contacts         Contact[]
   deals            Deal[]
+  tasks            Task[]
+  taskComments     TaskComment[]
+  taskSubtasks     TaskSubtask[]
+  taskAttachments  TaskAttachment[]
   emsEmployeeProfiles EmsEmployeeProfile[]
   emsShiftAssignments EmsShiftAssignment[]
   emsCalendarReminders EmsCalendarReminder[]
@@ -53,6 +57,7 @@ model Company {
   companyCustomRoles CompanyCustomRole[]
   homeSpaces         HomeSpace[]
   seoKeywords        SeoKeyword[]
+  seoConnection      SeoConnection?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -107,6 +112,10 @@ model User {
   workspaceNotificationsSent     WorkspaceNotification[] @relation("WorkspaceNotificationActor")
   ownedHomeSpaces                HomeSpace[]             @relation("HomeSpaceOwner")
   homeSpaceMemberships           HomeSpaceMember[]
+  tasksCreated                   Task[]                  @relation("TaskCreatedBy")
+  tasksAssigned                  Task[]                  @relation("TaskAssignee")
+  taskComments                   TaskComment[]           @relation("TaskCommentAuthor")
+  taskAttachments                TaskAttachment[]        @relation("TaskAttachmentUploader")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -130,6 +139,108 @@ model WorkspaceNotification {
   createdAt   DateTime  @default(now())
 
   @@index([userId, readAt, createdAt])
+}
+
+/// Shared company task — the "All Tasks" board. Visible to everyone in the company.
+/// Replaces the old browser-only (localStorage) board so assignments and tasks are shared.
+model Task {
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  createdBy       User   @relation("TaskCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdByUserId String
+
+  /// Linked when the assignee name matches a company user; free-text kept in `assigneeName`.
+  assignee       User?   @relation("TaskAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull)
+  assigneeUserId String?
+  assigneeName   String  @default("")
+
+  title          String
+  description    String   @default("")
+  status         String   @default("TO DO")
+  priority       String   @default("")
+  startDate      String   @default("")
+  dueDate        String   @default("")
+  timeEstimate   String   @default("")
+  trackingActive Boolean  @default(false)
+  tags           String[] @default([])
+  subtasks       Int      @default(0)
+  comments       Int      @default(0)
+  attachments    Int      @default(0)
+  hasCover       Boolean  @default(false)
+  sortOrder      Int      @default(0)
+
+  /// Real discussion thread on the task (the `comments` count is derived from this).
+  commentThread  TaskComment[]
+  /// Real subtasks (the `subtasks` count is derived from this).
+  subtaskItems   TaskSubtask[]
+  /// Real file attachments (the `attachments` count is derived from this).
+  attachmentItems TaskAttachment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, status])
+  @@index([assigneeUserId])
+}
+
+/// A subtask (checklist item) on a task. Replaces the old typed-in "subtasks" number.
+model TaskSubtask {
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+
+  title     String
+  done      Boolean @default(false)
+  sortOrder Int     @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+  @@index([companyId])
+}
+
+/// A file attached to a task (binary on disk under server/uploads/task-attachments).
+/// Replaces the old typed-in "attachments" number.
+model TaskAttachment {
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+
+  uploadedBy       User?   @relation("TaskAttachmentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  uploadedByUserId String?
+
+  filePath     String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime @default(now())
+
+  @@index([taskId, createdAt])
+  @@index([companyId])
+}
+
+/// A real comment on a task (replaces the old typed-in "comments" number).
+model TaskComment {
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+
+  author       User?   @relation("TaskCommentAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorUserId String?
+  authorName   String  @default("")
+
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+  @@index([companyId])
 }
 
 model PairingCode {
@@ -897,6 +1008,12 @@ model SeoKeyword {
   /// Optional country/market focus, e.g. "GB", "US" (free text for now).
   market    String?
 
+  /// Live metrics from the last Search Console sync (null until first sync).
+  position      Float?
+  clicks        Int?
+  impressions   Int?
+  dataUpdatedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -934,4 +1051,24 @@ model Deal {
 
   @@index([companyId, boardKey])
   @@index([clientId])
+}
+
+/// Marketing › SEO — a company's link to its Google Search Console property.
+/// One per company. `cacheJson` holds the last synced summary so the dashboard
+/// loads instantly; `status` is PENDING | CONNECTED | ERROR.
+model SeoConnection {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String   @unique
+
+  /// GSC property, e.g. "https://kamaansolutions.com/" or "sc-domain:kamaansolutions.com".
+  propertyUrl  String
+  status       String    @default("PENDING")
+  lastError    String?
+  lastSyncedAt DateTime?
+  /// Cached SeoSummary payload (metrics, topQueries, topPages) from the last sync.
+  cacheJson    Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

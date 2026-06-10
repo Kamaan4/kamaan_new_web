@@ -196,13 +196,19 @@ export type SeoKeywordRow = {
   companyId: string;
   keyword: string;
   market: string | null;
+  position: number | null;
+  clicks: number | null;
+  impressions: number | null;
+  dataUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
 export type SeoSummary = {
   connected: boolean;
+  configured: boolean;
   provider: string;
+  status: 'PENDING' | 'CONNECTED' | 'ERROR' | 'NOT_CONFIGURED' | 'NOT_CONNECTED';
   range: { from: string | null; to: string | null };
   metrics: {
     clicks: number | null;
@@ -215,6 +221,16 @@ export type SeoSummary = {
   note: string;
 };
 
+export type SeoConnection = {
+  configured: boolean;
+  serviceAccountEmail: string | null;
+  connected: boolean;
+  status: string;
+  propertyUrl: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+};
+
 export const seoApi = {
   summary: () => apiRequest<SeoSummary>('/seo/summary'),
   listKeywords: () => apiRequest<SeoKeywordRow[]>('/seo/keywords'),
@@ -225,6 +241,14 @@ export const seoApi = {
     }),
   deleteKeyword: (id: string) =>
     apiRequest<void>(`/seo/keywords/${id}`, { method: 'DELETE' }),
+  connection: () => apiRequest<SeoConnection>('/seo/connection'),
+  saveConnection: (propertyUrl: string) =>
+    apiRequest<SeoConnection>('/seo/connection', {
+      method: 'PUT',
+      body: JSON.stringify({ propertyUrl }),
+    }),
+  sync: () => apiRequest<SeoConnection>('/seo/sync', { method: 'POST' }),
+  disconnect: () => apiRequest<void>('/seo/connection', { method: 'DELETE' }),
 };
 
 export const crmContactsApi = {
@@ -621,6 +645,119 @@ export const homeSpacesApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
+};
+
+/** A task row from the shared company board (server-backed). */
+export type TaskRow = {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  assigneeName: string;
+  assigneeUserId: string | null;
+  startDate: string;
+  dueDate: string;
+  timeEstimate: string;
+  trackingActive: boolean;
+  tags: string[];
+  description: string;
+  subtasks: number;
+  comments: number;
+  attachments: number;
+  hasCover: boolean;
+};
+
+export type TaskWriteInput = Partial<Omit<TaskRow, 'id' | 'assigneeUserId'>> & { title: string };
+
+export const tasksApi = {
+  list: () => apiRequest<TaskRow[]>('/tasks'),
+  create: (data: TaskWriteInput) =>
+    apiRequest<TaskRow>('/tasks', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<TaskWriteInput>) =>
+    apiRequest<TaskRow>(`/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  remove: (id: string) =>
+    apiRequest<void>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+/** A real comment on a task. */
+export type TaskCommentRow = {
+  id: string;
+  taskId: string;
+  authorUserId: string | null;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};
+
+export const taskCommentsApi = {
+  list: (taskId: string) =>
+    apiRequest<TaskCommentRow[]>(`/tasks/${encodeURIComponent(taskId)}/comments`),
+  add: (taskId: string, body: string) =>
+    apiRequest<TaskCommentRow>(`/tasks/${encodeURIComponent(taskId)}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+};
+
+/** A real subtask (checklist item) on a task. */
+export type TaskSubtaskRow = {
+  id: string;
+  taskId: string;
+  title: string;
+  done: boolean;
+};
+
+export const taskSubtasksApi = {
+  list: (taskId: string) =>
+    apiRequest<TaskSubtaskRow[]>(`/tasks/${encodeURIComponent(taskId)}/subtasks`),
+  add: (taskId: string, title: string) =>
+    apiRequest<TaskSubtaskRow>(`/tasks/${encodeURIComponent(taskId)}/subtasks`, {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+  update: (taskId: string, subId: string, data: { title?: string; done?: boolean }) =>
+    apiRequest<TaskSubtaskRow>(
+      `/tasks/${encodeURIComponent(taskId)}/subtasks/${encodeURIComponent(subId)}`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
+  remove: (taskId: string, subId: string) =>
+    apiRequest<void>(
+      `/tasks/${encodeURIComponent(taskId)}/subtasks/${encodeURIComponent(subId)}`,
+      { method: 'DELETE' }
+    ),
+};
+
+/** A real file attached to a task. */
+export type TaskAttachmentRow = {
+  id: string;
+  taskId: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedByUserId: string | null;
+  createdAt: string;
+  url: string;
+};
+
+export const taskAttachmentsApi = {
+  list: (taskId: string) =>
+    apiRequest<TaskAttachmentRow[]>(`/tasks/${encodeURIComponent(taskId)}/attachments`),
+  upload: (taskId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiRequestForm<TaskAttachmentRow>(`/tasks/${encodeURIComponent(taskId)}/attachments`, fd);
+  },
+  remove: (attachmentId: string) =>
+    apiRequest<void>(`/tasks/attachments/${encodeURIComponent(attachmentId)}`, { method: 'DELETE' }),
+  /** URL for opening/downloading an attachment (auth token in query, like invoice PDFs). */
+  downloadUrl: (attachmentId: string): string => {
+    const token = getAuthToken();
+    const q = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${getApiBase()}/tasks/attachments/${encodeURIComponent(attachmentId)}${q}`;
+  },
 };
 
 export type GroupMessageAttachment = {

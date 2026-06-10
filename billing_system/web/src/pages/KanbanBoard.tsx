@@ -446,7 +446,7 @@ export default function KanbanBoard() {
           {
             firstName,
             lastName,
-            email: `${deal.clientName.toLowerCase().replace(/[^a-z0-9]+/g, "")}@example.com`,
+            email: "",
             phone: null,
             mobile: null,
             jobTitle: null,
