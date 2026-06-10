@@ -1279,7 +1279,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
                   height: 20,
                   px: 0.75,
                   borderRadius: 10,
-                  bgcolor: "#7c3aed",
+                  bgcolor: "primary.main",
                   color: "#fff",
                   fontSize: "0.7rem",
                   fontWeight: 700,
@@ -1342,7 +1342,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           </ListItemButton>
         </List>
 
-        <Divider sx={{ my: 1, borderColor: "#e8eaed" }} />
+        <Divider sx={{ my: 1, borderColor: "divider" }} />
 
         <Typography variant="caption" sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.5, fontWeight: 700, color: "#202124" }}>
           Shared with Me
@@ -1548,7 +1548,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           </ListItemButton>
         </List>
 
-        <Divider sx={{ my: 1, borderColor: "#e8eaed" }} />
+        <Divider sx={{ my: 1, borderColor: "divider" }} />
 
         <Typography variant="caption" sx={{ color: mutedColor, px: 1.5, mt: 0.5, mb: 0.5, display: "block", letterSpacing: "0.04em" }}>
           MY TASK

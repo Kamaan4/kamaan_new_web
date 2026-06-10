@@ -325,7 +325,7 @@ export default function Invoices() {
         }}
       >
         <Box>
-          <Typography variant="h4" fontWeight={700} sx={{ color: "#0f172a", letterSpacing: "-0.02em" }}>
+          <Typography variant="h4" fontWeight={700} sx={{ color: "text.primary", letterSpacing: "-0.02em" }}>
             Invoices
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -335,7 +335,7 @@ export default function Invoices() {
         <Stack direction="row" spacing={1.5} alignItems="center">
           <Tooltip title="Coming soon">
             <span>
-              <Button variant="outlined" disabled sx={{ textTransform: "none", borderColor: "#e8eaed", color: "text.secondary" }}>
+              <Button variant="outlined" disabled sx={{ textTransform: "none", borderColor: "divider", color: "text.secondary" }}>
                 Batch Payment
               </Button>
             </span>
@@ -386,8 +386,8 @@ export default function Invoices() {
               sx={{
                 p: 2,
                 borderRadius: 2,
-                borderColor: "#e8eaed",
-                bgcolor: "#fff",
+                borderColor: "divider",
+                bgcolor: "background.paper",
                 display: "flex",
                 alignItems: "center",
                 gap: 2,
@@ -411,7 +411,7 @@ export default function Invoices() {
                 <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ textTransform: "uppercase", fontSize: "0.65rem", letterSpacing: "0.04em" }}>
                   {GROUP_LABELS[gid]}
                 </Typography>
-                <Typography variant="h6" fontWeight={700} sx={{ color: "#0f172a", lineHeight: 1.2 }}>
+                <Typography variant="h6" fontWeight={700} sx={{ color: "text.primary", lineHeight: 1.2 }}>
                   {ratio}
                 </Typography>
               </Box>
@@ -421,7 +421,7 @@ export default function Invoices() {
       </Box>
 
       {/* Toolbar */}
-      <Paper variant="outlined" sx={{ borderRadius: 2, borderColor: "#e8eaed", mb: 2, px: 2, py: 1.5 }}>
+      <Paper variant="outlined" sx={{ borderRadius: 2, borderColor: "divider", mb: 2, px: 2, py: 1.5 }}>
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }}>
           <Button size="small" startIcon={<FileDownload />} disabled sx={{ textTransform: "none", color: "text.secondary" }}>
             Export
@@ -447,7 +447,7 @@ export default function Invoices() {
             placeholder="Search invoices"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            sx={{ minWidth: 220, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#f8fafc" } }}
+            sx={{ minWidth: 220, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "action.hover" } }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -466,7 +466,7 @@ export default function Invoices() {
       </Paper>
 
       {invoices.length === 0 && !loading ? (
-        <Paper variant="outlined" sx={{ borderRadius: 2, p: 6, textAlign: "center", borderColor: "#e8eaed" }}>
+        <Paper variant="outlined" sx={{ borderRadius: 2, p: 6, textAlign: "center", borderColor: "divider" }}>
           <Typography color="text.secondary" gutterBottom>
             No invoices yet
           </Typography>
@@ -480,7 +480,7 @@ export default function Invoices() {
           </Button>
         </Paper>
       ) : filtered.length === 0 && !loading ? (
-        <Paper variant="outlined" sx={{ borderRadius: 2, p: 6, textAlign: "center", borderColor: "#e8eaed" }}>
+        <Paper variant="outlined" sx={{ borderRadius: 2, p: 6, textAlign: "center", borderColor: "divider" }}>
           <Typography color="text.secondary" gutterBottom>
             No invoices match your search.
           </Typography>
@@ -501,14 +501,14 @@ export default function Invoices() {
                 disableGutters
                 elevation={0}
                 sx={{
-                  border: "1px solid #e8eaed",
+                  border: "1px solid", borderColor: "divider",
                   borderRadius: "12px !important",
                   overflow: "hidden",
                   "&:before": { display: "none" },
                 }}
               >
-                <AccordionSummary expandIcon={<ExpandMore />} sx={{ bgcolor: "#fafbfc", minHeight: 52, px: 2 }}>
-                  <Typography fontWeight={600} sx={{ flex: 1, color: "#0f172a" }}>
+                <AccordionSummary expandIcon={<ExpandMore />} sx={{ bgcolor: "action.hover", minHeight: 52, px: 2 }}>
+                  <Typography fontWeight={600} sx={{ flex: 1, color: "text.primary" }}>
                     {label}
                   </Typography>
                   <Chip label={rows.length} size="small" sx={{ fontWeight: 700, bgcolor: "#e8eaed" }} />
@@ -532,7 +532,7 @@ export default function Invoices() {
                       >
                         <InvoiceTableColgroup />
                         <TableHead>
-                          <TableRow sx={{ bgcolor: "#f8fafc" }}>
+                          <TableRow sx={{ bgcolor: "action.hover" }}>
                             <TableCell padding="checkbox" sx={{ ...headCellSx, borderBottomColor: "#e8eaed" }}>
                               {(() => {
                                 const { checked, indeterminate } = groupCheckboxState(rows);
@@ -692,14 +692,14 @@ export default function Invoices() {
               disableGutters
               elevation={0}
               sx={{
-                border: "1px solid #e8eaed",
+                border: "1px solid", borderColor: "divider",
                 borderRadius: "12px !important",
                 overflow: "hidden",
                 "&:before": { display: "none" },
               }}
             >
-              <AccordionSummary expandIcon={<ExpandMore />} sx={{ bgcolor: "#fafbfc", minHeight: 52, px: 2 }}>
-                <Typography fontWeight={600} sx={{ flex: 1, color: "#0f172a" }}>
+              <AccordionSummary expandIcon={<ExpandMore />} sx={{ bgcolor: "action.hover", minHeight: 52, px: 2 }}>
+                <Typography fontWeight={600} sx={{ flex: 1, color: "text.primary" }}>
                   Cancelled
                 </Typography>
                 <Chip label={cancelled.length} size="small" sx={{ fontWeight: 700, bgcolor: "#e8eaed" }} />
@@ -716,7 +716,7 @@ export default function Invoices() {
                   >
                     <InvoiceTableColgroup />
                     <TableHead>
-                      <TableRow sx={{ bgcolor: "#f8fafc" }}>
+                      <TableRow sx={{ bgcolor: "action.hover" }}>
                         <TableCell padding="checkbox" sx={{ ...headCellSx, borderBottomColor: "#e8eaed" }}>
                           {(() => {
                             const { checked, indeterminate } = groupCheckboxState(cancelled);
@@ -788,7 +788,7 @@ export default function Invoices() {
                             </TableCell>
                             <TableCell sx={{ overflow: "hidden" }}>
                               <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                                <Avatar sx={{ width: 32, height: 32, fontSize: "0.75rem", bgcolor: "#64748b", flexShrink: 0 }}>
+                                <Avatar sx={{ width: 32, height: 32, fontSize: "0.75rem", bgcolor: "text.secondary", flexShrink: 0 }}>
                                   {stringAvatar(name)}
                                 </Avatar>
                                 <Typography variant="body2" noWrap title={name}>

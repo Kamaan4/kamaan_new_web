@@ -571,7 +571,7 @@ export default function AllTasksBoard() {
               disabled
               title="Coming soon"
               startIcon={<AutoAwesome sx={{ fontSize: 18, color: cTextMuted }} />}
-              sx={{ textTransform: "none", fontWeight: 600, color: cTextMuted, border: "1px solid #e2e8f0", bgcolor: cSurface, px: 1.5 }}
+              sx={{ textTransform: "none", fontWeight: 600, color: cTextMuted, border: "1px solid", borderColor: "divider", bgcolor: cSurface, px: 1.5 }}
             >
               Ask AI
             </Button>
@@ -740,7 +740,7 @@ export default function AllTasksBoard() {
                                 borderRadius: 1,
                                 mb: 1,
                                 background: "linear-gradient(135deg,#e0e7ff 0%,#ddd6fe 50%,#fce7f3 100%)",
-                                border: "1px solid #e2e8f0",
+                                border: "1px solid", borderColor: "divider",
                               }}
                             />
                           ) : null}

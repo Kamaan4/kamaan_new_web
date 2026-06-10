@@ -355,7 +355,7 @@ export default function Layout() {
             color: flowColors.navy,
             borderRadius: 2,
             border: `1px solid ${flowColors.border}`,
-            bgcolor: "#f8fafc",
+            bgcolor: "action.hover",
             boxShadow: "none",
             "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowColors.borderStrong, boxShadow: "none" },
           }}

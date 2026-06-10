@@ -165,7 +165,7 @@ export default function RolesPermissions() {
     <Box>
       <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
         <Security color="primary" />
-        <Typography variant="h4" sx={{ fontWeight: 800, color: "#0f172a" }}>
+        <Typography variant="h4" sx={{ fontWeight: 800, color: "text.primary" }}>
           Roles & access
         </Typography>
       </Stack>
@@ -185,7 +185,7 @@ export default function RolesPermissions() {
         </Button>
       </Box>
 
-      <Paper variant="outlined" sx={{ borderColor: "#e8eaed" }}>
+      <Paper variant="outlined" sx={{ borderColor: "divider" }}>
         {loading ? (
           <Box sx={{ p: 2 }}>
             <Typography variant="body2" color="text.secondary">
@@ -229,7 +229,7 @@ export default function RolesPermissions() {
 
       <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 4, mb: 1 }}>
         <ShareOutlined color="primary" />
-        <Typography variant="h5" sx={{ fontWeight: 800, color: "#0f172a" }}>
+        <Typography variant="h5" sx={{ fontWeight: 800, color: "text.primary" }}>
           Space sharing
         </Typography>
       </Stack>
@@ -238,7 +238,7 @@ export default function RolesPermissions() {
         Workspace-wide roles above still apply when workspace sharing is on.
       </Typography>
 
-      <Paper variant="outlined" sx={{ borderColor: "#e8eaed", mb: 3 }}>
+      <Paper variant="outlined" sx={{ borderColor: "divider", mb: 3 }}>
         <Table size="small">
           <TableHead>
             <TableRow>
