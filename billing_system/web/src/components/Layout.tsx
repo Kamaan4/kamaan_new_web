@@ -164,8 +164,8 @@ export default function Layout() {
   const marketingPrimaryNav: PrimaryNavItem[] = [
     { key: "mkt-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/marketing" },
     { key: "mkt-seo", text: "SEO", icon: <TrendingUp fontSize="small" />, path: "/app/marketing/seo" },
-    { key: "mkt-meta", text: "Meta Ads", icon: <Campaign fontSize="small" />, path: null },
-    { key: "mkt-google", text: "Google Ads", icon: <Insights fontSize="small" />, path: null },
+    { key: "mkt-meta", text: "Meta Ads", icon: <Campaign fontSize="small" />, path: "/app/marketing/meta" },
+    { key: "mkt-google", text: "Google Ads", icon: <Insights fontSize="small" />, path: "/app/marketing/google-ads" },
     { key: "mkt-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
 
@@ -232,6 +232,8 @@ export default function Layout() {
     if (ws === "marketing") {
       if (pathname.startsWith("/app/settings")) return "mkt-settings";
       if (pathname.startsWith("/app/marketing/seo")) return "mkt-seo";
+      if (pathname.startsWith("/app/marketing/meta")) return "mkt-meta";
+      if (pathname.startsWith("/app/marketing/google-ads")) return "mkt-google";
       return "mkt-overview";
     }
     if (ws === "billing") {
