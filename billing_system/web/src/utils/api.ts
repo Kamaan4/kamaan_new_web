@@ -196,13 +196,19 @@ export type SeoKeywordRow = {
   companyId: string;
   keyword: string;
   market: string | null;
+  position: number | null;
+  clicks: number | null;
+  impressions: number | null;
+  dataUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
 export type SeoSummary = {
   connected: boolean;
+  configured: boolean;
   provider: string;
+  status: 'PENDING' | 'CONNECTED' | 'ERROR' | 'NOT_CONFIGURED' | 'NOT_CONNECTED';
   range: { from: string | null; to: string | null };
   metrics: {
     clicks: number | null;
@@ -215,6 +221,16 @@ export type SeoSummary = {
   note: string;
 };
 
+export type SeoConnection = {
+  configured: boolean;
+  serviceAccountEmail: string | null;
+  connected: boolean;
+  status: string;
+  propertyUrl: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+};
+
 export const seoApi = {
   summary: () => apiRequest<SeoSummary>('/seo/summary'),
   listKeywords: () => apiRequest<SeoKeywordRow[]>('/seo/keywords'),
@@ -225,6 +241,14 @@ export const seoApi = {
     }),
   deleteKeyword: (id: string) =>
     apiRequest<void>(`/seo/keywords/${id}`, { method: 'DELETE' }),
+  connection: () => apiRequest<SeoConnection>('/seo/connection'),
+  saveConnection: (propertyUrl: string) =>
+    apiRequest<SeoConnection>('/seo/connection', {
+      method: 'PUT',
+      body: JSON.stringify({ propertyUrl }),
+    }),
+  sync: () => apiRequest<SeoConnection>('/seo/sync', { method: 'POST' }),
+  disconnect: () => apiRequest<void>('/seo/connection', { method: 'DELETE' }),
 };
 
 export const crmContactsApi = {

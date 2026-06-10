@@ -37,6 +37,8 @@ import EmsHiring from "./pages/EmsHiring";
 import EmsEmployeeAgent from "./pages/EmsEmployeeAgent";
 import MarketingOverview from "./pages/MarketingOverview";
 import MarketingSeo from "./pages/MarketingSeo";
+import MarketingMeta from "./pages/MarketingMeta";
+import MarketingGoogleAds from "./pages/MarketingGoogleAds";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
@@ -136,6 +138,8 @@ function App() {
               <Route path="ems/hiring" element={<EmsHiring />} />
               <Route path="marketing" element={<MarketingOverview />} />
               <Route path="marketing/seo" element={<MarketingSeo />} />
+              <Route path="marketing/meta" element={<MarketingMeta />} />
+              <Route path="marketing/google-ads" element={<MarketingGoogleAds />} />
               <Route index element={<Navigate to="dashboard" replace />} />
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />

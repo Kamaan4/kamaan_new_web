@@ -52,6 +52,7 @@ model Company {
   companyCustomRoles CompanyCustomRole[]
   homeSpaces         HomeSpace[]
   seoKeywords        SeoKeyword[]
+  seoConnection      SeoConnection?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -911,9 +912,35 @@ model SeoKeyword {
   /// Optional country/market focus, e.g. "GB", "US" (free text for now).
   market    String?
 
+  /// Live metrics from the last Search Console sync (null until first sync).
+  position      Float?
+  clicks        Int?
+  impressions   Int?
+  dataUpdatedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([companyId, keyword])
   @@index([companyId])
+}
+
+/// Marketing › SEO — a company's link to its Google Search Console property.
+/// One per company. `cacheJson` holds the last synced summary so the dashboard
+/// loads instantly; `status` is PENDING | CONNECTED | ERROR.
+model SeoConnection {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String   @unique
+
+  /// GSC property, e.g. "https://kamaansolutions.com/" or "sc-domain:kamaansolutions.com".
+  propertyUrl  String
+  status       String    @default("PENDING")
+  lastError    String?
+  lastSyncedAt DateTime?
+  /// Cached SeoSummary payload (metrics, topQueries, topPages) from the last sync.
+  cacheJson    Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
