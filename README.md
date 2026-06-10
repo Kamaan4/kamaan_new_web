@@ -11,7 +11,7 @@ Nothing here changes how the site looks — it's just a guide.
 | `frontend/` | The **live website** — the React app visitors see. This is the main front end. |
 | `server/` | The website's **content API** (blog, case studies, bookings, admin login). |
 | `css/` | Stylesheets the live site loads (brand tokens, page styles). **Load-bearing — don't move.** |
-| `js/` | Small scripts the live site loads at runtime (booking, case-study, spotlight). **Load-bearing.** |
+| `js/` | Small scripts the live site loads at runtime (case-study, spotlight, admin). **Load-bearing.** |
 | `media/` | Images and video served on the site at `/media/`. |
 | `admin.html` | The **legacy admin dashboard** (still live; the React app links to it). |
 | `sql/` | Database table definitions for the website (blogs, case studies, etc.). |
