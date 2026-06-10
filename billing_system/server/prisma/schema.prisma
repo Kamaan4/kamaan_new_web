@@ -41,7 +41,8 @@ model Company {
   trackedDevices    TrackedDevice[]
   pairingCodes      PairingCode[]
   employeeActivities EmployeeActivity[]
-  crmContacts      CrmContact[]
+  contacts         Contact[]
+  deals            Deal[]
   tasks            Task[]
   taskComments     TaskComment[]
   taskSubtasks     TaskSubtask[]
@@ -60,30 +61,6 @@ model Company {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
-
-/// Company-level CRM contacts (optional link to a Client when qualified)
-model CrmContact {
-  id        String   @id @default(cuid())
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId String
-
-  firstName String
-  lastName  String
-  email     String
-  phone     String?
-  mobile    String?
-  jobTitle  String?
-  notes     String?
-
-  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  clientId String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([companyId])
-  @@index([companyId, email])
 }
 
 model Plan {
@@ -556,7 +533,7 @@ model Client {
   billingPlans   ClientBillingPlan[]
   billableItems  BillableItem[]
   activityLogs   ClientActivityLog[]
-  crmContacts    CrmContact[]
+  deals          Deal[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -591,10 +568,16 @@ model ClientActivityLog {
   @@index([quoteId])
 }
 
+/// A person in the company's address book. May be attached to a Client
+/// (clientId set) or stand alone as a CRM lead (clientId null).
 model Contact {
   id       String @id @default(cuid())
-  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  clientId String
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId String?
 
   firstName String
   lastName  String
@@ -602,6 +585,7 @@ model Contact {
   phone     String?
   mobile    String?
   jobTitle  String?
+  notes     String?
 
   isPrimaryContact Boolean @default(false)
   isBillingContact Boolean @default(false)
@@ -609,6 +593,8 @@ model Contact {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([companyId])
+  @@index([companyId, email])
   @@index([clientId])
 }
 
@@ -1033,6 +1019,38 @@ model SeoKeyword {
 
   @@unique([companyId, keyword])
   @@index([companyId])
+}
+
+/// A sales-pipeline deal/lead card on the CRM Pipeline kanban. Persisted per
+/// board (`boardKey` = "<space>::<file>"). A deal is a lead that lives only in
+/// CRM until it is converted to a real Client (then `clientId` is set).
+model Deal {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  /// Which board this card belongs to, e.g. "Sales::Kanban Board".
+  boardKey  String
+
+  clientName   String @default("")
+  stage        String @default("Lead")
+  dealValue    Int    @default(0)
+  contactName  String @default("")
+  daysInStage  Int    @default(0)
+  assignedUser String @default("")
+  tag          String @default("")
+  /// User-set card date (YYYY-MM-DD), used for the board's date filters.
+  dealDate     String @default("")
+
+  /// Set once the deal is converted into a real client.
+  client    Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, boardKey])
+  @@index([clientId])
 }
 
 /// Marketing › SEO — a company's link to its Google Search Console property.

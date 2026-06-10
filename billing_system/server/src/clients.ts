@@ -572,6 +572,7 @@ router.post("/clients", requireAuth, attachPermissions, requirePermission("clien
       if (cv.list.length > 0) {
         await tx.contact.createMany({
           data: cv.list.map((row) => ({
+            companyId: user.companyId,
             clientId: created.id,
             firstName: row.firstName,
             lastName: row.lastName,
@@ -728,6 +729,7 @@ router.put("/clients/:id", requireAuth, attachPermissions, requirePermission("cl
       if (cv.list.length > 0) {
         await tx.contact.createMany({
           data: cv.list.map((row) => ({
+            companyId: user.companyId,
             clientId: id,
             firstName: row.firstName,
             lastName: row.lastName,
@@ -887,8 +889,8 @@ router.patch("/clients/:id/status", requireAuth, attachPermissions, requirePermi
     const id = req.params.id;
     if (!id) return res.status(400).json({ message: "id is required" });
     const { status } = req.body || {};
-    if (!status || !["PROSPECT", "ACTIVE", "INACTIVE"].includes(status)) {
-      return res.status(400).json({ message: "status must be PROSPECT, ACTIVE, or INACTIVE" });
+    if (!status || !["ACTIVE", "INACTIVE"].includes(status)) {
+      return res.status(400).json({ message: "status must be ACTIVE or INACTIVE" });
     }
     const nextStatus = status as ClientStatus;
     const existing = await prisma.client.findFirst({

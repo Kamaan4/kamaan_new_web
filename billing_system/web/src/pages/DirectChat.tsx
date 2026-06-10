@@ -93,6 +93,7 @@ export default function DirectChat() {
       }
     });
     return () => es.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peerUserId, loadMessages]);
 
   const sendMessage = async () => {

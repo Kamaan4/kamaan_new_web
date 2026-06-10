@@ -224,7 +224,10 @@ export default function EmsCalendar() {
     }
   };
 
-  const selectedReminders = selectedYmd ? remindersByYmd.get(selectedYmd) ?? [] : [];
+  const selectedReminders = useMemo(
+    () => (selectedYmd ? remindersByYmd.get(selectedYmd) ?? [] : []),
+    [selectedYmd, remindersByYmd]
+  );
   const selectedHolidayReminder = useMemo(
     () => selectedReminders.find((r) => isHolidayReminder(r)) ?? null,
     [selectedReminders]

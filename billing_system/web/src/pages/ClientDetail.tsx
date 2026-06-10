@@ -284,7 +284,6 @@ export default function ClientDetail() {
                 onChange={(e) => saveStatus(e.target.value)}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
               >
-                <MenuItem value="PROSPECT">Prospect</MenuItem>
                 <MenuItem value="ACTIVE">Active</MenuItem>
                 <MenuItem value="INACTIVE">Inactive</MenuItem>
               </TextField>

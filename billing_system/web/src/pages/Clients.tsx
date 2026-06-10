@@ -154,7 +154,7 @@ export type ClientTableRow = {
   defaultCurrency: string | null;
 };
 
-const STATUS_OPTS = ['PROSPECT', 'ACTIVE', 'INACTIVE'] as const;
+const STATUS_OPTS = ['ACTIVE', 'INACTIVE'] as const;
 const PAGE_SIZE = 25;
 
 export default function Clients() {
@@ -174,7 +174,7 @@ export default function Clients() {
   const [formData, setFormData] = useState({
     displayName: '',
     clientType: 'COMPANY' as 'COMPANY' | 'INDIVIDUAL',
-    status: 'PROSPECT' as 'PROSPECT' | 'ACTIVE' | 'INACTIVE',
+    status: 'ACTIVE' as 'PROSPECT' | 'ACTIVE' | 'INACTIVE',
     billingStreet: '',
     billingCity: '',
     billingCountry: '',
@@ -231,7 +231,7 @@ export default function Clients() {
     setFormData({
       displayName: '',
       clientType: 'COMPANY',
-      status: 'PROSPECT',
+      status: 'ACTIVE',
       billingStreet: '',
       billingCity: '',
       billingCountry: '',
@@ -616,7 +616,6 @@ export default function Clients() {
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as typeof formData.status })}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
               >
-                <MenuItem value="PROSPECT">Prospect</MenuItem>
                 <MenuItem value="ACTIVE">Active</MenuItem>
                 <MenuItem value="INACTIVE">Inactive</MenuItem>
               </TextField>

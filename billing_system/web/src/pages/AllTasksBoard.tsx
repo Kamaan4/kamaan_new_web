@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   Avatar,
   Box,
@@ -264,7 +264,6 @@ function isOverdueOrToday(dueIso: string, now: Date): "today" | "overdue" | null
 
 export default function AllTasksBoard() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const viewFilter = (searchParams.get("view") || "").toLowerCase();
   const qRaw = (searchParams.get("q") || "").trim();
@@ -353,6 +352,7 @@ export default function AllTasksBoard() {
       return;
     }
     void reloadTasks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, reloadTasks]);
 
   // Keep the sidebar "All Tasks" badge in sync with how many tasks we have.
@@ -369,6 +369,7 @@ export default function AllTasksBoard() {
       .colleagues()
       .then(setColleagues)
       .catch(() => setColleagues([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
   const moveCard = (status: StatusKey, taskId: string) => {
