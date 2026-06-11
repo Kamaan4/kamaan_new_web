@@ -33,6 +33,7 @@ import projectsRouter from "./projects";
 import requestsRouter from "./requests";
 import clientPortalRouter from "./client-portal";
 import timeTrackingRouter from "./time-tracking";
+import departmentsRouter from "./departments";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 
 const app = express();
@@ -112,6 +113,7 @@ app.use("/api", projectsRouter);
 app.use("/api", requestsRouter);
 app.use("/api", clientPortalRouter);
 app.use("/api", timeTrackingRouter);
+app.use("/api", departmentsRouter);
 
 app.get("/health", async (_req, res) => {
   try {
