@@ -24,7 +24,6 @@ import TeamUsers from "./pages/TeamUsers";
 import RolesPermissions from "./pages/RolesPermissions";
 import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
-import AllTasksBoard from "./pages/AllTasksBoard";
 import TasksHome from "./pages/TasksHome";
 import YourWork from "./pages/YourWork";
 import CrmOverview from "./pages/CrmOverview";

@@ -32,7 +32,6 @@ import {
   Payment,
   Description,
   EditNote,
-  Assessment,
   AttachMoney,
   TaskAlt,
   Business,
@@ -44,7 +43,6 @@ import {
   CalendarMonth,
   PersonSearch,
   GroupAdd,
-  ChevronRight,
   Security,
   Campaign,
   TrendingUp,
@@ -57,56 +55,17 @@ import {
   WORKSPACE_LABELS,
   WORKSPACE_MENU_ORDER,
   WorkspaceId,
-  CRM_TASK_PATHS,
   defaultPathForWorkspace,
   persistWorkspace,
   readStoredWorkspace,
   workspaceFromPathname,
 } from "../workspace";
-import HomeSidebarPanel from "./HomeSidebarPanel";
+import { usersApi, type ColleagueRow } from "../utils/api";
 import { flowColors } from "../theme/flowUpTheme";
 
 const expandedDrawerWidth = 280;
 
 /** Primary nav `key` → permission required to show the item (sidebar). */
-const PRIMARY_NAV_PERMISSION: Record<string, string> = {
-  "task-yourwork": "tasks.view",
-  "task-overview": "tasks.view",
-  "task-kanban": "tasks.kanban",
-  "task-projects": "projects.view",
-  "task-requests": "requests.triage",
-  "task-settings": "settings.company",
-  "bill-overview": "invoices.view",
-  "bill-quotes": "quotes.view",
-  "bill-drafts": "invoices.view",
-  "bill-invoices": "invoices.view",
-  "bill-products": "products.view",
-  "bill-payment": "bank_accounts.view",
-  "bill-settings": "settings.company",
-  "crm-overview": "crm.view",
-  "crm-contacts": "crm.manage",
-  "crm-pipeline": "crm.manage",
-  "crm-clients": "clients.view",
-  "crm-settings": "settings.company",
-  "ems-supervise": "ems.supervise",
-  "ems-overview": "ems.view",
-  "ems-shifts": "ems.manage",
-  "ems-calendar": "ems.manage",
-  "ems-hiring": "ems.manage",
-  "ems-team": "tasks.chat",
-  "ems-users": "admin.users",
-  "ems-roles": "admin.roles",
-  "ems-settings": "settings.company",
-};
-
-type PrimaryNavItem = {
-  key: string;
-  text: string;
-  icon: React.ReactNode;
-  path: string | null;
-};
-
-const TASK_HOME_RAIL_KEY = "task-home-sidebar-open";
 
 export default function Layout() {
   const { user, company, logout, hasPermission } = useAuth();
@@ -117,13 +76,6 @@ export default function Layout() {
   const workspace = workspaceFromPathname(location.pathname);
   const isFullHeightChat =
     /\/tasks\/dm\//.test(location.pathname) || /\/tasks\/group\/?$/.test(location.pathname);
-  const [taskHomeRailOpen, setTaskHomeRailOpen] = React.useState(() => {
-    try {
-      return sessionStorage.getItem(TASK_HOME_RAIL_KEY) !== "0";
-    } catch {
-      return true;
-    }
-  });
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const [productMenuAnchor, setProductMenuAnchor] = React.useState<null | HTMLElement>(null);
@@ -139,84 +91,7 @@ export default function Layout() {
     navigate("/login");
   };
 
-  const taskFlatNav: PrimaryNavItem[] = [
-    { key: "task-yourwork", text: "Your work", icon: <PersonIcon fontSize="small" />, path: "/app/your-work" },
-    { key: "task-overview", text: "Tasks", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
-    { key: "task-projects", text: "Projects", icon: <AccountTree fontSize="small" />, path: "/app/projects" },
-    { key: "task-requests", text: "Requests", icon: <EditNote fontSize="small" />, path: "/app/requests" },
-    { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
-    { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-  ];
-
-  const billingFlatNav: PrimaryNavItem[] = [
-    { key: "bill-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/dashboard" },
-    { key: "bill-quotes", text: "Quotes", icon: <Description fontSize="small" />, path: "/app/quotes/new" },
-    { key: "bill-drafts", text: "Drafts", icon: <EditNote fontSize="small" />, path: "/app/drafts" },
-    { key: "bill-invoices", text: "Invoices", icon: <Receipt fontSize="small" />, path: "/app/invoices" },
-    { key: "bill-products", text: "Products", icon: <Inventory fontSize="small" />, path: "/app/products" },
-    { key: "bill-payment", text: "Payment", icon: <Payment fontSize="small" />, path: "/app/bank-accounts" },
-    { key: "bill-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
-    { key: "bill-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-  ];
-
-  const crmPrimaryNav: PrimaryNavItem[] = [
-    { key: "crm-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/crm" },
-    { key: "crm-contacts", text: "Contacts", icon: <Contacts fontSize="small" />, path: "/app/crm/contacts" },
-    { key: "crm-pipeline", text: "Pipeline", icon: <AccountTree fontSize="small" />, path: "/app/crm/pipeline" },
-    { key: "crm-clients", text: "Clients", icon: <People fontSize="small" />, path: "/app/crm/clients" },
-    { key: "crm-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-  ];
-
-  const marketingPrimaryNav: PrimaryNavItem[] = [
-    { key: "mkt-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/marketing" },
-    { key: "mkt-seo", text: "SEO", icon: <TrendingUp fontSize="small" />, path: "/app/marketing/seo" },
-    { key: "mkt-meta", text: "Meta Ads", icon: <Campaign fontSize="small" />, path: "/app/marketing/meta" },
-    { key: "mkt-google", text: "Google Ads", icon: <Insights fontSize="small" />, path: "/app/marketing/google-ads" },
-    { key: "mkt-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-  ];
-
   const canEmsSupervise = user?.role === "OWNER" || user?.role === "ADMIN";
-
-  // Monitoring = the desktop-agent surveillance area (supervisors only).
-  const monitoringNav: PrimaryNavItem[] = [
-    { key: "ems-supervise", text: "Supervise", icon: <SupervisedUserCircle fontSize="small" />, path: "/app/ems/supervise" },
-    { key: "ems-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-  ];
-
-  // HR = workforce management (overview, shifts, calendar, hiring, team & access).
-  const hrNav: PrimaryNavItem[] = [
-    { key: "ems-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/ems" },
-    { key: "ems-shifts", text: "Shift", icon: <Schedule fontSize="small" />, path: "/app/ems/shifts" },
-    { key: "ems-calendar", text: "Calendar", icon: <CalendarMonth fontSize="small" />, path: "/app/ems/calendar" },
-    { key: "ems-hiring", text: "Hiring pipeline", icon: <PersonSearch fontSize="small" />, path: "/app/ems/hiring" },
-    { key: "ems-team", text: "Team", icon: <People fontSize="small" />, path: "/app/team" },
-    { key: "ems-users", text: "User accounts", icon: <GroupAdd fontSize="small" />, path: "/app/team/users" },
-    { key: "ems-roles", text: "Roles & access", icon: <Security fontSize="small" />, path: "/app/team/roles" },
-    { key: "ems-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
-  ];
-
-  const flatNavItems: PrimaryNavItem[] =
-    workspace === "crm"
-      ? crmPrimaryNav
-      : workspace === "monitoring"
-        ? monitoringNav
-        : workspace === "hr"
-          ? hrNav
-          : workspace === "billing"
-          ? billingFlatNav
-          : workspace === "marketing"
-            ? marketingPrimaryNav
-            : taskFlatNav;
-
-  const visiblePrimaryNav = React.useMemo(
-    () =>
-      flatNavItems.filter((item) => {
-        const req = PRIMARY_NAV_PERMISSION[item.key];
-        if (!req) return true;
-        return hasPermission(req);
-      }),
-    [flatNavItems, hasPermission]
-  );
 
   // Plain employees (a USER with no allocation/management powers) get a slim,
   // personal sidebar — no workspace switcher. Admins/managers keep the switcher.
@@ -227,79 +102,77 @@ export default function Layout() {
     !hasPermission("tasks.assign") &&
     !hasPermission("admin.users");
 
-  const slimNav: PrimaryNavItem[] = React.useMemo(() => {
-    const all: { perm: string; item: PrimaryNavItem }[] = [
-      { perm: "tasks.view", item: { key: "emp-yourwork", text: "Your work", icon: <PersonIcon fontSize="small" />, path: "/app/your-work" } },
-      { perm: "tasks.view", item: { key: "emp-tasks", text: "My tasks", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" } },
-      { perm: "projects.view", item: { key: "emp-projects", text: "My projects", icon: <AccountTree fontSize="small" />, path: "/app/projects" } },
-      { perm: "tasks.chat", item: { key: "emp-messages", text: "Messages", icon: <ChatIcon fontSize="small" />, path: "/app/tasks/group" } },
-      { perm: "ems.view", item: { key: "emp-shifts", text: "My shifts", icon: <Schedule fontSize="small" />, path: "/app/ems/shifts" } },
-      { perm: "ems.view", item: { key: "emp-calendar", text: "Calendar", icon: <CalendarMonth fontSize="small" />, path: "/app/ems/calendar" } },
-    ];
-    return all.filter((s) => hasPermission(s.perm)).map((s) => s.item);
-  }, [hasPermission]);
-
-  const navItems = isSlimEmployee ? slimNav : visiblePrimaryNav;
-
-  const getPrimaryFromPath = (pathname: string, ws: WorkspaceId) => {
-    if (ws === "crm") {
-      if (pathname.startsWith("/app/settings")) return "crm-settings";
-      if (pathname.startsWith("/app/crm/contacts")) return "crm-contacts";
-      if (pathname.startsWith("/app/crm/pipeline")) return "crm-pipeline";
-      if (pathname.startsWith("/app/crm/clients")) return "crm-clients";
-      if (pathname.startsWith("/app/clients")) return "crm-clients";
-      if (pathname.startsWith("/app/crm/tasks")) return "crm-overview";
-      return "crm-overview";
-    }
-    if (ws === "monitoring") {
-      if (pathname.startsWith("/app/settings")) return "ems-settings";
-      return "ems-supervise";
-    }
-    if (ws === "hr") {
-      if (pathname.startsWith("/app/settings")) return "ems-settings";
-      if (pathname.startsWith("/app/team/roles")) return "ems-roles";
-      if (pathname.startsWith("/app/team/users")) return "ems-users";
-      if (pathname.startsWith("/app/team")) return "ems-team";
-      if (pathname.startsWith("/app/ems/shifts")) return "ems-shifts";
-      if (pathname.startsWith("/app/ems/calendar")) return "ems-calendar";
-      if (pathname.startsWith("/app/ems/hiring")) return "ems-hiring";
-      if (pathname.startsWith("/app/ems")) return "ems-overview";
-      return "ems-overview";
-    }
-    if (ws === "marketing") {
-      if (pathname.startsWith("/app/settings")) return "mkt-settings";
-      if (pathname.startsWith("/app/marketing/seo")) return "mkt-seo";
-      if (pathname.startsWith("/app/marketing/meta")) return "mkt-meta";
-      if (pathname.startsWith("/app/marketing/google-ads")) return "mkt-google";
-      return "mkt-overview";
-    }
-    if (ws === "billing") {
-      if (pathname.startsWith("/app/settings")) return "bill-settings";
-      if (pathname.startsWith("/app/dashboard")) return "bill-overview";
-      if (pathname.startsWith("/app/quotes")) return "bill-quotes";
-      if (pathname.startsWith("/app/drafts")) return "bill-drafts";
-      if (pathname.startsWith("/app/invoices")) return "bill-invoices";
-      if (pathname.startsWith("/app/products")) return "bill-products";
-      if (pathname.startsWith("/app/bank-accounts")) return "bill-payment";
-      return "bill-overview";
-    }
-    if (pathname.startsWith("/app/settings")) return "task-settings";
-    if (pathname.startsWith("/app/your-work")) return "task-yourwork";
-    if (pathname.startsWith("/app/projects")) return "task-projects";
-    if (pathname.startsWith("/app/requests")) return "task-requests";
-    if (pathname.startsWith("/app/tasks/all-tasks") || pathname === "/app/tasks/overview") return "task-overview";
-    if (pathname.startsWith("/app/clients")) return "task-overview";
-    return "task-overview";
-  };
-
-  const [activePrimary, setActivePrimary] = React.useState(() =>
-    getPrimaryFromPath(location.pathname, workspaceFromPathname(location.pathname))
-  );
-
+  // Direct-message peers, surfaced in the single sidebar's Messages section
+  // (replaces the old second "Home" rail).
+  const [colleagues, setColleagues] = React.useState<ColleagueRow[]>([]);
   React.useEffect(() => {
-    const ws = workspaceFromPathname(location.pathname);
-    setActivePrimary(getPrimaryFromPath(location.pathname, ws));
-  }, [location.pathname]);
+    let alive = true;
+    usersApi.colleagues().then((r) => alive && setColleagues(Array.isArray(r) ? r : [])).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  type NavLeaf = { key: string; text: string; path: string | null; icon: React.ReactNode; perm?: string };
+  type NavSection = { header: string | null; items: NavLeaf[] };
+
+  // One consolidated, role-aware sidebar. Employees get a curated subset;
+  // managers/admins get every section (each item still permission-gated).
+  const sections: NavSection[] = React.useMemo(() => {
+    const dms: NavLeaf[] = colleagues.slice(0, 15).map((c) => ({
+      key: `dm-${c.id}`, text: c.name || c.email, path: `/app/tasks/dm/${c.id}`, icon: <ChatIcon fontSize="small" />, perm: "tasks.chat",
+    }));
+    if (isSlimEmployee) {
+      return [
+        { header: null, items: [{ key: "yourwork", text: "Your work", path: "/app/your-work", icon: <PersonIcon fontSize="small" />, perm: "tasks.view" }] },
+        { header: "Work", items: [
+          { key: "tasks", text: "Tasks", path: "/app/tasks/all-tasks", icon: <DashboardIcon fontSize="small" />, perm: "tasks.view" },
+          { key: "projects", text: "Projects", path: "/app/projects", icon: <AccountTree fontSize="small" />, perm: "projects.view" },
+        ] },
+        { header: "Messages", items: [{ key: "general", text: "General", path: "/app/tasks/group", icon: <ChatIcon fontSize="small" />, perm: "tasks.chat" }, ...dms] },
+        { header: "My schedule", items: [
+          { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
+          { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
+        ] },
+      ];
+    }
+    return [
+      { header: null, items: [{ key: "yourwork", text: "Your work", path: "/app/your-work", icon: <PersonIcon fontSize="small" />, perm: "tasks.view" }] },
+      { header: "Work", items: [
+        { key: "tasks", text: "Tasks", path: "/app/tasks/all-tasks", icon: <DashboardIcon fontSize="small" />, perm: "tasks.view" },
+        { key: "projects", text: "Projects", path: "/app/projects", icon: <AccountTree fontSize="small" />, perm: "projects.view" },
+        { key: "requests", text: "Requests", path: "/app/requests", icon: <EditNote fontSize="small" />, perm: "requests.triage" },
+      ] },
+      { header: "Messages", items: [{ key: "general", text: "General", path: "/app/tasks/group", icon: <ChatIcon fontSize="small" />, perm: "tasks.chat" }, ...dms] },
+      { header: "Clients & money", items: [
+        { key: "clients", text: "Clients", path: "/app/clients", icon: <People fontSize="small" />, perm: "clients.view" },
+        { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
+        { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
+        { key: "invoices", text: "Invoices", path: "/app/invoices", icon: <Receipt fontSize="small" />, perm: "invoices.view" },
+        { key: "quotes", text: "Quotes", path: "/app/quotes/new", icon: <Description fontSize="small" />, perm: "quotes.view" },
+        { key: "drafts", text: "Drafts", path: "/app/drafts", icon: <EditNote fontSize="small" />, perm: "invoices.view" },
+        { key: "products", text: "Products", path: "/app/products", icon: <Inventory fontSize="small" />, perm: "products.view" },
+        { key: "payments", text: "Payments", path: "/app/bank-accounts", icon: <Payment fontSize="small" />, perm: "bank_accounts.view" },
+      ] },
+      { header: "Team", items: [
+        { key: "hr", text: "Overview", path: "/app/ems", icon: <DashboardIcon fontSize="small" />, perm: "ems.view" },
+        { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
+        { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
+        { key: "hiring", text: "Hiring", path: "/app/ems/hiring", icon: <PersonSearch fontSize="small" />, perm: "ems.manage" },
+        { key: "people", text: "People", path: "/app/team", icon: <People fontSize="small" />, perm: "tasks.chat" },
+        { key: "users", text: "User accounts", path: "/app/team/users", icon: <GroupAdd fontSize="small" />, perm: "admin.users" },
+        { key: "roles", text: "Roles & access", path: "/app/team/roles", icon: <Security fontSize="small" />, perm: "admin.roles" },
+      ] },
+      { header: "Marketing", items: [
+        { key: "mkt", text: "Overview", path: "/app/marketing", icon: <Campaign fontSize="small" />, perm: "crm.view" },
+        { key: "seo", text: "SEO", path: "/app/marketing/seo", icon: <TrendingUp fontSize="small" />, perm: "crm.view" },
+        { key: "meta", text: "Meta Ads", path: "/app/marketing/meta", icon: <Campaign fontSize="small" />, perm: "crm.view" },
+        { key: "google", text: "Google Ads", path: "/app/marketing/google-ads", icon: <Insights fontSize="small" />, perm: "crm.view" },
+      ] },
+      { header: "Oversight", items: [
+        { key: "monitoring", text: "Monitoring", path: "/app/ems/supervise", icon: <SupervisedUserCircle fontSize="small" />, perm: "ems.supervise" },
+        { key: "settings", text: "Settings", path: "/app/settings", icon: <Settings fontSize="small" />, perm: "settings.company" },
+      ] },
+    ];
+  }, [isSlimEmployee, colleagues]);
 
   React.useEffect(() => {
     const p = location.pathname;
@@ -384,7 +257,7 @@ export default function Layout() {
             {company?.name || "Kamaan"}
           </Typography>
         </Box>
-        {!isSlimEmployee && <Button
+        {false && <Button
           fullWidth
           disableRipple
           onClick={(e) => setProductMenuAnchor(e.currentTarget)}
@@ -419,47 +292,61 @@ export default function Layout() {
       </Box>
 
       <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
-        <List dense sx={{ py: 0 }}>
-          {navItems.map((item) => {
-            const isActive = isSlimEmployee
-              ? !!item.path && location.pathname.startsWith(item.path)
-              : activePrimary === item.key;
-            return (
-              <ListItemButton
-                key={`flat-nav-${item.key}`}
-                disabled={!item.path}
-                selected={isActive}
-                onClick={() => {
-                  setActivePrimary(item.key);
-                  if (!item.path) return;
-                  navigate(item.path);
-                  setMobileOpen(false);
-                }}
-                sx={{
-                  borderRadius: 2,
-                  mb: 0.35,
-                  py: 0.85,
-                  color: mutedColor,
-                  "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
-                  "& .MuiListItemIcon-root": { minWidth: 34, color: "inherit" },
-                  "&.Mui-selected": {
-                    bgcolor: shellTokens.navActiveBg,
-                    color: shellTokens.navActiveColor,
-                    "&:hover": { bgcolor: shellTokens.navActiveBg },
-                    "& .MuiListItemIcon-root": { color: shellTokens.navActiveColor },
-                  },
-                  "&.Mui-disabled": { opacity: 0.5, color: mutedColor },
-                }}
-              >
-                <ListItemIcon>{item.icon}</ListItemIcon>
-                <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.875rem", fontWeight: isActive ? 600 : 500 }} />
-              </ListItemButton>
-            );
-          })}
-        </List>
+        {sections.map((section, si) => {
+          const items = section.items.filter((it) => !it.perm || hasPermission(it.perm));
+          if (items.length === 0) return null;
+          return (
+            <Box key={`sec-${si}`} sx={{ mb: 0.25 }}>
+              {section.header && (
+                <Typography
+                  variant="caption"
+                  sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.25, color: mutedColor, fontSize: "0.62rem", letterSpacing: "0.08em", textTransform: "uppercase" }}
+                >
+                  {section.header}
+                </Typography>
+              )}
+              <List dense sx={{ py: 0 }}>
+                {items.map((item) => {
+                  const isActive =
+                    !!item.path && (location.pathname === item.path || location.pathname.startsWith(item.path + "/"));
+                  return (
+                    <ListItemButton
+                      key={item.key}
+                      disabled={!item.path}
+                      selected={isActive}
+                      onClick={() => {
+                        if (!item.path) return;
+                        navigate(item.path);
+                        setMobileOpen(false);
+                      }}
+                      sx={{
+                        borderRadius: 2,
+                        mb: 0.3,
+                        py: 0.65,
+                        color: mutedColor,
+                        "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
+                        "& .MuiListItemIcon-root": { minWidth: 32, color: "inherit" },
+                        "&.Mui-selected": {
+                          bgcolor: shellTokens.navActiveBg,
+                          color: shellTokens.navActiveColor,
+                          "&:hover": { bgcolor: shellTokens.navActiveBg },
+                          "& .MuiListItemIcon-root": { color: shellTokens.navActiveColor },
+                        },
+                        "&.Mui-disabled": { opacity: 0.5, color: mutedColor },
+                      }}
+                    >
+                      <ListItemIcon>{item.icon}</ListItemIcon>
+                      <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: isActive ? 600 : 500, noWrap: true }} />
+                    </ListItemButton>
+                  );
+                })}
+              </List>
+            </Box>
+          );
+        })}
       </Box>
 
-      {!isSlimEmployee && (
+      {false && (
         <Box
           sx={{
             mx: 1.25,
@@ -694,53 +581,7 @@ export default function Layout() {
         >
           {workspace === "task" ? (
             <Box sx={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0, alignItems: "stretch" }}>
-              <Box
-                sx={{
-                  display: { xs: "none", md: "flex" },
-                  flexDirection: "column",
-                  width: taskHomeRailOpen ? 288 : 52,
-                  flexShrink: 0,
-                  borderRight: shellTokens.sidebarBorder,
-                  overflow: "hidden",
-                  bgcolor: shellTokens.taskRailBg,
-                  transition: "width 0.2s ease",
-                }}
-              >
-                {taskHomeRailOpen ? (
-                  <HomeSidebarPanel
-                    paths={{ allTasks: CRM_TASK_PATHS.allTasks, group: CRM_TASK_PATHS.group }}
-                    mutedColor={shellTokens.taskRailMuted}
-                    activeBg={shellTokens.taskRailActive}
-                    activeColor={shellTokens.taskRailActiveColor}
-                    onToggleCollapse={() => {
-                      try {
-                        sessionStorage.setItem(TASK_HOME_RAIL_KEY, "0");
-                      } catch {
-                        /* ignore */
-                      }
-                      setTaskHomeRailOpen(false);
-                    }}
-                  />
-                ) : (
-                  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", pt: 1, px: 0.5 }}>
-                    <IconButton
-                      size="small"
-                      aria-label="Expand Home sidebar"
-                      onClick={() => {
-                        try {
-                          sessionStorage.setItem(TASK_HOME_RAIL_KEY, "1");
-                        } catch {
-                          /* ignore */
-                        }
-                        setTaskHomeRailOpen(true);
-                      }}
-                      sx={{ color: shellTokens.taskRailMuted }}
-                    >
-                      <ChevronRight fontSize="small" />
-                    </IconButton>
-                  </Box>
-                )}
-              </Box>
+              {/* Second "Home" rail removed — Inbox, Channels and DMs now live in the single sidebar. */}
               <Box
                 sx={{
                   flex: 1,
