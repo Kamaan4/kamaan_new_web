@@ -685,9 +685,12 @@ export type TaskRow = {
 export type TaskWriteInput = Partial<Omit<TaskRow, 'id' | 'assigneeUserId'>> & { title: string; assigneeIds?: string[] };
 
 export const tasksApi = {
-  list: (params?: { assignedTo?: string }) => {
-    const q = params?.assignedTo ? `?assignedTo=${encodeURIComponent(params.assignedTo)}` : '';
-    return apiRequest<TaskRow[]>(`/tasks${q}`);
+  list: (params?: { assignedTo?: string; createdBy?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.assignedTo) q.set('assignedTo', params.assignedTo);
+    if (params?.createdBy) q.set('createdBy', params.createdBy);
+    const qs = q.toString();
+    return apiRequest<TaskRow[]>(`/tasks${qs ? `?${qs}` : ''}`);
   },
   create: (data: TaskWriteInput) =>
     apiRequest<TaskRow>('/tasks', { method: 'POST', body: JSON.stringify(data) }),

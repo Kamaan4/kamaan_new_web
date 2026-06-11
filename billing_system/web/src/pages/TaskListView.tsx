@@ -68,7 +68,7 @@ function writable(t: TaskRow) {
   };
 }
 
-export default function TaskListView() {
+export default function TaskListView({ mode = "assigned" }: { mode?: "assigned" | "created" }) {
   const { user } = useAuth();
   const myId = user?.id || "";
   const isManager = user?.role === "OWNER" || user?.role === "ADMIN";
@@ -87,13 +87,15 @@ export default function TaskListView() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const rows = await tasksApi.list(scope === "me" ? { assignedTo: "me" } : undefined);
+      const params =
+        mode === "created" ? { createdBy: "me" } : scope === "me" ? { assignedTo: "me" } : undefined;
+      const rows = await tasksApi.list(params);
       setTasks(rows);
       loadedAt.current = Date.now();
       setError("");
     } catch (e: any) { setError(e?.message || "Failed to load tasks"); }
     finally { setLoading(false); }
-  }, [scope]);
+  }, [scope, mode]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { usersApi.list().then((u) => setUsers(Array.isArray(u) ? u : [])).catch(() => {}); }, []);
@@ -144,11 +146,13 @@ export default function TaskListView() {
     <Box sx={{ p: 2 }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
         <Stack direction="row" alignItems="center" spacing={2}>
-          <Typography variant="h6" fontWeight={700}>My tasks</Typography>
-          <ToggleButtonGroup size="small" exclusive value={scope} onChange={(_, v) => v && setScope(v)}>
-            <ToggleButton value="me" sx={{ textTransform: "none" }}>Assigned to me</ToggleButton>
-            {isManager && <ToggleButton value="all" sx={{ textTransform: "none" }}>Everyone</ToggleButton>}
-          </ToggleButtonGroup>
+          <Typography variant="h6" fontWeight={700}>{mode === "created" ? "Created by me" : "My tasks"}</Typography>
+          {mode === "assigned" && (
+            <ToggleButtonGroup size="small" exclusive value={scope} onChange={(_, v) => v && setScope(v)}>
+              <ToggleButton value="me" sx={{ textTransform: "none" }}>Assigned to me</ToggleButton>
+              {isManager && <ToggleButton value="all" sx={{ textTransform: "none" }}>Everyone</ToggleButton>}
+            </ToggleButtonGroup>
+          )}
         </Stack>
         <QuickAdd onAdd={(title) => addTask("none", title)} />
       </Stack>

@@ -228,12 +228,16 @@ router.get("/tasks", requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.user!;
     // ?assignedTo=me|<userId> → the Departments / "my tasks" view (filter by assignee).
+    // ?createdBy=me|<userId> → tasks I created (the "Your work › Created" tab).
     const assignedTo = asString(req.query.assignedTo).trim();
     const assigneeId = assignedTo === "me" ? u.id : assignedTo;
+    const createdBy = asString(req.query.createdBy).trim();
+    const creatorId = createdBy === "me" ? u.id : createdBy;
     const rows = await prisma.task.findMany({
       where: {
         companyId: u.companyId,
         ...(assigneeId ? { assignees: { some: { userId: assigneeId } } } : {}),
+        ...(creatorId ? { createdByUserId: creatorId } : {}),
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       include: COUNT_INCLUDE,

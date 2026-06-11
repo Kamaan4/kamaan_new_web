@@ -19,6 +19,8 @@ import {
 import {
   Logout,
   People,
+  PersonOutline as PersonIcon,
+  ChatBubbleOutline as ChatIcon,
   Dashboard as DashboardIcon,
   Menu as MenuIcon,
   Receipt,
@@ -68,6 +70,7 @@ const expandedDrawerWidth = 280;
 
 /** Primary nav `key` → permission required to show the item (sidebar). */
 const PRIMARY_NAV_PERMISSION: Record<string, string> = {
+  "task-yourwork": "tasks.view",
   "task-overview": "tasks.view",
   "task-kanban": "tasks.kanban",
   "task-projects": "projects.view",
@@ -137,7 +140,8 @@ export default function Layout() {
   };
 
   const taskFlatNav: PrimaryNavItem[] = [
-    { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
+    { key: "task-yourwork", text: "Your work", icon: <PersonIcon fontSize="small" />, path: "/app/your-work" },
+    { key: "task-overview", text: "Tasks", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
     { key: "task-projects", text: "Projects", icon: <AccountTree fontSize="small" />, path: "/app/projects" },
     { key: "task-requests", text: "Requests", icon: <EditNote fontSize="small" />, path: "/app/requests" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
@@ -214,6 +218,29 @@ export default function Layout() {
     [flatNavItems, hasPermission]
   );
 
+  // Plain employees (a USER with no allocation/management powers) get a slim,
+  // personal sidebar — no workspace switcher. Admins/managers keep the switcher.
+  const isSlimEmployee =
+    user?.role === "USER" &&
+    !hasPermission("projects.manage") &&
+    !hasPermission("requests.triage") &&
+    !hasPermission("tasks.assign") &&
+    !hasPermission("admin.users");
+
+  const slimNav: PrimaryNavItem[] = React.useMemo(() => {
+    const all: { perm: string; item: PrimaryNavItem }[] = [
+      { perm: "tasks.view", item: { key: "emp-yourwork", text: "Your work", icon: <PersonIcon fontSize="small" />, path: "/app/your-work" } },
+      { perm: "tasks.view", item: { key: "emp-tasks", text: "My tasks", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" } },
+      { perm: "projects.view", item: { key: "emp-projects", text: "My projects", icon: <AccountTree fontSize="small" />, path: "/app/projects" } },
+      { perm: "tasks.chat", item: { key: "emp-messages", text: "Messages", icon: <ChatIcon fontSize="small" />, path: "/app/tasks/group" } },
+      { perm: "ems.view", item: { key: "emp-shifts", text: "My shifts", icon: <Schedule fontSize="small" />, path: "/app/ems/shifts" } },
+      { perm: "ems.view", item: { key: "emp-calendar", text: "Calendar", icon: <CalendarMonth fontSize="small" />, path: "/app/ems/calendar" } },
+    ];
+    return all.filter((s) => hasPermission(s.perm)).map((s) => s.item);
+  }, [hasPermission]);
+
+  const navItems = isSlimEmployee ? slimNav : visiblePrimaryNav;
+
   const getPrimaryFromPath = (pathname: string, ws: WorkspaceId) => {
     if (ws === "crm") {
       if (pathname.startsWith("/app/settings")) return "crm-settings";
@@ -257,6 +284,7 @@ export default function Layout() {
       return "bill-overview";
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
+    if (pathname.startsWith("/app/your-work")) return "task-yourwork";
     if (pathname.startsWith("/app/projects")) return "task-projects";
     if (pathname.startsWith("/app/requests")) return "task-requests";
     if (pathname.startsWith("/app/tasks/all-tasks") || pathname === "/app/tasks/overview") return "task-overview";
@@ -356,7 +384,7 @@ export default function Layout() {
             {company?.name || "Kamaan"}
           </Typography>
         </Box>
-        <Button
+        {!isSlimEmployee && <Button
           fullWidth
           disableRipple
           onClick={(e) => setProductMenuAnchor(e.currentTarget)}
@@ -387,13 +415,15 @@ export default function Layout() {
               {WORKSPACE_LABELS[workspace].title}
             </Typography>
           </Box>
-        </Button>
+        </Button>}
       </Box>
 
       <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
         <List dense sx={{ py: 0 }}>
-          {visiblePrimaryNav.map((item) => {
-            const isActive = activePrimary === item.key;
+          {navItems.map((item) => {
+            const isActive = isSlimEmployee
+              ? !!item.path && location.pathname.startsWith(item.path)
+              : activePrimary === item.key;
             return (
               <ListItemButton
                 key={`flat-nav-${item.key}`}
@@ -429,23 +459,25 @@ export default function Layout() {
         </List>
       </Box>
 
-      <Box
-        sx={{
-          mx: 1.25,
-          mb: 1.25,
-          p: 1.5,
-          borderRadius: 2,
-          background: `linear-gradient(135deg, ${flowColors.primary} 0%, ${flowColors.primaryDark} 100%)`,
-          color: "#fff",
-        }}
-      >
-        <Typography variant="caption" sx={{ opacity: 0.9, fontWeight: 600, letterSpacing: "0.04em" }}>
-          Workspace
-        </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.25, lineHeight: 1.35 }}>
-          {WORKSPACE_LABELS[workspace].subtitle}
-        </Typography>
-      </Box>
+      {!isSlimEmployee && (
+        <Box
+          sx={{
+            mx: 1.25,
+            mb: 1.25,
+            p: 1.5,
+            borderRadius: 2,
+            background: `linear-gradient(135deg, ${flowColors.primary} 0%, ${flowColors.primaryDark} 100%)`,
+            color: "#fff",
+          }}
+        >
+          <Typography variant="caption" sx={{ opacity: 0.9, fontWeight: 600, letterSpacing: "0.04em" }}>
+            Workspace
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.25, lineHeight: 1.35 }}>
+            {WORKSPACE_LABELS[workspace].subtitle}
+          </Typography>
+        </Box>
+      )}
 
       <Box sx={{ p: 2, borderTop: border }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
