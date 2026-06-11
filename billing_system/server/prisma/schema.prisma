@@ -58,6 +58,9 @@ model Company {
   homeSpaces         HomeSpace[]
   seoKeywords        SeoKeyword[]
   seoConnection      SeoConnection?
+  projects           Project[]
+  projectMessages    ProjectMessage[]
+  clientPortalUsers  ClientPortalUser[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -116,6 +119,9 @@ model User {
   tasksAssigned                  Task[]                  @relation("TaskAssignee")
   taskComments                   TaskComment[]           @relation("TaskCommentAuthor")
   taskAttachments                TaskAttachment[]        @relation("TaskAttachmentUploader")
+  projectsManaged                Project[]               @relation("ProjectManager")
+  projectsCreated                Project[]               @relation("ProjectCreatedBy")
+  projectMessagesSent            ProjectMessage[]        @relation("ProjectMessageStaffSender")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -171,6 +177,22 @@ model Task {
   hasCover       Boolean  @default(false)
   sortOrder      Int      @default(0)
 
+  // --- Project keystone (Phase 1) ---
+  /// The project this task belongs to. Null during rollout / for unsorted tasks.
+  project        Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  projectId      String?
+  /// TASK | REQUEST (client intake) | DELIVERABLE
+  type           String    @default("TASK")
+  /// When true, this task shows in the client portal for the project's client.
+  clientVisible  Boolean   @default(false)
+  /// Real datetimes (replace the legacy string startDate/dueDate over time).
+  startAt        DateTime?
+  dueAt          DateTime?
+  /// Set when a client reviews a CLIENT_REVIEW task: APPROVED | CHANGES_REQUESTED.
+  clientDecision     String?
+  clientDecisionAt   DateTime?
+  clientDecisionNote String?
+
   /// Real discussion thread on the task (the `comments` count is derived from this).
   commentThread  TaskComment[]
   /// Real subtasks (the `subtasks` count is derived from this).
@@ -183,6 +205,7 @@ model Task {
 
   @@index([companyId, status])
   @@index([assigneeUserId])
+  @@index([projectId])
 }
 
 /// A subtask (checklist item) on a task. Replaces the old typed-in "subtasks" number.
@@ -368,6 +391,7 @@ model Team {
   createdByUserId String
 
   members TeamMember[]
+  projects Project[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -534,6 +558,8 @@ model Client {
   billableItems  BillableItem[]
   activityLogs   ClientActivityLog[]
   deals          Deal[]
+  projects       Project[]
+  portalUsers    ClientPortalUser[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1071,4 +1097,99 @@ model SeoConnection {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// === Project keystone (Client -> Project -> Task) ===
+
+/// A unit of delivery for a client. Sits between Client and Task.
+/// Progress is computed from the project's tasks, never stored.
+model Project {
+  id          String   @id @default(cuid())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+
+  /// The client this project delivers for. Null = internal project.
+  client      Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId    String?
+
+  name        String
+  description String   @default("")
+  /// PLANNING | ACTIVE | ON_HOLD | COMPLETED | CANCELLED
+  status      String   @default("ACTIVE")
+
+  /// Owning project manager — routes and allocates work for this project.
+  manager       User?   @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  managerUserId String?
+
+  /// Optional discipline/team this project mainly belongs to.
+  team        Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamId      String?
+
+  startAt     DateTime?
+  dueAt       DateTime?
+  archivedAt  DateTime?
+  sortOrder   Int      @default(0)
+
+  tasks       Task[]
+  messages    ProjectMessage[]
+
+  createdBy       User   @relation("ProjectCreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId String
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId, status])
+  @@index([clientId])
+  @@index([managerUserId])
+}
+
+/// A client login for the portal (external user, separate from staff `User`).
+model ClientPortalUser {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId  String
+
+  email        String  @unique
+  passwordHash String
+  name         String?
+  lastLoginAt  DateTime?
+  /// Set to soft-disable a client login without deleting it.
+  disabledAt   DateTime?
+
+  messagesSent ProjectMessage[] @relation("ProjectMessageClientSender")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([clientId])
+}
+
+/// A message on a project thread between staff and the client.
+model ProjectMessage {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  /// STAFF | CLIENT
+  senderType String
+
+  senderUser         User?   @relation("ProjectMessageStaffSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  senderUserId       String?
+  senderPortalUser   ClientPortalUser? @relation("ProjectMessageClientSender", fields: [senderPortalUserId], references: [id], onDelete: SetNull)
+  senderPortalUserId String?
+
+  senderName String  @default("")
+  body       String
+
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([companyId])
 }

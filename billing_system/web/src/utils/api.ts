@@ -847,6 +847,124 @@ export const directMessagesApi = {
   },
 };
 
+// ----------------------------------------------------------------- Projects
+
+export type ProjectRow = {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+  clientId: string | null;
+  clientName: string | null;
+  managerUserId: string | null;
+  managerName: string | null;
+  teamId: string | null;
+  teamName: string | null;
+  startAt: string | null;
+  dueAt: string | null;
+  archivedAt: string | null;
+  taskCount: number;
+  progress: number;
+  createdAt: string | null;
+};
+
+export type ProjectTaskRow = TaskRow & {
+  projectId: string | null;
+  projectName: string | null;
+  type: string;
+  clientVisible: boolean;
+  startAt: string | null;
+  dueAt: string | null;
+  clientDecision: string | null;
+  clientDecisionAt: string | null;
+  clientDecisionNote: string | null;
+};
+
+export type ProjectMessageRow = {
+  id: string;
+  projectId: string;
+  senderType: 'STAFF' | 'CLIENT';
+  senderName: string;
+  body: string;
+  createdAt: string | null;
+};
+
+export const projectsApi = {
+  list: (params?: { clientId?: string; status?: string; mine?: boolean }) => {
+    const q = new URLSearchParams();
+    if (params?.clientId) q.set('clientId', params.clientId);
+    if (params?.status) q.set('status', params.status);
+    if (params?.mine) q.set('mine', '1');
+    const qs = q.toString();
+    return apiRequest<ProjectRow[]>(`/projects${qs ? `?${qs}` : ''}`);
+  },
+  forClient: (clientId: string) => apiRequest<ProjectRow[]>(`/clients/${encodeURIComponent(clientId)}/projects`),
+  get: (id: string) =>
+    apiRequest<ProjectRow & { tasks: ProjectTaskRow[] }>(`/projects/${encodeURIComponent(id)}`),
+  create: (data: Record<string, unknown>) =>
+    apiRequest<ProjectRow>('/projects', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<ProjectRow>(`/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  archive: (id: string) =>
+    apiRequest<void>(`/projects/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
+  addTask: (projectId: string, data: Record<string, unknown>) =>
+    apiRequest<ProjectTaskRow>(`/projects/${encodeURIComponent(projectId)}/tasks`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  messages: (projectId: string) =>
+    apiRequest<ProjectMessageRow[]>(`/projects/${encodeURIComponent(projectId)}/messages`),
+  sendMessage: (projectId: string, body: string) =>
+    apiRequest<ProjectMessageRow>(`/projects/${encodeURIComponent(projectId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  submitTask: (taskId: string, to?: string) =>
+    apiRequest<TaskRow>(`/tasks/${encodeURIComponent(taskId)}/submit`, {
+      method: 'PATCH',
+      body: JSON.stringify({ to }),
+    }),
+};
+
+export const requestsApi = {
+  list: () => apiRequest<ProjectTaskRow[]>('/requests'),
+  convert: (id: string, data: Record<string, unknown>) =>
+    apiRequest<ProjectTaskRow>(`/requests/${encodeURIComponent(id)}/convert`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  decline: (id: string, note?: string) =>
+    apiRequest<void>(`/requests/${encodeURIComponent(id)}/decline`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+};
+
+export type ClientPortalUserRow = {
+  id: string;
+  clientId: string;
+  email: string;
+  name: string;
+  disabled: boolean;
+  lastLoginAt: string | null;
+  createdAt: string | null;
+};
+
+export const portalUsersApi = {
+  list: (clientId: string) =>
+    apiRequest<ClientPortalUserRow[]>(`/clients/${encodeURIComponent(clientId)}/portal-users`),
+  create: (clientId: string, data: { email: string; password: string; name?: string }) =>
+    apiRequest<ClientPortalUserRow>(`/clients/${encodeURIComponent(clientId)}/portal-users`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: { disabled?: boolean; password?: string }) =>
+    apiRequest<ClientPortalUserRow>(`/portal-users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+};
+
 export const agentApi = {
   createPairingCode: (expiresInMinutes = 10) =>
     apiRequest<{ id: string; code: string; expiresAt: string }>('/agent/pairing-codes', {
