@@ -977,6 +977,21 @@ export const projectsApi = {
     }),
 };
 
+export type DepartmentMember = {
+  userId: string;
+  name: string;
+  email: string;
+  total: number;
+  backlog: number;
+  inProgress: number;
+  done: number;
+};
+export type Department = { teamId: string; name: string; members: DepartmentMember[] };
+
+export const departmentsApi = {
+  list: () => apiRequest<{ departments: Department[]; unassigned: DepartmentMember[] }>('/departments'),
+};
+
 export const requestsApi = {
   list: () => apiRequest<ProjectTaskRow[]>('/requests'),
   convert: (id: string, data: Record<string, unknown>) =>

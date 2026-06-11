@@ -138,6 +138,7 @@ export default function Layout() {
       { header: null, items: [{ key: "yourwork", text: "Your work", path: "/app/your-work", icon: <PersonIcon fontSize="small" />, perm: "tasks.view" }] },
       { header: "Work", items: [
         { key: "tasks", text: "Tasks", path: "/app/tasks/all-tasks", icon: <DashboardIcon fontSize="small" />, perm: "tasks.view" },
+        { key: "departments", text: "Departments", path: "/app/departments", icon: <People fontSize="small" />, perm: "departments.view" },
         { key: "projects", text: "Projects", path: "/app/projects", icon: <AccountTree fontSize="small" />, perm: "projects.view" },
         { key: "requests", text: "Requests", path: "/app/requests", icon: <EditNote fontSize="small" />, perm: "requests.triage" },
       ] },
