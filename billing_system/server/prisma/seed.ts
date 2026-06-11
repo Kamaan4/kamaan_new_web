@@ -97,7 +97,7 @@ async function main() {
     },
     {
       displayName: "Smith Logistics",
-      status: "PROSPECT",
+      status: "ACTIVE",
       contact: { first: "Smith", last: "Taylor", email: "smith@seed.demo", primary: true, billing: true },
     },
     {

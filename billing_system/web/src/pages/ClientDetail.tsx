@@ -39,6 +39,7 @@ import { useAuth } from '../context/AuthContext';
 import { formatMoney } from '../utils/invoiceCurrency';
 import { CURRENCY_DETAILS } from '../utils/invoiceCurrency';
 import { activityRecordHref, activityRecordText, statusLabel } from '../utils/activityDisplay';
+import ClientPortalAccess from '../components/ClientPortalAccess';
 
 const PAYMENT_TERMS = [
   { value: 'NET_7', label: 'Net 7' },
@@ -284,7 +285,6 @@ export default function ClientDetail() {
                 onChange={(e) => saveStatus(e.target.value)}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
               >
-                <MenuItem value="PROSPECT">Prospect</MenuItem>
                 <MenuItem value="ACTIVE">Active</MenuItem>
                 <MenuItem value="INACTIVE">Inactive</MenuItem>
               </TextField>
@@ -385,6 +385,8 @@ export default function ClientDetail() {
             </Paper>
 
             <ContactsSection clientId={clientId} contacts={client?.contacts ?? []} onChanged={load} />
+
+            <ClientPortalAccess clientId={clientId} />
 
             {hasPermission("clients.internal_notes") ? (
             <Paper sx={{ p: 2.5, borderRadius: 2 }}>

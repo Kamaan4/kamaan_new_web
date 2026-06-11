@@ -276,7 +276,7 @@ export default function NotificationInbox() {
   const [tab, setTab] = React.useState<InboxTab>("primary");
   const [filter, setFilter] = React.useState<FilterKind>("all");
   const [filterAnchor, setFilterAnchor] = React.useState<null | HTMLElement>(null);
-  const [laterIds, setLaterIds] = React.useState<Set<string>>(() => loadLaterIds());
+  const [laterIds] = React.useState<Set<string>>(() => loadLaterIds());
 
   const load = React.useCallback(async () => {
     try {

@@ -388,6 +388,7 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
         setInboxUnread(0);
         setDmUnreadByPeer({});
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, dmPeerId]);
 
   React.useEffect(() => {

@@ -25,7 +25,8 @@ import TeamUsers from "./pages/TeamUsers";
 import RolesPermissions from "./pages/RolesPermissions";
 import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
-import AllTasksBoard from "./pages/AllTasksBoard";
+import TasksHome from "./pages/TasksHome";
+import YourWork from "./pages/YourWork";
 import CrmOverview from "./pages/CrmOverview";
 import CrmContacts from "./pages/CrmContacts";
 import CrmPipeline from "./pages/CrmPipeline";
@@ -39,8 +40,18 @@ import MarketingOverview from "./pages/MarketingOverview";
 import MarketingSeo from "./pages/MarketingSeo";
 import MarketingMeta from "./pages/MarketingMeta";
 import MarketingGoogleAds from "./pages/MarketingGoogleAds";
+import Projects from "./pages/Projects";
+import ProjectDetail from "./pages/ProjectDetail";
+import AllocationInbox from "./pages/AllocationInbox";
+import PortalLogin from "./pages/portal/PortalLogin";
+import PortalLayout from "./pages/portal/PortalLayout";
+import PortalOverview from "./pages/portal/PortalOverview";
+import PortalProject from "./pages/portal/PortalProject";
+import PortalQuotes from "./pages/portal/PortalQuotes";
+import PortalInvoices from "./pages/portal/PortalInvoices";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AppIndexRedirect from "./components/AppIndexRedirect";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
@@ -80,7 +91,8 @@ function App() {
               <Route path="home/group" element={<Navigate to="/app/tasks/group" replace />} />
               <Route path="home/all-tasks" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="tasks/overview" element={<Navigate to="/app/tasks/all-tasks" replace />} />
-              <Route path="tasks/all-tasks" element={<AllTasksBoard />} />
+              <Route path="tasks/all-tasks" element={<TasksHome />} />
+              <Route path="your-work" element={<YourWork />} />
               <Route path="tasks/group" element={<GroupChat />} />
               <Route path="tasks/dm/:peerUserId" element={<DirectChat />} />
               {/* Backward-compatible aliases for older deep links */}
@@ -139,7 +151,17 @@ function App() {
               <Route path="marketing/seo" element={<MarketingSeo />} />
               <Route path="marketing/meta" element={<MarketingMeta />} />
               <Route path="marketing/google-ads" element={<MarketingGoogleAds />} />
-              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="projects" element={<Projects />} />
+              <Route path="projects/:projectId" element={<ProjectDetail />} />
+              <Route path="requests" element={<AllocationInbox />} />
+              <Route index element={<AppIndexRedirect />} />
+            </Route>
+            <Route path="/portal/login" element={<PortalLogin />} />
+            <Route path="/portal" element={<PortalLayout />}>
+              <Route index element={<PortalOverview />} />
+              <Route path="projects/:projectId" element={<PortalProject />} />
+              <Route path="quotes" element={<PortalQuotes />} />
+              <Route path="invoices" element={<PortalInvoices />} />
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>

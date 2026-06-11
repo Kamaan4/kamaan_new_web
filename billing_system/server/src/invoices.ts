@@ -171,12 +171,6 @@ router.post("/invoices", requireAuth, async (req: Request, res: Response) => {
           code: "CLIENT_INACTIVE",
         });
       }
-      if (c.status === "PROSPECT") {
-        return res.status(400).json({
-          message: "Invoices cannot be created for a prospect. Activate the client first.",
-          code: "CLIENT_PROSPECT",
-        });
-      }
     }
 
     const invoice = await prisma.$transaction(async (tx) => {
@@ -262,12 +256,6 @@ router.put("/invoices/:id", requireAuth, async (req: Request, res: Response) => 
         return res.status(400).json({
           message: "Cannot assign an inactive client to an invoice. Reactivate the client first.",
           code: "CLIENT_INACTIVE",
-        });
-      }
-      if (c.status === "PROSPECT") {
-        return res.status(400).json({
-          message: "Invoices cannot be assigned to a prospect. Activate the client first.",
-          code: "CLIENT_PROSPECT",
         });
       }
     }
@@ -397,7 +385,6 @@ router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Res
     const user: any = (req as any).user;
     const id = req.params.id;
     if (!id) return res.status(400).json({ message: "id is required" });
-    const activateClient = Boolean((req.body as any)?.activateClient);
 
     const invoice = await prisma.invoice.findFirst({
       where: { id, companyId: user.companyId },
@@ -412,75 +399,16 @@ router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Res
     if (!companyId) return res.status(400).json({ message: "companyId is required" });
 
     if (invoice.clientId && invoice.client) {
-      const st = invoice.client.status;
-      if (st === "INACTIVE") {
+      if (invoice.client.status === "INACTIVE") {
         return res.status(400).json({
           message: "Cannot finalize invoices for inactive clients. Reactivate the client first.",
           code: "CLIENT_INACTIVE",
-        });
-      }
-      if (st === "PROSPECT" && !activateClient) {
-        return res.status(400).json({
-          message:
-            "This client is a prospect. Activate the client to Active to issue invoices, or confirm to activate now.",
-          code: "CLIENT_NEEDS_ACTIVATION",
         });
       }
     }
 
     const invoiceNumber = await nextInvoiceNumber(companyId);
     const sentAt = new Date();
-
-    if (invoice.clientId && invoice.client?.status === "PROSPECT" && activateClient) {
-      const updated = await prisma.$transaction(async (tx) => {
-        await tx.client.update({
-          where: { id: invoice.clientId! },
-          data: { status: "ACTIVE" },
-        });
-        await tx.clientActivityLog.create({
-          data: activityLogData({
-            clientId: invoice.clientId!,
-            companyId,
-            userId: user.id,
-            userEmail: user.email ?? null,
-            kind: "CLIENT_STATUS_CHANGED",
-            fromStatus: "PROSPECT",
-            toStatus: "ACTIVE",
-            summary: "Status changed (PROSPECT → ACTIVE)",
-          }),
-        });
-        await tx.invoice.update({
-          where: { id },
-          data: {
-            invoiceNumber,
-            status: "SENT",
-            sentAt,
-          },
-        });
-        await tx.clientActivityLog.create({
-          data: activityLogData({
-            clientId: invoice.clientId!,
-            companyId,
-            userId: user.id,
-            userEmail: user.email ?? null,
-            kind: "INVOICE_SENT",
-            summary: `Invoice ${invoiceNumber} sent`,
-            invoiceId: id,
-          }),
-        });
-        return tx.invoice.findFirstOrThrow({
-          where: { id },
-          include: {
-            client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
-            bankAccount: true,
-            company: true,
-            items: { orderBy: { sortOrder: "asc" } },
-          },
-        });
-      });
-      res.json(updated);
-      return;
-    }
 
     const updated = await prisma.$transaction(async (tx) => {
       await tx.invoice.update({
@@ -548,12 +476,6 @@ router.post("/invoices/:id/mark-paid", requireAuth, async (req: Request, res: Re
         return res.status(400).json({
           message: "Cannot complete billing for inactive clients. Reactivate the client first.",
           code: "CLIENT_INACTIVE",
-        });
-      }
-      if (invoice.client.status === "PROSPECT") {
-        return res.status(400).json({
-          message: "Activate the client before recording payment on an invoice.",
-          code: "CLIENT_NEEDS_ACTIVATION",
         });
       }
     }

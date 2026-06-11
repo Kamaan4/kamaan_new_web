@@ -267,6 +267,30 @@ export const crmContactsApi = {
     apiRequest<void>(`/crm-contacts/${id}`, { method: 'DELETE' }),
 };
 
+export type DealRow = {
+  id: string;
+  clientName: string;
+  clientId?: string;
+  dealValue: number;
+  contactName: string;
+  daysInStage: number;
+  assignedUser: string;
+  tag: string;
+  createdAt: string;
+  stage: string;
+};
+
+export const dealsApi = {
+  list: (boardKey: string) =>
+    apiRequest<DealRow[]>(`/deals?boardKey=${encodeURIComponent(boardKey)}`),
+  create: (data: Record<string, unknown>) =>
+    apiRequest<DealRow>('/deals', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<DealRow>(`/deals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id: string) =>
+    apiRequest<void>(`/deals/${id}`, { method: 'DELETE' }),
+};
+
 export type EmsOverviewStats = {
   userCount: number;
   activeProfiles: number;
@@ -628,6 +652,8 @@ export const homeSpacesApi = {
     }),
 };
 
+export type TaskAssigneeRef = { userId: string; name: string };
+
 /** A task row from the shared company board (server-backed). */
 export type TaskRow = {
   id: string;
@@ -646,12 +672,31 @@ export type TaskRow = {
   comments: number;
   attachments: number;
   hasCover: boolean;
+  // Project keystone + list-view fields (optional; older callers ignore them).
+  projectId?: string | null;
+  projectName?: string | null;
+  clientName?: string | null;
+  type?: string;
+  clientVisible?: boolean;
+  startAt?: string | null;
+  dueAt?: string | null;
+  serviceType?: string | null;
+  phase?: string | null;
+  assignees?: TaskAssigneeRef[];
+  timeTrackedSeconds?: number;
+  runningTimer?: { entryId: string; startedAt: string } | null;
 };
 
-export type TaskWriteInput = Partial<Omit<TaskRow, 'id' | 'assigneeUserId'>> & { title: string };
+export type TaskWriteInput = Partial<Omit<TaskRow, 'id' | 'assigneeUserId'>> & { title: string; assigneeIds?: string[] };
 
 export const tasksApi = {
-  list: () => apiRequest<TaskRow[]>('/tasks'),
+  list: (params?: { assignedTo?: string; createdBy?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.assignedTo) q.set('assignedTo', params.assignedTo);
+    if (params?.createdBy) q.set('createdBy', params.createdBy);
+    const qs = q.toString();
+    return apiRequest<TaskRow[]>(`/tasks${qs ? `?${qs}` : ''}`);
+  },
   create: (data: TaskWriteInput) =>
     apiRequest<TaskRow>('/tasks', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: Partial<TaskWriteInput>) =>
@@ -659,8 +704,38 @@ export const tasksApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+  setAssignees: (id: string, userIds: string[]) =>
+    apiRequest<TaskRow>(`/tasks/${encodeURIComponent(id)}/assignees`, {
+      method: 'PUT',
+      body: JSON.stringify({ userIds }),
+    }),
   remove: (id: string) =>
     apiRequest<void>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export type TimeEntryRow = {
+  id: string;
+  taskId: string;
+  userId: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  durationSeconds: number;
+  billable: boolean;
+  source: string;
+  note: string | null;
+  running: boolean;
+  userName?: string;
+};
+
+export const timeApi = {
+  current: () => apiRequest<(TimeEntryRow & { taskTitle: string }) | null>('/time/current'),
+  start: (taskId: string) =>
+    apiRequest<TimeEntryRow>(`/tasks/${encodeURIComponent(taskId)}/time/start`, { method: 'POST' }),
+  stop: () => apiRequest<{ stopped: number }>('/time/stop', { method: 'POST' }),
+  addManual: (taskId: string, data: { minutes?: number; seconds?: number; billable?: boolean; note?: string }) =>
+    apiRequest<TimeEntryRow>(`/tasks/${encodeURIComponent(taskId)}/time`, { method: 'POST', body: JSON.stringify(data) }),
+  list: (taskId: string) => apiRequest<TimeEntryRow[]>(`/tasks/${encodeURIComponent(taskId)}/time`),
+  remove: (entryId: string) => apiRequest<void>(`/time/${encodeURIComponent(entryId)}`, { method: 'DELETE' }),
 };
 
 /** A real comment on a task. */
@@ -826,6 +901,124 @@ export const directMessagesApi = {
     const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
     return `${getApiBase()}/direct-messages/stream?peerUserId=${encodeURIComponent(peerUserId)}&token=${encodeURIComponent(token)}`;
   },
+};
+
+// ----------------------------------------------------------------- Projects
+
+export type ProjectRow = {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+  clientId: string | null;
+  clientName: string | null;
+  managerUserId: string | null;
+  managerName: string | null;
+  teamId: string | null;
+  teamName: string | null;
+  startAt: string | null;
+  dueAt: string | null;
+  archivedAt: string | null;
+  taskCount: number;
+  progress: number;
+  createdAt: string | null;
+};
+
+export type ProjectTaskRow = TaskRow & {
+  projectId: string | null;
+  projectName: string | null;
+  type: string;
+  clientVisible: boolean;
+  startAt: string | null;
+  dueAt: string | null;
+  clientDecision: string | null;
+  clientDecisionAt: string | null;
+  clientDecisionNote: string | null;
+};
+
+export type ProjectMessageRow = {
+  id: string;
+  projectId: string;
+  senderType: 'STAFF' | 'CLIENT';
+  senderName: string;
+  body: string;
+  createdAt: string | null;
+};
+
+export const projectsApi = {
+  list: (params?: { clientId?: string; status?: string; mine?: boolean }) => {
+    const q = new URLSearchParams();
+    if (params?.clientId) q.set('clientId', params.clientId);
+    if (params?.status) q.set('status', params.status);
+    if (params?.mine) q.set('mine', '1');
+    const qs = q.toString();
+    return apiRequest<ProjectRow[]>(`/projects${qs ? `?${qs}` : ''}`);
+  },
+  forClient: (clientId: string) => apiRequest<ProjectRow[]>(`/clients/${encodeURIComponent(clientId)}/projects`),
+  get: (id: string) =>
+    apiRequest<ProjectRow & { tasks: ProjectTaskRow[] }>(`/projects/${encodeURIComponent(id)}`),
+  create: (data: Record<string, unknown>) =>
+    apiRequest<ProjectRow>('/projects', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<ProjectRow>(`/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  archive: (id: string) =>
+    apiRequest<void>(`/projects/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
+  addTask: (projectId: string, data: Record<string, unknown>) =>
+    apiRequest<ProjectTaskRow>(`/projects/${encodeURIComponent(projectId)}/tasks`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  messages: (projectId: string) =>
+    apiRequest<ProjectMessageRow[]>(`/projects/${encodeURIComponent(projectId)}/messages`),
+  sendMessage: (projectId: string, body: string) =>
+    apiRequest<ProjectMessageRow>(`/projects/${encodeURIComponent(projectId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  submitTask: (taskId: string, to?: string) =>
+    apiRequest<TaskRow>(`/tasks/${encodeURIComponent(taskId)}/submit`, {
+      method: 'PATCH',
+      body: JSON.stringify({ to }),
+    }),
+};
+
+export const requestsApi = {
+  list: () => apiRequest<ProjectTaskRow[]>('/requests'),
+  convert: (id: string, data: Record<string, unknown>) =>
+    apiRequest<ProjectTaskRow>(`/requests/${encodeURIComponent(id)}/convert`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  decline: (id: string, note?: string) =>
+    apiRequest<void>(`/requests/${encodeURIComponent(id)}/decline`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+};
+
+export type ClientPortalUserRow = {
+  id: string;
+  clientId: string;
+  email: string;
+  name: string;
+  disabled: boolean;
+  lastLoginAt: string | null;
+  createdAt: string | null;
+};
+
+export const portalUsersApi = {
+  list: (clientId: string) =>
+    apiRequest<ClientPortalUserRow[]>(`/clients/${encodeURIComponent(clientId)}/portal-users`),
+  create: (clientId: string, data: { email: string; password: string; name?: string }) =>
+    apiRequest<ClientPortalUserRow>(`/clients/${encodeURIComponent(clientId)}/portal-users`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: { disabled?: boolean; password?: string }) =>
+    apiRequest<ClientPortalUserRow>(`/portal-users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
 };
 
 export const agentApi = {

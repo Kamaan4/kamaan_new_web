@@ -21,6 +21,7 @@ import usersRouter from "./users";
 import groupChatRouter from "./group-chat";
 import employeeAgentRouter from "./employee-agent";
 import crmContactsRouter from "./crm-contacts";
+import dealsRouter from "./deals";
 import emsRouter from "./ems";
 import workspaceNotificationsRouter from "./workspace-notifications";
 import directMessagesRouter from './direct-messages';
@@ -28,6 +29,10 @@ import companyCustomRolesRouter from "./company-custom-roles";
 import homeSpacesRouter from "./home-spaces";
 import tasksRouter from "./tasks";
 import seoRouter from "./seo";
+import projectsRouter from "./projects";
+import requestsRouter from "./requests";
+import clientPortalRouter from "./client-portal";
+import timeTrackingRouter from "./time-tracking";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 
 const app = express();
@@ -95,6 +100,7 @@ app.use("/api", usersRouter);
 app.use("/api", groupChatRouter);
 app.use("/api", employeeAgentRouter);
 app.use("/api", crmContactsRouter);
+app.use("/api", dealsRouter);
 app.use("/api", emsRouter);
 app.use("/api", workspaceNotificationsRouter);
 app.use("/api", directMessagesRouter);
@@ -102,6 +108,10 @@ app.use("/api", companyCustomRolesRouter);
 app.use("/api", homeSpacesRouter);
 app.use("/api", tasksRouter);
 app.use("/api", seoRouter);
+app.use("/api", projectsRouter);
+app.use("/api", requestsRouter);
+app.use("/api", clientPortalRouter);
+app.use("/api", timeTrackingRouter);
 
 app.get("/health", async (_req, res) => {
   try {

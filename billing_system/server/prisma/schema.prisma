@@ -41,7 +41,8 @@ model Company {
   trackedDevices    TrackedDevice[]
   pairingCodes      PairingCode[]
   employeeActivities EmployeeActivity[]
-  crmContacts      CrmContact[]
+  contacts         Contact[]
+  deals            Deal[]
   tasks            Task[]
   taskComments     TaskComment[]
   taskSubtasks     TaskSubtask[]
@@ -57,33 +58,14 @@ model Company {
   homeSpaces         HomeSpace[]
   seoKeywords        SeoKeyword[]
   seoConnection      SeoConnection?
+  projects           Project[]
+  projectMessages    ProjectMessage[]
+  clientPortalUsers  ClientPortalUser[]
+  taskTimeEntries    TaskTimeEntry[]
+  taskAssignees      TaskAssignee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
-
-/// Company-level CRM contacts (optional link to a Client when qualified)
-model CrmContact {
-  id        String   @id @default(cuid())
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId String
-
-  firstName String
-  lastName  String
-  email     String
-  phone     String?
-  mobile    String?
-  jobTitle  String?
-  notes     String?
-
-  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  clientId String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([companyId])
-  @@index([companyId, email])
 }
 
 model Plan {
@@ -139,6 +121,11 @@ model User {
   tasksAssigned                  Task[]                  @relation("TaskAssignee")
   taskComments                   TaskComment[]           @relation("TaskCommentAuthor")
   taskAttachments                TaskAttachment[]        @relation("TaskAttachmentUploader")
+  projectsManaged                Project[]               @relation("ProjectManager")
+  projectsCreated                Project[]               @relation("ProjectCreatedBy")
+  projectMessagesSent            ProjectMessage[]        @relation("ProjectMessageStaffSender")
+  taskTimeEntries                TaskTimeEntry[]
+  taskAssignments                TaskAssignee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -194,18 +181,44 @@ model Task {
   hasCover       Boolean  @default(false)
   sortOrder      Int      @default(0)
 
+  // --- Project keystone (Phase 1) ---
+  /// The project this task belongs to. Null during rollout / for unsorted tasks.
+  project        Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  projectId      String?
+  /// TASK | REQUEST (client intake) | DELIVERABLE
+  type           String    @default("TASK")
+  /// When true, this task shows in the client portal for the project's client.
+  clientVisible  Boolean   @default(false)
+  /// Real datetimes (replace the legacy string startDate/dueDate over time).
+  startAt        DateTime?
+  dueAt          DateTime?
+  /// Set when a client reviews a CLIENT_REVIEW task: APPROVED | CHANGES_REQUESTED.
+  clientDecision     String?
+  clientDecisionAt   DateTime?
+  clientDecisionNote String?
+
+  /// Client-deliverable service line (e.g. web_dev, ads, social, shopify). Groups the Clients view.
+  serviceType    String?
+  /// Strategic phase label (e.g. "Phase 1 — Discovery"). Groups the Projects view.
+  phase          String?
+
   /// Real discussion thread on the task (the `comments` count is derived from this).
   commentThread  TaskComment[]
   /// Real subtasks (the `subtasks` count is derived from this).
   subtaskItems   TaskSubtask[]
   /// Real file attachments (the `attachments` count is derived from this).
   attachmentItems TaskAttachment[]
+  /// Logged time (timers + manual entries); "time tracked" is the sum of durations.
+  timeEntries     TaskTimeEntry[]
+  /// All people on this task (multi-assignee). `assigneeUserId` mirrors the first for legacy views.
+  assignees       TaskAssignee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([companyId, status])
   @@index([assigneeUserId])
+  @@index([projectId])
 }
 
 /// A subtask (checklist item) on a task. Replaces the old typed-in "subtasks" number.
@@ -391,6 +404,7 @@ model Team {
   createdByUserId String
 
   members TeamMember[]
+  projects Project[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -556,7 +570,9 @@ model Client {
   billingPlans   ClientBillingPlan[]
   billableItems  BillableItem[]
   activityLogs   ClientActivityLog[]
-  crmContacts    CrmContact[]
+  deals          Deal[]
+  projects       Project[]
+  portalUsers    ClientPortalUser[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -591,10 +607,16 @@ model ClientActivityLog {
   @@index([quoteId])
 }
 
+/// A person in the company's address book. May be attached to a Client
+/// (clientId set) or stand alone as a CRM lead (clientId null).
 model Contact {
   id       String @id @default(cuid())
-  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  clientId String
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId String?
 
   firstName String
   lastName  String
@@ -602,6 +624,7 @@ model Contact {
   phone     String?
   mobile    String?
   jobTitle  String?
+  notes     String?
 
   isPrimaryContact Boolean @default(false)
   isBillingContact Boolean @default(false)
@@ -609,6 +632,8 @@ model Contact {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([companyId])
+  @@index([companyId, email])
   @@index([clientId])
 }
 
@@ -1068,6 +1093,38 @@ model SeoKeyword {
   @@index([companyId])
 }
 
+/// A sales-pipeline deal/lead card on the CRM Pipeline kanban. Persisted per
+/// board (`boardKey` = "<space>::<file>"). A deal is a lead that lives only in
+/// CRM until it is converted to a real Client (then `clientId` is set).
+model Deal {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  /// Which board this card belongs to, e.g. "Sales::Kanban Board".
+  boardKey  String
+
+  clientName   String @default("")
+  stage        String @default("Lead")
+  dealValue    Int    @default(0)
+  contactName  String @default("")
+  daysInStage  Int    @default(0)
+  assignedUser String @default("")
+  tag          String @default("")
+  /// User-set card date (YYYY-MM-DD), used for the board's date filters.
+  dealDate     String @default("")
+
+  /// Set once the deal is converted into a real client.
+  client    Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, boardKey])
+  @@index([clientId])
+}
+
 /// Marketing › SEO — a company's link to its Google Search Console property.
 /// One per company. `cacheJson` holds the last synced summary so the dashboard
 /// loads instantly; `status` is PENDING | CONNECTED | ERROR.
@@ -1086,4 +1143,141 @@ model SeoConnection {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// === Project keystone (Client -> Project -> Task) ===
+
+/// A unit of delivery for a client. Sits between Client and Task.
+/// Progress is computed from the project's tasks, never stored.
+model Project {
+  id          String   @id @default(cuid())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+
+  /// The client this project delivers for. Null = internal project.
+  client      Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId    String?
+
+  name        String
+  description String   @default("")
+  /// PLANNING | ACTIVE | ON_HOLD | COMPLETED | CANCELLED
+  status      String   @default("ACTIVE")
+
+  /// Owning project manager — routes and allocates work for this project.
+  manager       User?   @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  managerUserId String?
+
+  /// Optional discipline/team this project mainly belongs to.
+  team        Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamId      String?
+
+  startAt     DateTime?
+  dueAt       DateTime?
+  archivedAt  DateTime?
+  sortOrder   Int      @default(0)
+
+  tasks       Task[]
+  messages    ProjectMessage[]
+
+  createdBy       User   @relation("ProjectCreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId String
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId, status])
+  @@index([clientId])
+  @@index([managerUserId])
+}
+
+/// A client login for the portal (external user, separate from staff `User`).
+model ClientPortalUser {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId  String
+
+  email        String  @unique
+  passwordHash String
+  name         String?
+  lastLoginAt  DateTime?
+  /// Set to soft-disable a client login without deleting it.
+  disabledAt   DateTime?
+
+  messagesSent ProjectMessage[] @relation("ProjectMessageClientSender")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([clientId])
+}
+
+/// A message on a project thread between staff and the client.
+model ProjectMessage {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  /// STAFF | CLIENT
+  senderType String
+
+  senderUser         User?   @relation("ProjectMessageStaffSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  senderUserId       String?
+  senderPortalUser   ClientPortalUser? @relation("ProjectMessageClientSender", fields: [senderPortalUserId], references: [id], onDelete: SetNull)
+  senderPortalUserId String?
+
+  senderName String  @default("")
+  body       String
+
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([companyId])
+}
+
+/// A block of logged time on a task. A running timer has endedAt = null;
+/// `durationSeconds` is filled on stop (or directly for manual entries).
+model TaskTimeEntry {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int      @default(0)
+  billable        Boolean  @default(true)
+  /// TIMER | MANUAL
+  source          String   @default("TIMER")
+  note            String?
+
+  createdAt DateTime @default(now())
+
+  @@index([companyId])
+  @@index([taskId])
+  @@index([userId, endedAt])
+}
+
+/// A person assigned to a task (multi-assignee). The Departments view filters on this.
+model TaskAssignee {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([taskId, userId])
+  @@index([companyId])
+  @@index([userId])
 }

@@ -10,7 +10,7 @@ function normalizeEmail(email: string) {
 
 async function emailTaken(companyId: string, email: string, excludeId: string | null) {
   const norm = normalizeEmail(email);
-  const rows = await prisma.crmContact.findMany({
+  const rows = await prisma.contact.findMany({
     where: { companyId },
     select: { id: true, email: true },
   });
@@ -24,7 +24,7 @@ async function emailTaken(companyId: string, email: string, excludeId: string | 
 router.get("/crm-contacts", requireAuth, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
-    const items = await prisma.crmContact.findMany({
+    const items = await prisma.contact.findMany({
       where: { companyId: user.companyId },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       include: {
@@ -69,7 +69,7 @@ router.post("/crm-contacts", requireAuth, async (req: Request, res: Response) =>
       clientId = client.id;
     }
 
-    const created = await prisma.crmContact.create({
+    const created = await prisma.contact.create({
       data: {
         companyId: user.companyId,
         firstName,
@@ -99,7 +99,7 @@ router.patch("/crm-contacts/:id", requireAuth, async (req: Request, res: Respons
     const id = req.params.id;
     if (!id) return res.status(400).json({ message: "id is required" });
 
-    const existing = await prisma.crmContact.findFirst({
+    const existing = await prisma.contact.findFirst({
       where: { id, companyId: user.companyId },
     });
     if (!existing) {
@@ -155,7 +155,7 @@ router.patch("/crm-contacts/:id", requireAuth, async (req: Request, res: Respons
       return res.status(400).json({ message: "firstName, lastName, and email cannot be empty" });
     }
 
-    const updated = await prisma.crmContact.update({
+    const updated = await prisma.contact.update({
       where: { id },
       data: {
         ...patch,
@@ -181,14 +181,26 @@ router.delete("/crm-contacts/:id", requireAuth, async (req: Request, res: Respon
     const id = req.params.id;
     if (!id) return res.status(400).json({ message: "id is required" });
 
-    const existing = await prisma.crmContact.findFirst({
+    const existing = await prisma.contact.findFirst({
       where: { id, companyId: user.companyId },
     });
     if (!existing) {
       return res.status(404).json({ message: "Contact not found" });
     }
 
-    await prisma.crmContact.delete({ where: { id } });
+    // If this person is attached to a client, keep the "every client must have at
+    // least one contact" rule that the client-contacts screen enforces.
+    if (existing.clientId) {
+      const count = await prisma.contact.count({ where: { clientId: existing.clientId } });
+      if (count <= 1) {
+        return res.status(400).json({
+          message: "This is the only contact on their client. Add another contact to that client before removing this one.",
+          code: "CONTACT_LAST_ON_CLIENT",
+        });
+      }
+    }
+
+    await prisma.contact.delete({ where: { id } });
     res.status(204).send();
   } catch (err) {
     console.error(err);

@@ -202,6 +202,7 @@ export default function Teams() {
 
   useEffect(() => {
     loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadPeople]);
 
   useEffect(() => {
