@@ -60,6 +60,7 @@ export function workspaceFromPathname(pathname: string): WorkspaceId {
   if (pathname.startsWith("/app/tasks")) return "task";
   if (pathname.startsWith("/app/projects")) return "task";
   if (pathname.startsWith("/app/requests")) return "task";
+  if (pathname.startsWith("/app/your-work")) return "task";
   if (pathname.startsWith("/app/marketing")) return "marketing";
   if (pathname.startsWith("/app/crm")) return "crm";
   if (pathname.startsWith("/app/ems/supervise")) return "monitoring";

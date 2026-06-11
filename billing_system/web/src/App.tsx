@@ -26,6 +26,7 @@ import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
 import AllTasksBoard from "./pages/AllTasksBoard";
 import TasksHome from "./pages/TasksHome";
+import YourWork from "./pages/YourWork";
 import CrmOverview from "./pages/CrmOverview";
 import CrmContacts from "./pages/CrmContacts";
 import CrmPipeline from "./pages/CrmPipeline";
@@ -50,6 +51,7 @@ import PortalQuotes from "./pages/portal/PortalQuotes";
 import PortalInvoices from "./pages/portal/PortalInvoices";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AppIndexRedirect from "./components/AppIndexRedirect";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
@@ -90,6 +92,7 @@ function App() {
               <Route path="home/all-tasks" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="tasks/overview" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="tasks/all-tasks" element={<TasksHome />} />
+              <Route path="your-work" element={<YourWork />} />
               <Route path="tasks/group" element={<GroupChat />} />
               <Route path="tasks/dm/:peerUserId" element={<DirectChat />} />
               {/* Backward-compatible aliases for older deep links */}
@@ -150,7 +153,7 @@ function App() {
               <Route path="projects" element={<Projects />} />
               <Route path="projects/:projectId" element={<ProjectDetail />} />
               <Route path="requests" element={<AllocationInbox />} />
-              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route index element={<AppIndexRedirect />} />
             </Route>
             <Route path="/portal/login" element={<PortalLogin />} />
             <Route path="/portal" element={<PortalLayout />}>
