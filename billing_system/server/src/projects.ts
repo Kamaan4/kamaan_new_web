@@ -319,6 +319,12 @@ router.post(
         },
         include: { ...TASK_COUNT_INCLUDE, project: { select: { name: true } } },
       });
+      // Mirror the single assignee into the multi-assignee set so the Departments view sees it.
+      if (created.assigneeUserId) {
+        await prisma.taskAssignee
+          .create({ data: { companyId: u.companyId, taskId: created.id, userId: created.assigneeUserId } })
+          .catch(() => undefined);
+      }
       res.status(201).json(serializeTask(created));
     } catch (err) {
       console.error(err);

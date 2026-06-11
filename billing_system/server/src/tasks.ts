@@ -9,6 +9,7 @@ import {
   taskAttachmentUpload,
 } from "./task-attachment-uploads";
 import { TaskStatus, ALL_TASK_STATUSES, parseDateOrNull } from "./task-workflow";
+import { timeStatsForTasks } from "./time-tracking";
 
 const router = Router();
 
@@ -27,7 +28,8 @@ function countsFrom(t: {
 
 const COUNT_INCLUDE = {
   _count: { select: { commentThread: true, subtaskItems: true, attachmentItems: true } },
-  project: { select: { name: true } },
+  project: { select: { name: true, client: { select: { displayName: true } } } },
+  assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
 } as const;
 
 type TaskRecord = {
@@ -48,7 +50,7 @@ type TaskRecord = {
   attachments: number;
   hasCover: boolean;
   projectId?: string | null;
-  project?: { name?: string } | null;
+  project?: { name?: string; client?: { displayName?: string } | null } | null;
   type?: string;
   clientVisible?: boolean;
   startAt?: Date | null;
@@ -56,6 +58,9 @@ type TaskRecord = {
   clientDecision?: string | null;
   clientDecisionAt?: Date | null;
   clientDecisionNote?: string | null;
+  serviceType?: string | null;
+  phase?: string | null;
+  assignees?: { userId: string; user?: { id: string; name: string | null; email: string } | null }[];
 };
 
 /** Counts (comments/subtasks/attachments) are derived from real rows, not stored numbers. */
@@ -79,6 +84,7 @@ function serialize(t: TaskRecord, counts: TaskCounts) {
     hasCover: t.hasCover,
     projectId: t.projectId ?? null,
     projectName: t.project?.name ?? null,
+    clientName: t.project?.client?.displayName ?? null,
     type: t.type ?? "TASK",
     clientVisible: !!t.clientVisible,
     startAt: t.startAt ? t.startAt.toISOString() : null,
@@ -86,6 +92,12 @@ function serialize(t: TaskRecord, counts: TaskCounts) {
     clientDecision: t.clientDecision ?? null,
     clientDecisionAt: t.clientDecisionAt ? t.clientDecisionAt.toISOString() : null,
     clientDecisionNote: t.clientDecisionNote ?? null,
+    serviceType: t.serviceType ?? null,
+    phase: t.phase ?? null,
+    assignees: (t.assignees ?? []).map((a) => ({
+      userId: a.userId,
+      name: a.user?.name?.trim() || a.user?.email || "",
+    })),
   };
 }
 
@@ -184,19 +196,56 @@ async function buildWriteData(companyId: string, body: Record<string, unknown>) 
     ...("clientVisible" in body ? { clientVisible: asBool(body.clientVisible) } : {}),
     ...("startAt" in body ? { startAt: parseDateOrNull(body.startAt) } : {}),
     ...("dueAt" in body ? { dueAt: parseDateOrNull(body.dueAt) } : {}),
+    ...("serviceType" in body ? { serviceType: asString(body.serviceType).trim() || null } : {}),
+    ...("phase" in body ? { phase: asString(body.phase).trim() || null } : {}),
   };
+}
+
+/** Replace a task's assignee set and mirror the first onto the legacy scalar fields. */
+async function setTaskAssignees(taskId: string, companyId: string, userIds: string[]): Promise<void> {
+  const unique = Array.from(new Set(userIds.filter(Boolean)));
+  await prisma.taskAssignee.deleteMany({ where: { taskId, companyId } });
+  if (unique.length) {
+    await prisma.taskAssignee.createMany({
+      data: unique.map((userId) => ({ companyId, taskId, userId })),
+      skipDuplicates: true,
+    });
+  }
+  const first = unique[0];
+  let firstName = "";
+  if (first) {
+    const u = await prisma.user.findUnique({ where: { id: first }, select: { name: true, email: true } });
+    firstName = u?.name?.trim() || u?.email || "";
+  }
+  await prisma.task.update({
+    where: { id: taskId },
+    data: { assigneeUserId: first ?? null, assigneeName: firstName },
+  });
 }
 
 /** GET /tasks — every task in the current user's company (shared board). */
 router.get("/tasks", requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.user!;
+    // ?assignedTo=me|<userId> → the Departments / "my tasks" view (filter by assignee).
+    const assignedTo = asString(req.query.assignedTo).trim();
+    const assigneeId = assignedTo === "me" ? u.id : assignedTo;
     const rows = await prisma.task.findMany({
-      where: { companyId: u.companyId },
+      where: {
+        companyId: u.companyId,
+        ...(assigneeId ? { assignees: { some: { userId: assigneeId } } } : {}),
+      },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       include: COUNT_INCLUDE,
     });
-    res.json(rows.map((t) => serialize(t, countsFrom(t))));
+    const stats = await timeStatsForTasks(u.companyId, u.id, rows.map((r) => r.id));
+    res.json(
+      rows.map((t) => ({
+        ...serialize(t, countsFrom(t)),
+        timeTrackedSeconds: stats[t.id]?.trackedSeconds ?? 0,
+        runningTimer: stats[t.id]?.running ?? null,
+      }))
+    );
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load tasks" });
@@ -220,6 +269,10 @@ router.post("/tasks", requireAuth, async (req: AuthRequest, res: Response) => {
         ...data,
       },
     });
+    // Multi-assignee: seed the set from explicit assigneeIds, else the resolved single assignee.
+    const ids = Array.isArray(body.assigneeIds) ? (body.assigneeIds as unknown[]).map(String) : [];
+    const seed = ids.length ? ids : created.assigneeUserId ? [created.assigneeUserId] : [];
+    if (seed.length) await setTaskAssignees(created.id, u.companyId, seed);
     res.status(201).json(serialize(created, { comments: 0, subtasks: 0, attachments: 0 }));
   } catch (err) {
     console.error(err);
@@ -358,6 +411,29 @@ router.patch("/tasks/:id/submit", requireAuth, async (req: AuthRequest, res: Res
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to submit task" });
+  }
+});
+
+/** PUT /tasks/:id/assignees { userIds: [] } — replace the people on a task. */
+router.put("/tasks/:id/assignees", requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.user!;
+    const id = asString(req.params.id).trim();
+    const existing = await prisma.task.findFirst({ where: { id, companyId: u.companyId }, select: { id: true } });
+    if (!existing) return res.status(404).json({ message: "Task not found" });
+
+    const userIds = Array.isArray((req.body || {}).userIds) ? (req.body.userIds as unknown[]).map(String) : [];
+    // Only accept users that belong to this company.
+    const valid = userIds.length
+      ? (await prisma.user.findMany({ where: { companyId: u.companyId, id: { in: userIds } }, select: { id: true } })).map((x) => x.id)
+      : [];
+    await setTaskAssignees(id, u.companyId, valid);
+
+    const updated = await prisma.task.findFirst({ where: { id }, include: COUNT_INCLUDE });
+    res.json(serialize(updated!, countsFrom(updated!)));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update assignees" });
   }
 });
 

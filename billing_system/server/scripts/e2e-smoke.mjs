@@ -133,6 +133,33 @@ try {
   const crossAccess = await req("GET", `/portal/projects/${projectId}`, other);
   check("second client cannot open first client's project (404)", crossAccess.status === 404, `status ${crossAccess.status}`);
 
+  console.log("\n== Time tracking + multi-assignee + service/phase ==");
+  const users = await req("GET", "/users", staff);
+  const ownerId = Array.isArray(users.json) ? (users.json.find((x) => x.email === "owner@test.com")?.id) : null;
+  check("can read company users", !!ownerId, JSON.stringify(users.json)?.slice(0, 200));
+
+  const t2 = await req("POST", "/tasks", staff, { title: "Build landing page", assigneeIds: ownerId ? [ownerId] : [], serviceType: "web_dev", phase: "Phase 1 — Discovery" });
+  check("create task with service + phase", t2.status === 201, JSON.stringify(t2.json));
+  const t2id = t2.json.id;
+
+  const start = await req("POST", `/tasks/${t2id}/time/start`, staff);
+  check("start timer", start.status === 201 && start.json?.running === true, JSON.stringify(start.json));
+  const cur = await req("GET", "/time/current", staff);
+  check("current timer reflects running task", cur.json?.taskId === t2id, JSON.stringify(cur.json));
+  const stop = await req("POST", "/time/stop", staff);
+  check("stop timer", stop.json?.stopped >= 1, JSON.stringify(stop.json));
+  const curAfter = await req("GET", "/time/current", staff);
+  check("no running timer after stop", curAfter.json === null, JSON.stringify(curAfter.json));
+
+  const manual = await req("POST", `/tasks/${t2id}/time`, staff, { minutes: 30, billable: true });
+  check("manual time entry (30m)", manual.status === 201 && manual.json?.durationSeconds === 1800, JSON.stringify(manual.json));
+
+  const tasksList = await req("GET", "/tasks?assignedTo=me", staff);
+  const mine = Array.isArray(tasksList.json) ? tasksList.json.find((x) => x.id === t2id) : null;
+  check("task appears in my assigned list", !!mine, `len ${tasksList.json?.length}`);
+  check("task carries service + phase + assignee", mine?.serviceType === "web_dev" && mine?.phase === "Phase 1 — Discovery" && mine?.assignees?.length === 1, JSON.stringify(mine)?.slice(0, 240));
+  check("time tracked >= 30m", (mine?.timeTrackedSeconds ?? 0) >= 1800, `secs ${mine?.timeTrackedSeconds}`);
+
   console.log(`\n==== RESULT: ${pass} passed, ${fail} failed ====`);
 } catch (err) {
   console.error("FATAL:", err?.message || err);

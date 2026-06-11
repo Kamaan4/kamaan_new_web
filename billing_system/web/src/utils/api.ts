@@ -647,6 +647,8 @@ export const homeSpacesApi = {
     }),
 };
 
+export type TaskAssigneeRef = { userId: string; name: string };
+
 /** A task row from the shared company board (server-backed). */
 export type TaskRow = {
   id: string;
@@ -665,12 +667,28 @@ export type TaskRow = {
   comments: number;
   attachments: number;
   hasCover: boolean;
+  // Project keystone + list-view fields (optional; older callers ignore them).
+  projectId?: string | null;
+  projectName?: string | null;
+  clientName?: string | null;
+  type?: string;
+  clientVisible?: boolean;
+  startAt?: string | null;
+  dueAt?: string | null;
+  serviceType?: string | null;
+  phase?: string | null;
+  assignees?: TaskAssigneeRef[];
+  timeTrackedSeconds?: number;
+  runningTimer?: { entryId: string; startedAt: string } | null;
 };
 
-export type TaskWriteInput = Partial<Omit<TaskRow, 'id' | 'assigneeUserId'>> & { title: string };
+export type TaskWriteInput = Partial<Omit<TaskRow, 'id' | 'assigneeUserId'>> & { title: string; assigneeIds?: string[] };
 
 export const tasksApi = {
-  list: () => apiRequest<TaskRow[]>('/tasks'),
+  list: (params?: { assignedTo?: string }) => {
+    const q = params?.assignedTo ? `?assignedTo=${encodeURIComponent(params.assignedTo)}` : '';
+    return apiRequest<TaskRow[]>(`/tasks${q}`);
+  },
   create: (data: TaskWriteInput) =>
     apiRequest<TaskRow>('/tasks', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: Partial<TaskWriteInput>) =>
@@ -678,8 +696,38 @@ export const tasksApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+  setAssignees: (id: string, userIds: string[]) =>
+    apiRequest<TaskRow>(`/tasks/${encodeURIComponent(id)}/assignees`, {
+      method: 'PUT',
+      body: JSON.stringify({ userIds }),
+    }),
   remove: (id: string) =>
     apiRequest<void>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export type TimeEntryRow = {
+  id: string;
+  taskId: string;
+  userId: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  durationSeconds: number;
+  billable: boolean;
+  source: string;
+  note: string | null;
+  running: boolean;
+  userName?: string;
+};
+
+export const timeApi = {
+  current: () => apiRequest<(TimeEntryRow & { taskTitle: string }) | null>('/time/current'),
+  start: (taskId: string) =>
+    apiRequest<TimeEntryRow>(`/tasks/${encodeURIComponent(taskId)}/time/start`, { method: 'POST' }),
+  stop: () => apiRequest<{ stopped: number }>('/time/stop', { method: 'POST' }),
+  addManual: (taskId: string, data: { minutes?: number; seconds?: number; billable?: boolean; note?: string }) =>
+    apiRequest<TimeEntryRow>(`/tasks/${encodeURIComponent(taskId)}/time`, { method: 'POST', body: JSON.stringify(data) }),
+  list: (taskId: string) => apiRequest<TimeEntryRow[]>(`/tasks/${encodeURIComponent(taskId)}/time`),
+  remove: (entryId: string) => apiRequest<void>(`/time/${encodeURIComponent(entryId)}`, { method: 'DELETE' }),
 };
 
 /** A real comment on a task. */

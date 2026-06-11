@@ -61,6 +61,8 @@ model Company {
   projects           Project[]
   projectMessages    ProjectMessage[]
   clientPortalUsers  ClientPortalUser[]
+  taskTimeEntries    TaskTimeEntry[]
+  taskAssignees      TaskAssignee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -122,6 +124,8 @@ model User {
   projectsManaged                Project[]               @relation("ProjectManager")
   projectsCreated                Project[]               @relation("ProjectCreatedBy")
   projectMessagesSent            ProjectMessage[]        @relation("ProjectMessageStaffSender")
+  taskTimeEntries                TaskTimeEntry[]
+  taskAssignments                TaskAssignee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -193,12 +197,21 @@ model Task {
   clientDecisionAt   DateTime?
   clientDecisionNote String?
 
+  /// Client-deliverable service line (e.g. web_dev, ads, social, shopify). Groups the Clients view.
+  serviceType    String?
+  /// Strategic phase label (e.g. "Phase 1 — Discovery"). Groups the Projects view.
+  phase          String?
+
   /// Real discussion thread on the task (the `comments` count is derived from this).
   commentThread  TaskComment[]
   /// Real subtasks (the `subtasks` count is derived from this).
   subtaskItems   TaskSubtask[]
   /// Real file attachments (the `attachments` count is derived from this).
   attachmentItems TaskAttachment[]
+  /// Logged time (timers + manual entries); "time tracked" is the sum of durations.
+  timeEntries     TaskTimeEntry[]
+  /// All people on this task (multi-assignee). `assigneeUserId` mirrors the first for legacy views.
+  assignees       TaskAssignee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1192,4 +1205,46 @@ model ProjectMessage {
 
   @@index([projectId, createdAt])
   @@index([companyId])
+}
+
+/// A block of logged time on a task. A running timer has endedAt = null;
+/// `durationSeconds` is filled on stop (or directly for manual entries).
+model TaskTimeEntry {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int      @default(0)
+  billable        Boolean  @default(true)
+  /// TIMER | MANUAL
+  source          String   @default("TIMER")
+  note            String?
+
+  createdAt DateTime @default(now())
+
+  @@index([companyId])
+  @@index([taskId])
+  @@index([userId, endedAt])
+}
+
+/// A person assigned to a task (multi-assignee). The Departments view filters on this.
+model TaskAssignee {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([taskId, userId])
+  @@index([companyId])
+  @@index([userId])
 }
