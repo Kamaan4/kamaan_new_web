@@ -38,6 +38,15 @@ import MarketingOverview from "./pages/MarketingOverview";
 import MarketingSeo from "./pages/MarketingSeo";
 import MarketingMeta from "./pages/MarketingMeta";
 import MarketingGoogleAds from "./pages/MarketingGoogleAds";
+import Projects from "./pages/Projects";
+import ProjectDetail from "./pages/ProjectDetail";
+import AllocationInbox from "./pages/AllocationInbox";
+import PortalLogin from "./pages/portal/PortalLogin";
+import PortalLayout from "./pages/portal/PortalLayout";
+import PortalOverview from "./pages/portal/PortalOverview";
+import PortalProject from "./pages/portal/PortalProject";
+import PortalQuotes from "./pages/portal/PortalQuotes";
+import PortalInvoices from "./pages/portal/PortalInvoices";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
@@ -137,7 +146,17 @@ function App() {
               <Route path="marketing/seo" element={<MarketingSeo />} />
               <Route path="marketing/meta" element={<MarketingMeta />} />
               <Route path="marketing/google-ads" element={<MarketingGoogleAds />} />
+              <Route path="projects" element={<Projects />} />
+              <Route path="projects/:projectId" element={<ProjectDetail />} />
+              <Route path="requests" element={<AllocationInbox />} />
               <Route index element={<Navigate to="dashboard" replace />} />
+            </Route>
+            <Route path="/portal/login" element={<PortalLogin />} />
+            <Route path="/portal" element={<PortalLayout />}>
+              <Route index element={<PortalOverview />} />
+              <Route path="projects/:projectId" element={<PortalProject />} />
+              <Route path="quotes" element={<PortalQuotes />} />
+              <Route path="invoices" element={<PortalInvoices />} />
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>

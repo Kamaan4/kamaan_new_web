@@ -8,6 +8,7 @@ import {
   safeBaseName,
   taskAttachmentUpload,
 } from "./task-attachment-uploads";
+import { TaskStatus, ALL_TASK_STATUSES, parseDateOrNull } from "./task-workflow";
 
 const router = Router();
 
@@ -26,6 +27,7 @@ function countsFrom(t: {
 
 const COUNT_INCLUDE = {
   _count: { select: { commentThread: true, subtaskItems: true, attachmentItems: true } },
+  project: { select: { name: true } },
 } as const;
 
 type TaskRecord = {
@@ -45,6 +47,15 @@ type TaskRecord = {
   comments: number;
   attachments: number;
   hasCover: boolean;
+  projectId?: string | null;
+  project?: { name?: string } | null;
+  type?: string;
+  clientVisible?: boolean;
+  startAt?: Date | null;
+  dueAt?: Date | null;
+  clientDecision?: string | null;
+  clientDecisionAt?: Date | null;
+  clientDecisionNote?: string | null;
 };
 
 /** Counts (comments/subtasks/attachments) are derived from real rows, not stored numbers. */
@@ -66,6 +77,15 @@ function serialize(t: TaskRecord, counts: TaskCounts) {
     comments: counts.comments,
     attachments: counts.attachments,
     hasCover: t.hasCover,
+    projectId: t.projectId ?? null,
+    projectName: t.project?.name ?? null,
+    type: t.type ?? "TASK",
+    clientVisible: !!t.clientVisible,
+    startAt: t.startAt ? t.startAt.toISOString() : null,
+    dueAt: t.dueAt ? t.dueAt.toISOString() : null,
+    clientDecision: t.clientDecision ?? null,
+    clientDecisionAt: t.clientDecisionAt ? t.clientDecisionAt.toISOString() : null,
+    clientDecisionNote: t.clientDecisionNote ?? null,
   };
 }
 
@@ -157,6 +177,13 @@ async function buildWriteData(companyId: string, body: Record<string, unknown>) 
     // comments / subtasks / attachments are NOT written here — each is derived from
     // its real rows (TaskComment / TaskSubtask / TaskAttachment), not a typed number.
     hasCover: asBool(body.hasCover),
+    // Project-keystone fields are only written when explicitly present, so editing a
+    // task from the legacy board (which omits them) never clears the link.
+    ...("projectId" in body ? { projectId: asString(body.projectId).trim() || null } : {}),
+    ...("type" in body ? { type: asString(body.type, "TASK") || "TASK" } : {}),
+    ...("clientVisible" in body ? { clientVisible: asBool(body.clientVisible) } : {}),
+    ...("startAt" in body ? { startAt: parseDateOrNull(body.startAt) } : {}),
+    ...("dueAt" in body ? { dueAt: parseDateOrNull(body.dueAt) } : {}),
   };
 }
 
@@ -293,6 +320,44 @@ router.post("/tasks/:id/comments", requireAuth, async (req: AuthRequest, res: Re
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to add comment" });
+  }
+});
+
+/**
+ * POST /tasks/:id/submit — staff workflow step. Moves a task forward:
+ *   IN PROGRESS    -> MANAGER REVIEW (internal QA)
+ *   MANAGER REVIEW -> SENT TO CLIENT (visible to the client for approval)
+ * An explicit `to` (a valid status) overrides the default next step.
+ */
+router.patch("/tasks/:id/submit", requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.user!;
+    const id = asString(req.params.id).trim();
+    const existing = await prisma.task.findFirst({ where: { id, companyId: u.companyId } });
+    if (!existing) return res.status(404).json({ message: "Task not found" });
+
+    const requested = asString((req.body || {}).to).trim();
+    let to: string;
+    if (requested && ALL_TASK_STATUSES.includes(requested)) {
+      to = requested;
+    } else if (existing.status === TaskStatus.IN_PROGRESS) {
+      to = TaskStatus.INTERNAL_REVIEW;
+    } else {
+      to = TaskStatus.CLIENT_REVIEW;
+    }
+
+    // Sending to the client implies the deliverable is client-visible.
+    const clientVisible = to === TaskStatus.CLIENT_REVIEW ? true : existing.clientVisible;
+
+    const updated = await prisma.task.update({
+      where: { id },
+      data: { status: to, clientVisible },
+      include: COUNT_INCLUDE,
+    });
+    res.json(serialize(updated, countsFrom(updated)));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to submit task" });
   }
 });
 

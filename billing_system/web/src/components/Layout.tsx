@@ -70,6 +70,8 @@ const expandedDrawerWidth = 280;
 const PRIMARY_NAV_PERMISSION: Record<string, string> = {
   "task-overview": "tasks.view",
   "task-kanban": "tasks.kanban",
+  "task-projects": "projects.view",
+  "task-requests": "requests.triage",
   "task-settings": "settings.company",
   "bill-overview": "invoices.view",
   "bill-quotes": "quotes.view",
@@ -136,6 +138,8 @@ export default function Layout() {
 
   const taskFlatNav: PrimaryNavItem[] = [
     { key: "task-overview", text: "Overview", icon: <DashboardIcon fontSize="small" />, path: "/app/tasks/all-tasks" },
+    { key: "task-projects", text: "Projects", icon: <AccountTree fontSize="small" />, path: "/app/projects" },
+    { key: "task-requests", text: "Requests", icon: <EditNote fontSize="small" />, path: "/app/requests" },
     { key: "task-reports", text: "Reports", icon: <Assessment fontSize="small" />, path: null },
     { key: "task-settings", text: "Settings", icon: <Settings fontSize="small" />, path: "/app/settings" },
   ];
@@ -253,6 +257,8 @@ export default function Layout() {
       return "bill-overview";
     }
     if (pathname.startsWith("/app/settings")) return "task-settings";
+    if (pathname.startsWith("/app/projects")) return "task-projects";
+    if (pathname.startsWith("/app/requests")) return "task-requests";
     if (pathname.startsWith("/app/tasks/all-tasks") || pathname === "/app/tasks/overview") return "task-overview";
     if (pathname.startsWith("/app/clients")) return "task-overview";
     return "task-overview";
