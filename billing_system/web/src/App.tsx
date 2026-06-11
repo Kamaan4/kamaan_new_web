@@ -25,6 +25,7 @@ import RolesPermissions from "./pages/RolesPermissions";
 import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
 import AllTasksBoard from "./pages/AllTasksBoard";
+import TasksHome from "./pages/TasksHome";
 import CrmOverview from "./pages/CrmOverview";
 import CrmContacts from "./pages/CrmContacts";
 import CrmPipeline from "./pages/CrmPipeline";
@@ -88,7 +89,7 @@ function App() {
               <Route path="home/group" element={<Navigate to="/app/tasks/group" replace />} />
               <Route path="home/all-tasks" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="tasks/overview" element={<Navigate to="/app/tasks/all-tasks" replace />} />
-              <Route path="tasks/all-tasks" element={<AllTasksBoard />} />
+              <Route path="tasks/all-tasks" element={<TasksHome />} />
               <Route path="tasks/group" element={<GroupChat />} />
               <Route path="tasks/dm/:peerUserId" element={<DirectChat />} />
               {/* Backward-compatible aliases for older deep links */}

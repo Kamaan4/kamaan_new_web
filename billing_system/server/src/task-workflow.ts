@@ -75,6 +75,9 @@ type AnyTask = {
   clientDecision?: string | null;
   clientDecisionAt?: Date | null;
   clientDecisionNote?: string | null;
+  serviceType?: string | null;
+  phase?: string | null;
+  assignees?: { userId: string; user?: { name?: string | null; email?: string } | null }[];
   hasCover?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -103,6 +106,12 @@ export function serializeTask(t: AnyTask) {
     clientDecision: t.clientDecision ?? null,
     clientDecisionAt: t.clientDecisionAt ? t.clientDecisionAt.toISOString() : null,
     clientDecisionNote: t.clientDecisionNote ?? null,
+    serviceType: t.serviceType ?? null,
+    phase: t.phase ?? null,
+    assignees: (t.assignees ?? []).map((a) => ({
+      userId: a.userId,
+      name: a.user?.name?.trim() || a.user?.email || "",
+    })),
     subtasks: t._count?.subtaskItems ?? 0,
     comments: t._count?.commentThread ?? 0,
     attachments: t._count?.attachmentItems ?? 0,
