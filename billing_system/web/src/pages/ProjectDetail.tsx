@@ -39,7 +39,11 @@ export default function ProjectDetail() {
     }
   };
 
-  useEffect(() => { void load(); usersApi.list().then((u) => setUsers(Array.isArray(u) ? u : [])).catch(() => {}); /* eslint-disable-next-line */ }, [projectId]);
+  useEffect(() => {
+    void load();
+    usersApi.list().then((u) => setUsers(Array.isArray(u) ? u : [])).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
 
   const addTask = async () => {
     if (!projectId || !newTask.title.trim()) return;

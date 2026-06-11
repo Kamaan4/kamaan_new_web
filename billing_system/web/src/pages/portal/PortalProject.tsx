@@ -29,7 +29,10 @@ export default function PortalProject() {
     } catch (e: any) { setError(e?.message || "Failed to load"); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [projectId]);
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
 
   const approve = async (taskId: string) => {
     try { await portalApi.approve(taskId); await load(); } catch (e: any) { setError(e?.message || "Failed"); }
