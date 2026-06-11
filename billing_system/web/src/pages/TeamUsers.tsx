@@ -155,8 +155,8 @@ export default function TeamUsers() {
               </Select>
             </FormControl>
             <FormControl size="small" fullWidth>
-              <InputLabel id="new-user-team-label">Team</InputLabel>
-              <Select labelId="new-user-team-label" label="Team" value={teamId} onChange={(e) => setTeamId(String(e.target.value))}>
+              <InputLabel id="new-user-team-label">Department</InputLabel>
+              <Select labelId="new-user-team-label" label="Department" value={teamId} onChange={(e) => setTeamId(String(e.target.value))}>
                 {teams.map((t) => (
                   <MenuItem key={t.id} value={t.id}>
                     {t.name}

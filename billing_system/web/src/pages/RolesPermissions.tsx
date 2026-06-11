@@ -153,6 +153,32 @@ export default function RolesPermissions() {
     }
   };
 
+  const BASE_EMPLOYEE = ["tasks.view", "tasks.kanban", "tasks.chat", "projects.view", "ems.view"];
+  const PRESET_ROLES: { name: string; description: string; keys: string[] }[] = [
+    { name: "Designer", description: "Design — own tasks, projects, chat, schedule.", keys: BASE_EMPLOYEE },
+    { name: "Developer", description: "Development — own tasks, projects, chat, schedule.", keys: BASE_EMPLOYEE },
+    { name: "Marketer", description: "Marketing — employee base plus the Marketing section.", keys: [...BASE_EMPLOYEE, "marketing.view", "marketing.manage"] },
+    { name: "Manager", description: "Team oversight — Departments, allocation, requests, marketing, team scheduling. No clients or billing.", keys: [...BASE_EMPLOYEE, "projects.manage", "departments.view", "tasks.assign", "requests.triage", "ems.manage", "marketing.view", "marketing.manage"] },
+  ];
+  const [seeding, setSeeding] = React.useState(false);
+  const seedPresets = async () => {
+    setSeeding(true);
+    setError(null);
+    try {
+      const existing = new Set(roles.map((r) => r.name.toLowerCase()));
+      for (const p of PRESET_ROLES) {
+        if (existing.has(p.name.toLowerCase())) continue;
+        await companyRolesApi.create({ name: p.name, description: p.description, permissionKeys: p.keys });
+      }
+      await load();
+      await refreshSession();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to add preset roles");
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   if (!isAdminOrOwner) {
     return <Alert severity="info">Only company Admin or Owner can open this page.</Alert>;
   }
@@ -179,9 +205,12 @@ export default function RolesPermissions() {
         </Alert>
       ) : null}
 
-      <Box sx={{ mb: 2 }}>
+      <Box sx={{ mb: 2, display: "flex", gap: 1 }}>
         <Button variant="contained" onClick={openCreate}>
           New role
+        </Button>
+        <Button variant="outlined" onClick={seedPresets} disabled={seeding}>
+          {seeding ? "Adding…" : "Add preset roles (Designer / Developer / Marketer / Manager)"}
         </Button>
       </Box>
 
