@@ -15,11 +15,14 @@ import {
   ListItemText,
   TextField,
   InputAdornment,
+  Tooltip,
 } from "@mui/material";
 import {
   Logout,
   People,
   PersonOutline as PersonIcon,
+  Checklist,
+  Groups,
   ChatBubbleOutline as ChatIcon,
   Dashboard as DashboardIcon,
   Menu as MenuIcon,
@@ -112,48 +115,57 @@ export default function Layout() {
   }, []);
 
   type NavLeaf = { key: string; text: string; path: string | null; icon: React.ReactNode; perm?: string };
-  type NavSection = { header: string | null; items: NavLeaf[] };
+  type RailSection = { key: string; label: string; icon: React.ReactNode; items: NavLeaf[] };
 
-  // One consolidated, role-aware sidebar. Employees get a curated subset;
-  // managers/admins get every section (each item still permission-gated).
-  const sections: NavSection[] = React.useMemo(() => {
+  // Two-tier nav: a left ICON rail (top-level sections, Tasks first) + a context
+  // panel showing the active section's pages. Employees get a curated subset.
+  const railSections: RailSection[] = React.useMemo(() => {
     const dms: NavLeaf[] = colleagues.slice(0, 15).map((c) => ({
       key: `dm-${c.id}`, text: c.name || c.email, path: `/app/tasks/dm/${c.id}`, icon: <ChatIcon fontSize="small" />, perm: "tasks.chat",
     }));
+    const tasksItems: NavLeaf[] = [
+      { key: "yourwork", text: "Your work", path: "/app/your-work", icon: <PersonIcon fontSize="small" />, perm: "tasks.view" },
+      { key: "tasks", text: "Tasks", path: "/app/tasks/all-tasks", icon: <DashboardIcon fontSize="small" />, perm: "tasks.view" },
+      { key: "departments", text: "Departments", path: "/app/departments", icon: <People fontSize="small" />, perm: "departments.view" },
+      { key: "projects", text: "Projects", path: "/app/projects", icon: <AccountTree fontSize="small" />, perm: "projects.view" },
+      { key: "requests", text: "Requests", path: "/app/requests", icon: <EditNote fontSize="small" />, perm: "requests.triage" },
+      { key: "general", text: "General", path: "/app/tasks/group", icon: <ChatIcon fontSize="small" />, perm: "tasks.chat" },
+      ...dms,
+    ];
+    const schedule: RailSection = {
+      key: "schedule", label: "My schedule", icon: <Schedule />, items: [
+        { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
+        { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
+      ],
+    };
     if (isSlimEmployee) {
       return [
-        { header: null, items: [{ key: "yourwork", text: "Your work", path: "/app/your-work", icon: <PersonIcon fontSize="small" />, perm: "tasks.view" }] },
-        { header: "Work", items: [
-          { key: "tasks", text: "Tasks", path: "/app/tasks/all-tasks", icon: <DashboardIcon fontSize="small" />, perm: "tasks.view" },
-          { key: "projects", text: "Projects", path: "/app/projects", icon: <AccountTree fontSize="small" />, perm: "projects.view" },
-        ] },
-        { header: "Messages", items: [{ key: "general", text: "General", path: "/app/tasks/group", icon: <ChatIcon fontSize="small" />, perm: "tasks.chat" }, ...dms] },
-        { header: "My schedule", items: [
-          { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
-          { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
-        ] },
+        { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems.filter((i) => i.key !== "departments" && i.key !== "requests") },
+        schedule,
       ];
     }
     return [
-      { header: null, items: [{ key: "yourwork", text: "Your work", path: "/app/your-work", icon: <PersonIcon fontSize="small" />, perm: "tasks.view" }] },
-      { header: "Work", items: [
-        { key: "tasks", text: "Tasks", path: "/app/tasks/all-tasks", icon: <DashboardIcon fontSize="small" />, perm: "tasks.view" },
-        { key: "departments", text: "Departments", path: "/app/departments", icon: <People fontSize="small" />, perm: "departments.view" },
-        { key: "projects", text: "Projects", path: "/app/projects", icon: <AccountTree fontSize="small" />, perm: "projects.view" },
-        { key: "requests", text: "Requests", path: "/app/requests", icon: <EditNote fontSize="small" />, perm: "requests.triage" },
-      ] },
-      { header: "Messages", items: [{ key: "general", text: "General", path: "/app/tasks/group", icon: <ChatIcon fontSize="small" />, perm: "tasks.chat" }, ...dms] },
-      { header: "Clients & money", items: [
+      { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems },
+      { key: "clients", label: "Clients", icon: <People />, items: [
         { key: "clients", text: "Clients", path: "/app/clients", icon: <People fontSize="small" />, perm: "clients.view" },
         { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
         { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
+      ] },
+      { key: "billing", label: "Billing", icon: <Receipt />, items: [
+        { key: "bill-overview", text: "Overview", path: "/app/dashboard", icon: <DashboardIcon fontSize="small" />, perm: "invoices.view" },
         { key: "invoices", text: "Invoices", path: "/app/invoices", icon: <Receipt fontSize="small" />, perm: "invoices.view" },
         { key: "quotes", text: "Quotes", path: "/app/quotes/new", icon: <Description fontSize="small" />, perm: "quotes.view" },
         { key: "drafts", text: "Drafts", path: "/app/drafts", icon: <EditNote fontSize="small" />, perm: "invoices.view" },
         { key: "products", text: "Products", path: "/app/products", icon: <Inventory fontSize="small" />, perm: "products.view" },
         { key: "payments", text: "Payments", path: "/app/bank-accounts", icon: <Payment fontSize="small" />, perm: "bank_accounts.view" },
       ] },
-      { header: "Team", items: [
+      { key: "marketing", label: "Marketing", icon: <Campaign />, items: [
+        { key: "mkt", text: "Overview", path: "/app/marketing", icon: <Campaign fontSize="small" />, perm: "marketing.view" },
+        { key: "seo", text: "SEO", path: "/app/marketing/seo", icon: <TrendingUp fontSize="small" />, perm: "marketing.view" },
+        { key: "meta", text: "Meta Ads", path: "/app/marketing/meta", icon: <Campaign fontSize="small" />, perm: "marketing.view" },
+        { key: "google", text: "Google Ads", path: "/app/marketing/google-ads", icon: <Insights fontSize="small" />, perm: "marketing.view" },
+      ] },
+      { key: "team", label: "Team", icon: <Groups />, items: [
         { key: "hr", text: "Overview", path: "/app/ems", icon: <DashboardIcon fontSize="small" />, perm: "ems.view" },
         { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
         { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
@@ -162,18 +174,32 @@ export default function Layout() {
         { key: "users", text: "User accounts", path: "/app/team/users", icon: <GroupAdd fontSize="small" />, perm: "admin.users" },
         { key: "roles", text: "Roles & access", path: "/app/team/roles", icon: <Security fontSize="small" />, perm: "admin.roles" },
       ] },
-      { header: "Marketing", items: [
-        { key: "mkt", text: "Overview", path: "/app/marketing", icon: <Campaign fontSize="small" />, perm: "crm.view" },
-        { key: "seo", text: "SEO", path: "/app/marketing/seo", icon: <TrendingUp fontSize="small" />, perm: "crm.view" },
-        { key: "meta", text: "Meta Ads", path: "/app/marketing/meta", icon: <Campaign fontSize="small" />, perm: "crm.view" },
-        { key: "google", text: "Google Ads", path: "/app/marketing/google-ads", icon: <Insights fontSize="small" />, perm: "crm.view" },
+      { key: "monitoring", label: "Monitoring", icon: <SupervisedUserCircle />, items: [
+        { key: "monitoring", text: "Supervise", path: "/app/ems/supervise", icon: <SupervisedUserCircle fontSize="small" />, perm: "ems.supervise" },
       ] },
-      { header: "Oversight", items: [
-        { key: "monitoring", text: "Monitoring", path: "/app/ems/supervise", icon: <SupervisedUserCircle fontSize="small" />, perm: "ems.supervise" },
-        { key: "settings", text: "Settings", path: "/app/settings", icon: <Settings fontSize="small" />, perm: "settings.company" },
+      { key: "settings", label: "Settings", icon: <Settings />, items: [
+        { key: "settings", text: "Company settings", path: "/app/settings", icon: <Settings fontSize="small" />, perm: "settings.company" },
       ] },
     ];
   }, [isSlimEmployee, colleagues]);
+
+  const visibleRail = railSections
+    .map((r) => ({ ...r, items: r.items.filter((it) => !it.perm || hasPermission(it.perm)) }))
+    .filter((r) => r.items.length > 0);
+
+  // Active section = the rail whose item path is the longest match for the current URL.
+  const activeRail = React.useMemo(() => {
+    let best = visibleRail[0];
+    let bestLen = -1;
+    for (const r of visibleRail) {
+      for (const it of r.items) {
+        if (it.path && (location.pathname === it.path || location.pathname.startsWith(it.path + "/"))) {
+          if (it.path.length > bestLen) { bestLen = it.path.length; best = r; }
+        }
+      }
+    }
+    return best;
+  }, [visibleRail, location.pathname]);
 
   React.useEffect(() => {
     const p = location.pathname;
@@ -228,167 +254,91 @@ export default function Layout() {
   const mutedColor = shellTokens.navMuted;
 
   const drawer = (
-    <Box
-      sx={{
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        bgcolor: shellTokens.sidebarBg,
-        borderRight: border,
-      }}
-    >
-      <Box sx={{ px: 2, py: 2.25, borderBottom: border }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 1.5 }}>
-          <Box
-            sx={{
-              width: 36,
-              height: 36,
-              borderRadius: 1.5,
-              background: `linear-gradient(135deg, ${flowColors.primaryLight} 0%, ${flowColors.primary} 100%)`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#fff",
-              boxShadow: "0 4px 12px rgba(37, 99, 235, 0.35)",
-            }}
-          >
-            <GridView sx={{ fontSize: 20 }} />
-          </Box>
-          <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-0.03em", color: flowPage.text, lineHeight: 1.1 }}>
-            {company?.name || "Kamaan"}
-          </Typography>
-        </Box>
-        {false && <Button
-          fullWidth
-          disableRipple
-          onClick={(e) => setProductMenuAnchor(e.currentTarget)}
-          endIcon={<ExpandMore sx={{ color: mutedColor, flexShrink: 0 }} />}
-          aria-haspopup="menu"
-          aria-expanded={Boolean(productMenuAnchor)}
+    <Box sx={{ height: "100%", display: "flex", bgcolor: shellTokens.sidebarBg, borderRight: border }}>
+      {/* Icon rail — top-level sections, Tasks first */}
+      <Box sx={{ width: 60, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", py: 1.5, gap: 0.5, borderRight: border }}>
+        <Box
           sx={{
-            justifyContent: "space-between",
-            textTransform: "none",
-            px: 1.25,
-            py: 0.85,
-            color: flowPage.text,
-            borderRadius: 2,
-            border: `1px solid ${flowPage.border}`,
-            bgcolor: "action.hover",
-            boxShadow: "none",
-            "&:hover": { bgcolor: shellTokens.navHoverBg, borderColor: flowPage.border, boxShadow: "none" },
+            width: 34, height: 34, borderRadius: 1.5,
+            background: `linear-gradient(135deg, ${flowColors.primaryLight} 0%, ${flowColors.primary} 100%)`,
+            display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", mb: 1,
           }}
         >
-          <Box sx={{ textAlign: "left", minWidth: 0, overflow: "hidden" }}>
-            <Typography
-              variant="caption"
-              sx={{ display: "block", letterSpacing: "0.08em", color: mutedColor, fontSize: "0.65rem", lineHeight: 1.2 }}
-            >
-              WORKSPACE
-            </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text, lineHeight: 1.25 }} noWrap>
-              {WORKSPACE_LABELS[workspace].title}
-            </Typography>
-          </Box>
-        </Button>}
-      </Box>
-
-      <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
-        {sections.map((section, si) => {
-          const items = section.items.filter((it) => !it.perm || hasPermission(it.perm));
-          if (items.length === 0) return null;
+          <GridView sx={{ fontSize: 18 }} />
+        </Box>
+        {visibleRail.map((r) => {
+          const isActiveRail = activeRail?.key === r.key;
           return (
-            <Box key={`sec-${si}`} sx={{ mb: 0.25 }}>
-              {section.header && (
-                <Typography
-                  variant="caption"
-                  sx={{ display: "block", px: 1.5, pt: 1.25, pb: 0.25, color: mutedColor, fontSize: "0.62rem", letterSpacing: "0.08em", textTransform: "uppercase" }}
-                >
-                  {section.header}
-                </Typography>
-              )}
-              <List dense sx={{ py: 0 }}>
-                {items.map((item) => {
-                  const isActive =
-                    !!item.path && (location.pathname === item.path || location.pathname.startsWith(item.path + "/"));
-                  return (
-                    <ListItemButton
-                      key={item.key}
-                      disabled={!item.path}
-                      selected={isActive}
-                      onClick={() => {
-                        if (!item.path) return;
-                        navigate(item.path);
-                        setMobileOpen(false);
-                      }}
-                      sx={{
-                        borderRadius: 2,
-                        mb: 0.3,
-                        py: 0.65,
-                        color: mutedColor,
-                        "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
-                        "& .MuiListItemIcon-root": { minWidth: 32, color: "inherit" },
-                        "&.Mui-selected": {
-                          bgcolor: shellTokens.navActiveBg,
-                          color: shellTokens.navActiveColor,
-                          "&:hover": { bgcolor: shellTokens.navActiveBg },
-                          "& .MuiListItemIcon-root": { color: shellTokens.navActiveColor },
-                        },
-                        "&.Mui-disabled": { opacity: 0.5, color: mutedColor },
-                      }}
-                    >
-                      <ListItemIcon>{item.icon}</ListItemIcon>
-                      <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: isActive ? 600 : 500, noWrap: true }} />
-                    </ListItemButton>
-                  );
-                })}
-              </List>
-            </Box>
+            <Tooltip key={r.key} title={r.label} placement="right">
+              <IconButton
+                onClick={() => { const first = r.items[0]; if (first?.path) { navigate(first.path); setMobileOpen(false); } }}
+                sx={{
+                  width: 40, height: 40, borderRadius: 2,
+                  color: isActiveRail ? shellTokens.navActiveColor : mutedColor,
+                  bgcolor: isActiveRail ? shellTokens.navActiveBg : "transparent",
+                  "&:hover": { bgcolor: shellTokens.navHoverBg },
+                }}
+              >
+                {r.icon}
+              </IconButton>
+            </Tooltip>
           );
         })}
       </Box>
 
-      {false && (
-        <Box
-          sx={{
-            mx: 1.25,
-            mb: 1.25,
-            p: 1.5,
-            borderRadius: 2,
-            background: `linear-gradient(135deg, ${flowColors.primary} 0%, ${flowColors.primaryDark} 100%)`,
-            color: "#fff",
-          }}
-        >
-          <Typography variant="caption" sx={{ opacity: 0.9, fontWeight: 600, letterSpacing: "0.04em" }}>
-            Workspace
+      {/* Context panel — the active section's pages */}
+      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <Box sx={{ px: 2, py: 2.25, borderBottom: border }}>
+          <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-0.02em", color: flowPage.text, lineHeight: 1.1 }}>
+            {activeRail?.label || "Kamaan"}
           </Typography>
-          <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.25, lineHeight: 1.35 }}>
-            {WORKSPACE_LABELS[workspace].subtitle}
-          </Typography>
+          <Typography variant="caption" sx={{ color: mutedColor }}>{company?.name || "Kamaan"}</Typography>
         </Box>
-      )}
 
-      <Box sx={{ p: 2, borderTop: border }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-          <Avatar sx={{ width: 36, height: 36, bgcolor: flowColors.primary, fontSize: "0.875rem" }}>
-            {user?.name?.[0] || user?.email?.[0] || "U"}
-          </Avatar>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="body2" fontWeight={600} noWrap sx={{ color: flowPage.text }}>
-              {user?.name || "User"}
-            </Typography>
-            <Typography variant="caption" noWrap display="block" sx={{ color: mutedColor }}>
-              {user?.email}
-            </Typography>
-          </Box>
+        <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
+          <List dense sx={{ py: 0 }}>
+            {(activeRail?.items || []).map((item) => {
+              const isActive = !!item.path && (location.pathname === item.path || location.pathname.startsWith(item.path + "/"));
+              return (
+                <ListItemButton
+                  key={item.key}
+                  disabled={!item.path}
+                  selected={isActive}
+                  onClick={() => { if (!item.path) return; navigate(item.path); setMobileOpen(false); }}
+                  sx={{
+                    borderRadius: 2, mb: 0.3, py: 0.65, color: mutedColor,
+                    "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
+                    "& .MuiListItemIcon-root": { minWidth: 32, color: "inherit" },
+                    "&.Mui-selected": {
+                      bgcolor: shellTokens.navActiveBg, color: shellTokens.navActiveColor,
+                      "&:hover": { bgcolor: shellTokens.navActiveBg },
+                      "& .MuiListItemIcon-root": { color: shellTokens.navActiveColor },
+                    },
+                    "&.Mui-disabled": { opacity: 0.5, color: mutedColor },
+                  }}
+                >
+                  <ListItemIcon>{item.icon}</ListItemIcon>
+                  <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: isActive ? 600 : 500, noWrap: true }} />
+                </ListItemButton>
+              );
+            })}
+          </List>
         </Box>
-        <Button
-          fullWidth
-          startIcon={<Logout />}
-          onClick={handleLogout}
-          sx={{ mt: 1.25, textTransform: "none", color: mutedColor, justifyContent: "flex-start", px: 0.5 }}
-        >
-          Log out
-        </Button>
+
+        <Box sx={{ p: 2, borderTop: border }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+            <Avatar sx={{ width: 36, height: 36, bgcolor: flowColors.primary, fontSize: "0.875rem" }}>
+              {user?.name?.[0] || user?.email?.[0] || "U"}
+            </Avatar>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="body2" fontWeight={600} noWrap sx={{ color: flowPage.text }}>{user?.name || "User"}</Typography>
+              <Typography variant="caption" noWrap display="block" sx={{ color: mutedColor }}>{user?.email}</Typography>
+            </Box>
+          </Box>
+          <Button fullWidth startIcon={<Logout />} onClick={handleLogout} sx={{ mt: 1.25, textTransform: "none", color: mutedColor, justifyContent: "flex-start", px: 0.5 }}>
+            Log out
+          </Button>
+        </Box>
       </Box>
     </Box>
   );
