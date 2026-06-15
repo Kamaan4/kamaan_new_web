@@ -50,25 +50,24 @@
   var teamIntroSettingsForm = document.getElementById('team-intro-settings-form');
   var teamIntroMemberForm = document.getElementById('team-intro-member-form');
   var teamIntroTbody = document.getElementById('team-intro-tbody');
+  var teamPageMemberForm = document.getElementById('team-page-member-form');
+  var teamPageTbody = document.getElementById('team-page-tbody');
   var footerThemeForm = document.getElementById('footer-theme-form');
 
   var pendingDeleteReviewId = null;
   var reviewsState = [];
   var teamIntroState = { settings: null, members: [] };
+  var teamPageState = { members: [] };
   var worksProjectsState = [];
   var activeWorksProjectId = '';
   var CONFESSIONS_API_URL = './api/confessions.php';
   var TEAM_INTRO_API_URL = './api/team-intro.php';
+  var TEAM_PAGE_API_URL = './api/team-page.php';
   var TRUSTED_FOUNDERS_API_URL = './api/trusted-founders.php';
   var WORKS_PROJECTS_API_URL = './api/works-projects.php';
   var CASE_TEMPLATE_API_URL = './api/case-study-admin.php';
   var FOOTER_THEME_API_URL = './api/footer-theme.php';
   var ADMIN_AUTH_API_URL = './api/admin-auth.php';
-
-  var videoForm = document.getElementById('video-upload-form');
-  var videoProgress = document.getElementById('video-progress');
-  var videoProgressFill = document.getElementById('video-progress-fill');
-  var videoProgressPct = document.getElementById('video-progress-pct');
 
   var modalBlog = document.getElementById('modal-delete-blog');
   var modalReview = document.getElementById('modal-delete-review');
@@ -82,6 +81,7 @@
     loadCaseTemplateSlugs();
     loadReviewsFromApi();
     loadTeamIntroFromApi();
+    loadTeamPageFromApi();
     loadTrustedFoundersAdmin();
     loadFooterTheme();
   }
@@ -420,8 +420,11 @@
     var i;
     for (i = 0; i < items.length; i++) {
       var it = items[i];
+      var isFirst = i === 0;
+      var isLast = i === items.length - 1;
       var tr = document.createElement('tr');
       var statusLabel = Number(it.is_active) === 0 ? 'Hidden' : 'Visible';
+      var profileDisplay = it.profile_url ? '<a href="' + escapeAttr(it.profile_url) + '" target="_blank" rel="noopener" style="word-break:break-all;">' + escapeHtml(truncate(it.profile_url, 40)) + '</a>' : '<span style="opacity:0.4;">—</span>';
       tr.innerHTML =
         '<td><img src="' +
         escapeAttr(it.image_url || '') +
@@ -431,7 +434,10 @@
         '</td><td>' +
         escapeHtml(truncate(it.member_role || '', 50)) +
         '</td><td>' +
-        escapeHtml(String(it.sort_order || 0)) +
+        profileDisplay +
+        '</td><td style="white-space:nowrap;">' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-member-up" data-member-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
+        ' <button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-member-down" data-member-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button>' +
         '</td><td>' +
         escapeHtml(statusLabel) +
         '</td><td class="admin-table-actions">' +
@@ -449,6 +455,59 @@
         '</td>';
       teamIntroTbody.appendChild(tr);
     }
+  }
+
+  function renderTeamPageTable() {
+    if (!teamPageTbody) return;
+    var items = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+    teamPageTbody.innerHTML = '';
+    if (!items.length) {
+      var empty = document.createElement('tr');
+      empty.innerHTML = '<td colspan="6" style="text-align:center;opacity:0.5;padding:24px;">No members yet — add one above.</td>';
+      teamPageTbody.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var isFirst = i === 0;
+      var isLast = i === items.length - 1;
+      var tr = document.createElement('tr');
+      var linkBadge = isFirst
+        ? '<span style="font-size:11px;background:#1a6e3c;color:#fff;padding:2px 6px;border-radius:4px;margin-left:4px;">→ /team/aubi</span>'
+        : '<span style="font-size:11px;opacity:0.4;">no link</span>';
+      tr.innerHTML =
+        '<td><img src="' + escapeAttr(it.image_url || '') + '" alt="" width="52" height="68" style="object-fit:cover;border-radius:8px;" /></td>' +
+        '<td>' + escapeHtml(truncate(it.member_name || '', 50)) + ' ' + linkBadge + '</td>' +
+        '<td>' + escapeHtml(truncate(it.member_role || '', 50)) + '</td>' +
+        '<td style="white-space:nowrap;">' +
+          '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-page-up" data-member-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
+          ' <button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-page-down" data-member-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button>' +
+        '</td>' +
+        '<td>' + escapeHtml(Number(it.is_active) === 0 ? 'Hidden' : 'Visible') + '</td>' +
+        '<td class="admin-table-actions">' +
+          '<button type="button" class="admin-btn-edit" data-action="edit-team-page-member" data-member-id="' + escapeAttr(it.id) + '">Edit</button> ' +
+          '<button type="button" class="admin-btn-edit" data-action="toggle-team-page-member" data-member-id="' + escapeAttr(it.id) + '">' + (Number(it.is_active) === 0 ? 'Show' : 'Hide') + '</button> ' +
+          '<button type="button" class="admin-btn-danger" data-action="delete-team-page-member" data-member-id="' + escapeAttr(it.id) + '">Delete</button>' +
+        '</td>';
+      teamPageTbody.appendChild(tr);
+    }
+  }
+
+  function loadTeamPageFromApi() {
+    if (!teamPageTbody) return;
+    fetch(TEAM_PAGE_API_URL, { credentials: 'same-origin' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('Failed to load team page data.');
+        return res.json();
+      })
+      .then(function (payload) {
+        teamPageState.members = Array.isArray(payload && payload.members) ? payload.members : [];
+        renderTeamPageTable();
+      })
+      .catch(function () {
+        teamPageState = { members: [] };
+        renderTeamPageTable();
+      });
   }
 
   var TRUSTED_FOUNDERS_DEFAULT_URLS = [
@@ -1030,14 +1089,39 @@
     });
   }
 
+  if (teamPageMemberForm) {
+    teamPageMemberForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(teamPageMemberForm);
+      fd.append('action', 'member');
+      fetch(TEAM_PAGE_API_URL, { method: 'POST', credentials: 'same-origin', body: fd })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not upload member.'); });
+          return res.json();
+        })
+        .then(function () {
+          teamPageMemberForm.reset();
+          loadTeamPageFromApi();
+        })
+        .catch(function (err) { alert(err.message || 'Could not upload member.'); });
+    });
+  }
+
   if (footerThemeForm) {
     footerThemeForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var fd = new FormData(footerThemeForm);
+      var params = new URLSearchParams({
+        gradient_start: footerThemeForm.elements.gradient_start.value,
+        gradient_end: footerThemeForm.elements.gradient_end.value,
+        glow_color: footerThemeForm.elements.glow_color.value,
+        surface_color: footerThemeForm.elements.surface_color.value,
+        text_color: footerThemeForm.elements.text_color.value,
+      });
       fetch(FOOTER_THEME_API_URL, {
         method: 'POST',
         credentials: 'same-origin',
-        body: fd,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
       })
         .then(function (res) {
           if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not save footer theme.'); });
@@ -1140,16 +1224,15 @@
       if (!nextName) return;
       var nextRole = window.prompt('Member role', foundMember.member_role || '');
       if (nextRole === null) return;
-      var nextOrderRaw = window.prompt('Sort order', String(foundMember.sort_order || 0));
-      if (nextOrderRaw === null) return;
-      var nextOrder = parseInt(nextOrderRaw, 10);
-      if (!isFinite(nextOrder)) nextOrder = 0;
+      var nextUrl = window.prompt('Profile URL (leave blank to make card non-clickable)', foundMember.profile_url || '');
+      if (nextUrl === null) return;
       var payload = {
         id: Number(foundMember.id),
         member_name: nextName,
         member_role: String(nextRole || '').trim(),
+        profile_url: String(nextUrl || '').trim(),
         alt_text: foundMember.alt_text || '',
-        sort_order: nextOrder,
+        sort_order: foundMember.sort_order || 0,
         is_active: Number(foundMember.is_active) === 0 ? 0 : 1,
       };
       fetch(TEAM_INTRO_API_URL, {
@@ -1200,11 +1283,6 @@
     });
   }
 
-  document.getElementById('seo-form') &&
-    document.getElementById('seo-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-    });
-
   function openModal(el) {
     if (!el) return;
     el.classList.add('is-open');
@@ -1252,6 +1330,38 @@
       openModal(modalReview);
     }
 
+    btn = e.target.closest('[data-action="move-team-member-up"],[data-action="move-team-member-down"]');
+    if (btn) {
+      var moveId = btn.getAttribute('data-member-id');
+      var moveDir = btn.getAttribute('data-action') === 'move-team-member-up' ? -1 : 1;
+      var members = Array.isArray(teamIntroState.members) ? teamIntroState.members : [];
+      var moveIdx = -1;
+      var i;
+      for (i = 0; i < members.length; i++) {
+        if (String(members[i].id) === String(moveId)) { moveIdx = i; break; }
+      }
+      var swapIdx = moveIdx + moveDir;
+      if (moveIdx < 0 || swapIdx < 0 || swapIdx >= members.length) return;
+      var mA = members[moveIdx];
+      var mB = members[swapIdx];
+      var orderA = Number(mA.sort_order) || 0;
+      var orderB = Number(mB.sort_order) || 0;
+      if (orderA === orderB) { orderA = moveIdx; orderB = swapIdx; }
+      Promise.all([
+        fetch(TEAM_INTRO_API_URL, {
+          method: 'PUT', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(mA.id), member_name: mA.member_name || '', member_role: mA.member_role || '', profile_url: mA.profile_url || '', alt_text: mA.alt_text || '', sort_order: orderB, is_active: Number(mA.is_active) === 0 ? 0 : 1 }),
+        }),
+        fetch(TEAM_INTRO_API_URL, {
+          method: 'PUT', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(mB.id), member_name: mB.member_name || '', member_role: mB.member_role || '', profile_url: mB.profile_url || '', alt_text: mB.alt_text || '', sort_order: orderA, is_active: Number(mB.is_active) === 0 ? 0 : 1 }),
+        }),
+      ]).then(function () { loadTeamIntroFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+    }
+
     btn = e.target.closest('[data-action="toggle-team-member"]');
     if (btn) {
       var memberId = btn.getAttribute('data-member-id');
@@ -1273,6 +1383,7 @@
           id: Number(found.id),
           member_name: found.member_name || '',
           member_role: found.member_role || '',
+          profile_url: found.profile_url || '',
           alt_text: found.alt_text || '',
           sort_order: Number(found.sort_order) || 0,
           is_active: Number(found.is_active) === 0 ? 1 : 0,
@@ -1310,6 +1421,90 @@
         .catch(function (err) {
           alert(err.message || 'Could not delete member.');
         });
+    }
+
+    btn = e.target.closest('[data-action="move-team-page-up"],[data-action="move-team-page-down"]');
+    if (btn) {
+      var tpMoveId = btn.getAttribute('data-member-id');
+      var tpDir = btn.getAttribute('data-action') === 'move-team-page-up' ? -1 : 1;
+      var tpMembers = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+      var tpIdx = -1;
+      for (var tpi = 0; tpi < tpMembers.length; tpi++) {
+        if (String(tpMembers[tpi].id) === String(tpMoveId)) { tpIdx = tpi; break; }
+      }
+      var tpSwap = tpIdx + tpDir;
+      if (tpIdx < 0 || tpSwap < 0 || tpSwap >= tpMembers.length) return;
+      var tpA = tpMembers[tpIdx];
+      var tpB = tpMembers[tpSwap];
+      var tpOrdA = Number(tpA.sort_order) || 0;
+      var tpOrdB = Number(tpB.sort_order) || 0;
+      if (tpOrdA === tpOrdB) { tpOrdA = tpIdx; tpOrdB = tpSwap; }
+      Promise.all([
+        fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(tpA.id), member_name: tpA.member_name || '', member_role: tpA.member_role || '', alt_text: tpA.alt_text || '', sort_order: tpOrdB, is_active: Number(tpA.is_active) !== 0 }) }),
+        fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(tpB.id), member_name: tpB.member_name || '', member_role: tpB.member_role || '', alt_text: tpB.alt_text || '', sort_order: tpOrdA, is_active: Number(tpB.is_active) !== 0 }) }),
+      ]).then(function () { loadTeamPageFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+    }
+
+    btn = e.target.closest('[data-action="edit-team-page-member"]');
+    if (btn) {
+      var tpEditId = btn.getAttribute('data-member-id');
+      var tpMembersList = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+      var tpFound = null;
+      for (var tpei = 0; tpei < tpMembersList.length; tpei++) {
+        if (String(tpMembersList[tpei].id) === String(tpEditId)) { tpFound = tpMembersList[tpei]; break; }
+      }
+      if (!tpFound) return;
+      var tpName = window.prompt('Name', tpFound.member_name || '');
+      if (tpName === null) return;
+      tpName = tpName.trim();
+      if (!tpName) return;
+      var tpRole = window.prompt('Role / title', tpFound.member_role || '');
+      if (tpRole === null) return;
+      fetch(TEAM_PAGE_API_URL, {
+        method: 'PUT', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: Number(tpFound.id), member_name: tpName, member_role: String(tpRole || '').trim(), alt_text: tpFound.alt_text || '', sort_order: Number(tpFound.sort_order) || 0, is_active: Number(tpFound.is_active) !== 0 }),
+      }).then(function (res) {
+        if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Update failed.'); });
+        return res.json();
+      }).then(function () { loadTeamPageFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not update member.'); });
+    }
+
+    btn = e.target.closest('[data-action="toggle-team-page-member"]');
+    if (btn) {
+      var tpToggleId = btn.getAttribute('data-member-id');
+      var tpToggleList = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+      var tpToggleFound = null;
+      for (var tpti = 0; tpti < tpToggleList.length; tpti++) {
+        if (String(tpToggleList[tpti].id) === String(tpToggleId)) { tpToggleFound = tpToggleList[tpti]; break; }
+      }
+      if (!tpToggleFound) return;
+      fetch(TEAM_PAGE_API_URL, {
+        method: 'PUT', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: Number(tpToggleFound.id), member_name: tpToggleFound.member_name || '', member_role: tpToggleFound.member_role || '', alt_text: tpToggleFound.alt_text || '', sort_order: Number(tpToggleFound.sort_order) || 0, is_active: Number(tpToggleFound.is_active) === 0 }),
+      }).then(function (res) {
+        if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Update failed.'); });
+        return res.json();
+      }).then(function () { loadTeamPageFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not update member.'); });
+    }
+
+    btn = e.target.closest('[data-action="delete-team-page-member"]');
+    if (btn) {
+      var tpDelId = btn.getAttribute('data-member-id');
+      if (!tpDelId) return;
+      if (!window.confirm('Delete this team member?')) return;
+      fetch(TEAM_PAGE_API_URL + '?id=' + encodeURIComponent(tpDelId), { method: 'DELETE', credentials: 'same-origin' })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Delete failed.'); });
+          return res.json();
+        }).then(function () { loadTeamPageFromApi(); })
+          .catch(function (err) { alert(err.message || 'Could not delete member.'); });
     }
 
     btn = e.target.closest('[data-action="edit-blog-block"]');
@@ -1397,29 +1592,6 @@
       if (e.target === m) closeModal(m.id);
     });
   });
-
-  if (videoForm && videoProgress && videoProgressFill && videoProgressPct) {
-    videoForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      videoProgress.classList.remove('is-hidden');
-      var p = 0;
-      var t = setInterval(function () {
-        p += Math.random() * 18 + 5;
-        if (p >= 100) {
-          p = 100;
-          clearInterval(t);
-          setTimeout(function () {
-            videoProgress.classList.add('is-hidden');
-            videoProgressFill.style.width = '0%';
-            videoProgressPct.textContent = '0%';
-            videoForm.reset();
-          }, 400);
-        }
-        videoProgressFill.style.width = p + '%';
-        videoProgressPct.textContent = Math.round(p) + '%';
-      }, 200);
-    });
-  }
 
   // Initial panel state: only blogs visible
   activateTab('blogs');

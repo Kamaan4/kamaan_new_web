@@ -34,6 +34,7 @@ export function installMiscRoutes(app: Express): void {
   app.all('/api/footer-theme.php', express.urlencoded({ extended: true }), footerThemeHandler);
   app.all('/api/agency-hero.php', agencyHeroHandler);
   app.all('/api/team-intro.php', uploadMem.any(), teamIntroHandler);
+  app.all('/api/team-page.php', uploadMem.any(), teamPageHandler);
   app.all('/api/trusted-founders.php', uploadMem.any(), trustedFoundersHandler);
   app.all('/api/confessions.php', express.json(), confessionsHandler);
   app.all('/api/admin-auth.php', express.json({ limit: '1mb' }), adminAuthHandler);
@@ -153,8 +154,8 @@ async function loadTeamPayload() {
   );
   const settings = normalizeTeamSettings(settingsRes.rows[0]);
   const membersRes = await pool.query(
-    `SELECT id, image_url, alt_text, member_name, member_role, sort_order
-     FROM team_intro_members WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`
+    `SELECT id, image_url, alt_text, member_name, member_role, profile_url, sort_order, is_active
+     FROM team_intro_members ORDER BY sort_order ASC, id ASC`
   );
   const members = membersRes.rows.map((m) => ({
     ...m,
@@ -221,6 +222,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const memberName = String((req.body as { member_name?: string }).member_name ?? '').trim();
     const memberRole = String((req.body as { member_role?: string }).member_role ?? '').trim();
     const altText = String((req.body as { alt_text?: string }).alt_text ?? '').trim();
+    const profileUrl = String((req.body as { profile_url?: string }).profile_url ?? '').trim();
     const sortOrder = Number((req.body as { sort_order?: string }).sort_order ?? 0);
     if (!memberName) {
       res.status(400).json({ error: 'Member name is required.' });
@@ -228,6 +230,10 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     }
     if (memberName.length > 120 || memberRole.length > 160 || altText.length > 220) {
       res.status(400).json({ error: 'Text fields are too long.' });
+      return;
+    }
+    if (profileUrl.length > 512) {
+      res.status(400).json({ error: 'Profile URL is too long.' });
       return;
     }
     if (file.size > 6 * 1024 * 1024) {
@@ -248,9 +254,9 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const filename = `team-${randomSuffix()}.${allowed[mime]}`;
     const imageUrl = await writeMediaFile('team', filename, file.buffer);
     const ins = await pool.query(
-      `INSERT INTO team_intro_members (image_url, alt_text, member_name, member_role, sort_order, is_active)
-       VALUES ($1, $2, $3, $4, $5, 1) RETURNING id`,
-      [imageUrl, altText, memberName, memberRole, sortOrder]
+      `INSERT INTO team_intro_members (image_url, alt_text, member_name, member_role, profile_url, sort_order, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, 1) RETURNING id`,
+      [imageUrl, altText, memberName, memberRole, profileUrl, sortOrder]
     );
     res.status(201).json({
       id: String(ins.rows[0].id),
@@ -258,6 +264,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
       alt_text: altText,
       member_name: memberName,
       member_role: memberRole,
+      profile_url: profileUrl,
       sort_order: sortOrder,
     });
     return;
@@ -274,6 +281,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const memberName = String(data.member_name ?? '').trim();
     const memberRole = String(data.member_role ?? '').trim();
     const altText = String(data.alt_text ?? '').trim();
+    const profileUrl = String(data.profile_url ?? '').trim();
     const sortOrder = Number(data.sort_order ?? 0);
     const isActive = data.is_active !== undefined ? (data.is_active ? 1 : 0) : 1;
     if (!memberName) {
@@ -284,11 +292,15 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
       res.status(400).json({ error: 'Text fields are too long.' });
       return;
     }
+    if (profileUrl.length > 512) {
+      res.status(400).json({ error: 'Profile URL is too long.' });
+      return;
+    }
     const up = await pool.query(
       `UPDATE team_intro_members
-       SET member_name = $1, member_role = $2, alt_text = $3, sort_order = $4, is_active = $5
-       WHERE id = $6`,
-      [memberName, memberRole, altText, sortOrder, isActive, id]
+       SET member_name = $1, member_role = $2, alt_text = $3, profile_url = $4, sort_order = $5, is_active = $6
+       WHERE id = $7`,
+      [memberName, memberRole, altText, profileUrl, sortOrder, isActive, id]
     );
     if (up.rowCount === 0) {
       res.status(404).json({ error: 'Team member not found.' });
@@ -326,6 +338,92 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
   }
 
   res.status(405).json({ error: 'Method not allowed. Use GET, POST, PUT, or DELETE.' });
+}
+
+async function teamPageHandler(req: Request, res: Response): Promise<void> {
+  applyJsonCors(res, 'GET, POST, PUT, DELETE, OPTIONS', 'Content-Type, Authorization');
+  if (handleOptions(req, res, 'GET, POST, PUT, DELETE, OPTIONS')) return;
+
+  if (req.method === 'GET') {
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, image_url, alt_text, member_name, member_role, sort_order, is_active
+         FROM team_page_members ORDER BY sort_order ASC, id ASC`
+      );
+      res.json({ members: rows.map((m) => ({ ...m, id: String(m.id), sort_order: Number(m.sort_order) })) });
+    } catch {
+      res.status(500).json({ error: 'Query failed. Run server/migrations/005_team_page_members.sql.' });
+    }
+    return;
+  }
+
+  if (req.method === 'POST') {
+    if (!requireAdminSessionOrBearer(req, res)) return;
+    const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === 'image');
+    if (!file) { res.status(400).json({ error: 'Image file is required.' }); return; }
+    const memberName = String((req.body as { member_name?: string }).member_name ?? '').trim();
+    const memberRole = String((req.body as { member_role?: string }).member_role ?? '').trim();
+    const altText = String((req.body as { alt_text?: string }).alt_text ?? '').trim();
+    const sortOrder = Number((req.body as { sort_order?: string }).sort_order ?? 0);
+    if (!memberName) { res.status(400).json({ error: 'Member name is required.' }); return; }
+    if (memberName.length > 120 || memberRole.length > 160 || altText.length > 220) {
+      res.status(400).json({ error: 'Text fields are too long.' }); return;
+    }
+    if (file.size > 6 * 1024 * 1024) { res.status(400).json({ error: 'Image too large (max 6 MB).' }); return; }
+    const mime = await detectMime(file.buffer);
+    const allowed: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+    if (!mime || !allowed[mime]) { res.status(400).json({ error: 'Only JPG, PNG, WEBP or GIF allowed.' }); return; }
+    const filename = `team-page-${randomSuffix()}.${allowed[mime]}`;
+    const imageUrl = await writeMediaFile('team', filename, file.buffer);
+    const ins = await pool.query(
+      `INSERT INTO team_page_members (image_url, alt_text, member_name, member_role, sort_order, is_active)
+       VALUES ($1, $2, $3, $4, $5, TRUE) RETURNING id`,
+      [imageUrl, altText, memberName, memberRole, sortOrder]
+    );
+    res.status(201).json({ id: String(ins.rows[0].id), image_url: imageUrl, alt_text: altText, member_name: memberName, member_role: memberRole, sort_order: sortOrder });
+    return;
+  }
+
+  if (req.method === 'PUT') {
+    if (!requireAdminSessionOrBearer(req, res)) return;
+    const data = req.body as Record<string, unknown>;
+    const id = Number(data.id);
+    if (!id || id <= 0) { res.status(400).json({ error: 'Valid numeric "id" is required.' }); return; }
+    const memberName = String(data.member_name ?? '').trim();
+    const memberRole = String(data.member_role ?? '').trim();
+    const altText = String(data.alt_text ?? '').trim();
+    const sortOrder = Number(data.sort_order ?? 0);
+    const isActive = data.is_active !== undefined ? Boolean(data.is_active) : true;
+    if (!memberName) { res.status(400).json({ error: 'Member name is required.' }); return; }
+    if (memberName.length > 120 || memberRole.length > 160 || altText.length > 220) {
+      res.status(400).json({ error: 'Text fields are too long.' }); return;
+    }
+    const up = await pool.query(
+      `UPDATE team_page_members SET member_name=$1, member_role=$2, alt_text=$3, sort_order=$4, is_active=$5 WHERE id=$6`,
+      [memberName, memberRole, altText, sortOrder, isActive, id]
+    );
+    if (up.rowCount === 0) { res.status(404).json({ error: 'Member not found.' }); return; }
+    res.json({ ok: true, id: String(id) });
+    return;
+  }
+
+  if (req.method === 'DELETE') {
+    if (!requireAdminSessionOrBearer(req, res)) return;
+    const id = Number(req.query.id);
+    if (!id || id <= 0) { res.status(400).json({ error: 'Valid query param "id" required.' }); return; }
+    const sel = await pool.query(`SELECT image_url FROM team_page_members WHERE id=$1`, [id]);
+    if (!sel.rows[0]) { res.status(404).json({ error: 'Member not found.' }); return; }
+    await pool.query(`DELETE FROM team_page_members WHERE id=$1`, [id]);
+    const imageUrl = String(sel.rows[0].image_url ?? '');
+    if (imageUrl.startsWith('./media/team/') || imageUrl.startsWith('/media/team/')) {
+      const fsPath = repoPathFromMediaUrl(imageUrl);
+      if (fsPath) try { await fs.unlink(fsPath); } catch { /* ignore */ }
+    }
+    res.json({ ok: true, id: String(id) });
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed.' });
 }
 
 function defaultTrustedSettings() {

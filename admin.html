@@ -50,11 +50,12 @@
       <nav class="admin-tabs" role="tablist" aria-label="Dashboard sections">
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="articles">Blog posts</button>
         <button type="button" class="admin-tab is-active" role="tab" aria-selected="true" data-tab="blogs">Works portfolio</button>
-        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="seo">SEO Management</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="seo">Site Settings</button>
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="reviews">Reviews</button>
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="video">Video Reviews</button>
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="trusted-founders">Trust by Founders</button>
-        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="team-intro">Team Intro</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="team-intro">Team Intro (Homepage)</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="team-page">Team Page</button>
       </nav>
 
       <!-- Blog Management -->
@@ -381,27 +382,10 @@
 
       <!-- SEO -->
       <section class="admin-panel" id="panel-seo" role="tabpanel" hidden>
-        <h2 class="admin-section-title">SEO Management</h2>
-        <p class="admin-hint">Static placeholder — connect fields to your backend or replace with your SEOManager logic.</p>
-        <form class="admin-seo-grid admin-form-stack" id="seo-form">
-          <label>
-            Site default title
-            <input type="text" name="site_title" placeholder="Kamaan Solutions" />
-          </label>
-          <label>
-            Default meta description
-            <textarea name="site_description" rows="4"></textarea>
-          </label>
-          <label>
-            Open Graph image URL
-            <input type="url" name="og_image" placeholder="https://..." />
-          </label>
-          <label>
-            Google Analytics / GTM ID (optional)
-            <input type="text" name="analytics_id" placeholder="G-XXXX or GTM-XXXX" />
-          </label>
-          <button type="submit" class="admin-btn-primary" style="max-width:200px;">Save SEO settings</button>
-        </form>
+        <h2 class="admin-section-title">Site Settings</h2>
+        <div class="admin-form-card" style="max-width:640px;margin-bottom:24px;">
+          <p style="margin:0;opacity:0.7;">SEO settings (meta titles, descriptions, structured data) are managed per-page in code. Live search performance data is pulled from Google Search Console automatically. No manual SEO fields are needed here.</p>
+        </div>
         <div class="admin-form-card" style="margin-top:20px;max-width:640px;">
           <h3 style="margin-top:0;">Footer Gradient Theme</h3>
           <p class="admin-hint" style="margin:-6px 0 14px;">Control footer gradient and glow colors shown on frontend.</p>
@@ -434,15 +418,11 @@
       </section>
 
       <!-- Reviews → Services page “Client confessions” (same browser / origin) -->
-      <section class="admin-panel" id="panel-reviews" role="tabpanel" hidden>
-        <h2 class="admin-section-title">Client confessions (Services)</h2>
-        <p class="admin-hint" style="margin:-12px 0 20px;">
-          Add, edit, or delete quotes here; they are saved in MySQL through <code>api/confessions.php</code> and shown on <strong>services.html</strong>.
+      <section class=”admin-panel” id=”panel-reviews” role=”tabpanel” hidden>
+        <h2 class=”admin-section-title”>Client confessions (Services)</h2>
+        <p class=”admin-hint” style=”margin:-12px 0 20px;”>
+          Quotes shown in the Services page. Add, edit or delete here — changes go live immediately.
         </p>
-        <label style="display:block;max-width:420px;margin:-6px 0 18px;">
-          Admin API token
-          <input type="password" id="reviews-api-token" placeholder="Optional: Bearer token from api/config.local.php" autocomplete="off" />
-        </label>
 
         <div id="reviews-list-wrap">
           <button type="button" class="admin-btn-primary" id="btn-new-review">Add confession</button>
@@ -491,65 +471,8 @@
       <!-- Video reviews -->
       <section class="admin-panel" id="panel-video" role="tabpanel" hidden>
         <h2 class="admin-section-title">Video Reviews</h2>
-
-        <div class="admin-form-card" style="max-width:640px;margin-bottom:32px;">
-          <h3>Upload video review</h3>
-          <form class="admin-form-stack" id="video-upload-form">
-            <label>
-              Title
-              <input type="text" name="title" required />
-            </label>
-            <label>
-              Description
-              <textarea name="description" rows="3"></textarea>
-            </label>
-            <label>
-              Display order
-              <input type="number" name="order" min="0" value="0" />
-            </label>
-            <label>
-              Video file
-              <input type="file" name="video" accept="video/*" />
-            </label>
-            <label>
-              Thumbnail image
-              <input type="file" name="thumbnail" accept="image/*" />
-            </label>
-            <button type="submit" class="admin-btn-primary" style="max-width:220px;">Upload</button>
-          </form>
-          <div class="admin-progress is-hidden" id="video-progress" aria-live="polite">
-            <div class="admin-progress-label">
-              <span>Uploading…</span>
-              <span id="video-progress-pct">0%</span>
-            </div>
-            <div class="admin-progress-bar">
-              <div class="admin-progress-fill" id="video-progress-fill"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Thumb</th>
-                <th>Title</th>
-                <th>Order</th>
-                <th class="admin-table-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 36'%3E%3Crect width='64' height='36' fill='%23333'/%3E%3Ctext x='32' y='24' text-anchor='middle' font-family='Arial,sans-serif' font-size='12' fill='%232867a4'%3EV%3C/text%3E%3C/svg%3E" alt="" width="64" height="36" style="border-radius:4px;" /></td>
-                <td>Sample video</td>
-                <td><input type="number" value="0" min="0" style="width:64px;padding:6px;" aria-label="Order" /></td>
-                <td class="admin-table-actions">
-                  <button type="button" class="admin-btn-edit">Save order</button>
-                  <button type="button" class="admin-btn-danger" data-action="delete-video">Delete</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="admin-form-card" style="max-width:640px;">
+          <p style="margin:0;opacity:0.7;">Video reviews are not yet wired up. This section is coming soon — the backend API and storage for video testimonials will be added in a future update.</p>
         </div>
       </section>
 
@@ -636,7 +559,7 @@
         </div>
 
         <div class="admin-form-card" style="max-width:720px;margin-bottom:24px;">
-          <h3>Add team member photo</h3>
+          <h3>Add team member</h3>
           <form class="admin-form-stack" id="team-intro-member-form" enctype="multipart/form-data">
             <label>
               Member name
@@ -647,15 +570,73 @@
               <input type="text" name="member_role" />
             </label>
             <label>
+              Profile URL (optional — leave blank to make card non-clickable)
+              <input type="text" name="profile_url" placeholder="/team/aubi or https://…" />
+            </label>
+            <label>
               Image alt text (optional)
               <input type="text" name="alt_text" />
             </label>
             <label>
-              Sort order
+              Sort order <span style="opacity:0.6;font-size:12px;">(0 = first)</span>
               <input type="number" name="sort_order" min="0" value="0" />
             </label>
             <label>
               Photo
+              <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required />
+            </label>
+            <div class="admin-form-actions">
+              <button type="submit" class="admin-btn-primary">Upload member</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Profile URL</th>
+                <th>Order</th>
+                <th>Status</th>
+                <th class="admin-table-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="team-intro-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ── Team Page ─────────────────────────────────────── -->
+      <section class="admin-panel" id="panel-team-page" role="tabpanel" hidden>
+        <h2 class="admin-section-title">Team Page (/team)</h2>
+        <p class="admin-hint" style="margin:-12px 0 20px;">
+          Manage the members shown on the public <strong>/team</strong> page. The first person in the list always links to <strong>/team/aubi</strong> — all others are display only (not clickable).
+        </p>
+
+        <div class="admin-form-card" style="max-width:720px;margin-bottom:24px;">
+          <h3>Add team member</h3>
+          <form class="admin-form-stack" id="team-page-member-form" enctype="multipart/form-data">
+            <label>
+              Name <span style="color:#e55;">*</span>
+              <input type="text" name="member_name" required />
+            </label>
+            <label>
+              Role / title (optional)
+              <input type="text" name="member_role" placeholder="e.g. Founder · Operator · Builder" />
+            </label>
+            <label>
+              Image alt text (optional)
+              <input type="text" name="alt_text" />
+            </label>
+            <label>
+              Sort order <span style="opacity:0.6;font-size:12px;">(0 = first)</span>
+              <input type="number" name="sort_order" min="0" value="0" />
+            </label>
+            <label>
+              Photo <span style="color:#e55;">*</span>
               <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required />
             </label>
             <div class="admin-form-actions">
@@ -676,7 +657,7 @@
                 <th class="admin-table-actions">Actions</th>
               </tr>
             </thead>
-            <tbody id="team-intro-tbody"></tbody>
+            <tbody id="team-page-tbody"></tbody>
           </table>
         </div>
       </section>

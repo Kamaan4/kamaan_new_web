@@ -451,7 +451,10 @@ export function HomePage() {
     return () => ac.abort();
   }, []);
 
-  const orbitMembers = useMemo(() => teamMembers.filter((m) => m.image_url?.trim()), [teamMembers]);
+  const orbitMembers = useMemo(
+    () => teamMembers.filter((m) => m.is_active !== false && m.is_active !== 0 && m.image_url?.trim()),
+    [teamMembers]
+  );
 
   useEffect(() => {
     const orbit = orbitRef.current;
