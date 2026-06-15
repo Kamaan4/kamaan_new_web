@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState, useCallback } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RootLayout } from '@/components/RootLayout';
 import { HomePage } from '@/pages/HomePage';
@@ -14,6 +14,7 @@ import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedire
 import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { Preloader, shouldShowPreloader } from '@/components/Preloader';
 
 const AdminLanding = lazy(() => import('@/pages/AdminLanding'));
 // Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
@@ -22,43 +23,49 @@ const WhiteLabelPage = lazy(() =>
 );
 
 export default function App() {
-  return (
-    <Routes>
-      {/* The CMS keeps its own chrome — no marketing header/footer. */}
-      <Route
-        path="/admin/*"
-        element={
-          <Suspense fallback={null}>
-            <AdminLanding />
-          </Suspense>
-        }
-      />
+  const [showPreloader, setShowPreloader] = useState(() => shouldShowPreloader());
+  const handlePreloaderDone = useCallback(() => setShowPreloader(false), []);
 
-      {/* Everything else shares the site header + footer (including 404). */}
-      <Route path="/" element={<RootLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="works" element={<WorksPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
-        <Route path="blog" element={<BlogPage />} />
-        <Route path="blog/post/:slug" element={<BlogPostPage />} />
-        <Route path="contact" element={<ContactPage />} />
-        <Route path="team" element={<TeamPage />} />
-        <Route path="team/aubi" element={<TeamMarketingPage />} />
-        <Route path="team/founder" element={<TeamMarketingPage />} />
-        <Route path="booking" element={<BookingPage />} />
+  return (
+    <>
+      {showPreloader && <Preloader onDone={handlePreloaderDone} />}
+      <Routes>
+        {/* The CMS keeps its own chrome — no marketing header/footer. */}
         <Route
-          path="white-label"
+          path="/admin/*"
           element={
             <Suspense fallback={null}>
-              <WhiteLabelPage />
+              <AdminLanding />
             </Suspense>
           }
         />
-        <Route path="case-study" element={<LegacyCaseStudyQueryRedirect />} />
-        <Route path="case-study/:slug" element={<CaseStudyPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+
+        {/* Everything else shares the site header + footer (including 404). */}
+        <Route path="/" element={<RootLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="works" element={<WorksPage />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
+          <Route path="blog" element={<BlogPage />} />
+          <Route path="blog/post/:slug" element={<BlogPostPage />} />
+          <Route path="contact" element={<ContactPage />} />
+          <Route path="team" element={<TeamPage />} />
+          <Route path="team/aubi" element={<TeamMarketingPage />} />
+          <Route path="team/founder" element={<TeamMarketingPage />} />
+          <Route path="booking" element={<BookingPage />} />
+          <Route
+            path="white-label"
+            element={
+              <Suspense fallback={null}>
+                <WhiteLabelPage />
+              </Suspense>
+            }
+          />
+          <Route path="case-study" element={<LegacyCaseStudyQueryRedirect />} />
+          <Route path="case-study/:slug" element={<CaseStudyPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </>
   );
 }
