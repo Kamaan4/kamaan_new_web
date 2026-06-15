@@ -203,7 +203,7 @@ export function BlogPage() {
   return (
     <>
       <Helmet>
-        <title>Blog — Kamaan</title>
+        <title>Blog · Kamaan</title>
       </Helmet>
       <main className="blog-main">
         <div className="blog-hero">

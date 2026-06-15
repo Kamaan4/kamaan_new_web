@@ -25,7 +25,7 @@ export default function HiringCTA() {
 
       {/* Centre: image */}
       <div className="hiring-img-wrap">
-        <img src={tmAsset('/images/hiring-cta.png')} alt="Aubi Khan — On the phone" />
+        <img src={tmAsset('/images/hiring-cta.png')} alt="Aubi Khan on the phone" />
       </div>
 
     </section>

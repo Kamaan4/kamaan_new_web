@@ -35,7 +35,7 @@ export function WorksPage() {
   return (
     <>
       <Helmet>
-        <title>Our Work — Kamaan</title>
+        <title>Our Work · Kamaan</title>
       </Helmet>
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">

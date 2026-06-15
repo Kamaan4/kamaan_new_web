@@ -471,7 +471,7 @@ export function HomePage() {
   return (
     <>
       <Helmet>
-        <title>Kamaan — The design partner for top-tier companies</title>
+        <title>Kamaan · The design partner for top-tier companies</title>
       </Helmet>
       <div className="sidebar">
         <div className="sidebar-dot active" />

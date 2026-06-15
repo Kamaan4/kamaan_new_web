@@ -62,7 +62,7 @@ export function TeamPage() {
   return (
     <>
       <Helmet>
-        <title>Team — Kamaan</title>
+        <title>Team · Kamaan</title>
       </Helmet>
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">
@@ -70,7 +70,7 @@ export function TeamPage() {
             <h1 className="works-playground-title">Our Team</h1>
             <div className="works-playground-meta">
               <p className="works-header-sub">
-                Founders, operators, and builders behind Kamaan — the people who turn strategy into shipped work.
+                Founders, operators, and builders behind Kamaan, the people who turn strategy into shipped work.
               </p>
             </div>
           </header>

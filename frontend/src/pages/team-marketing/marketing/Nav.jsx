@@ -11,7 +11,7 @@ export default function Nav() {
       <Link to="/" className="nav-logo" style={{ textDecoration: 'none', color: 'inherit' }}>
         AUBI
       </Link>
-      <a href="mailto:hello@kamaansolutions.com" className="nav-cta">Contact</a>
+      <a href="mailto:Hello@kamaansolutions.com" className="nav-cta">Contact</a>
     </nav>
   );
 }
