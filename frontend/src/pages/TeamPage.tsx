@@ -12,13 +12,13 @@ type TeamIntroMember = {
   alt_text?: string;
   member_name: string;
   member_role?: string;
+  profile_url?: string;
 };
 
 type TeamIntroPayload = {
   members?: TeamIntroMember[];
 };
 
-const FOUNDER_HREF = '/team/founder';
 const FOUNDER_FALLBACK = {
   title: 'Aubi Khan',
   role: 'Founder · Operator · Builder',
@@ -50,6 +50,7 @@ export function TeamPage() {
         image_url: FOUNDER_FALLBACK.image,
         member_name: FOUNDER_FALLBACK.title,
         member_role: FOUNDER_FALLBACK.role,
+        profile_url: '/team/founder',
       },
     ];
   }, [data]);
@@ -82,12 +83,13 @@ export function TeamPage() {
               const image = String(member.image_url || '').trim();
               if (!name || !image) return null;
               const role = String(member.member_role || '').trim();
+              const href = String(member.profile_url || '').trim() || undefined;
               return (
                 <PlaygroundHoverCard
                   key={String(member.id)}
-                  to={FOUNDER_HREF}
+                  to={href}
                   title={name}
-                  categories={role || 'View founder profile'}
+                  categories={role || undefined}
                   mediaType="image"
                   mediaUrl={image}
                 />

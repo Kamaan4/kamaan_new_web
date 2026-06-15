@@ -153,7 +153,7 @@ async function loadTeamPayload() {
   );
   const settings = normalizeTeamSettings(settingsRes.rows[0]);
   const membersRes = await pool.query(
-    `SELECT id, image_url, alt_text, member_name, member_role, sort_order
+    `SELECT id, image_url, alt_text, member_name, member_role, profile_url, sort_order
      FROM team_intro_members WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`
   );
   const members = membersRes.rows.map((m) => ({
@@ -221,6 +221,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const memberName = String((req.body as { member_name?: string }).member_name ?? '').trim();
     const memberRole = String((req.body as { member_role?: string }).member_role ?? '').trim();
     const altText = String((req.body as { alt_text?: string }).alt_text ?? '').trim();
+    const profileUrl = String((req.body as { profile_url?: string }).profile_url ?? '').trim();
     const sortOrder = Number((req.body as { sort_order?: string }).sort_order ?? 0);
     if (!memberName) {
       res.status(400).json({ error: 'Member name is required.' });
@@ -228,6 +229,10 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     }
     if (memberName.length > 120 || memberRole.length > 160 || altText.length > 220) {
       res.status(400).json({ error: 'Text fields are too long.' });
+      return;
+    }
+    if (profileUrl.length > 512) {
+      res.status(400).json({ error: 'Profile URL is too long.' });
       return;
     }
     if (file.size > 6 * 1024 * 1024) {
@@ -248,9 +253,9 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const filename = `team-${randomSuffix()}.${allowed[mime]}`;
     const imageUrl = await writeMediaFile('team', filename, file.buffer);
     const ins = await pool.query(
-      `INSERT INTO team_intro_members (image_url, alt_text, member_name, member_role, sort_order, is_active)
-       VALUES ($1, $2, $3, $4, $5, 1) RETURNING id`,
-      [imageUrl, altText, memberName, memberRole, sortOrder]
+      `INSERT INTO team_intro_members (image_url, alt_text, member_name, member_role, profile_url, sort_order, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, 1) RETURNING id`,
+      [imageUrl, altText, memberName, memberRole, profileUrl, sortOrder]
     );
     res.status(201).json({
       id: String(ins.rows[0].id),
@@ -258,6 +263,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
       alt_text: altText,
       member_name: memberName,
       member_role: memberRole,
+      profile_url: profileUrl,
       sort_order: sortOrder,
     });
     return;
@@ -274,6 +280,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const memberName = String(data.member_name ?? '').trim();
     const memberRole = String(data.member_role ?? '').trim();
     const altText = String(data.alt_text ?? '').trim();
+    const profileUrl = String(data.profile_url ?? '').trim();
     const sortOrder = Number(data.sort_order ?? 0);
     const isActive = data.is_active !== undefined ? (data.is_active ? 1 : 0) : 1;
     if (!memberName) {
@@ -284,11 +291,15 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
       res.status(400).json({ error: 'Text fields are too long.' });
       return;
     }
+    if (profileUrl.length > 512) {
+      res.status(400).json({ error: 'Profile URL is too long.' });
+      return;
+    }
     const up = await pool.query(
       `UPDATE team_intro_members
-       SET member_name = $1, member_role = $2, alt_text = $3, sort_order = $4, is_active = $5
-       WHERE id = $6`,
-      [memberName, memberRole, altText, sortOrder, isActive, id]
+       SET member_name = $1, member_role = $2, alt_text = $3, profile_url = $4, sort_order = $5, is_active = $6
+       WHERE id = $7`,
+      [memberName, memberRole, altText, profileUrl, sortOrder, isActive, id]
     );
     if (up.rowCount === 0) {
       res.status(404).json({ error: 'Team member not found.' });

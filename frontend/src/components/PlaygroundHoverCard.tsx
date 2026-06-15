@@ -2,7 +2,7 @@ import { useCallback, useRef, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 type PlaygroundHoverCardProps = {
-  to: string;
+  to?: string;
   title: string;
   categories?: string;
   mediaType?: string;
@@ -50,7 +50,51 @@ export function PlaygroundHoverCard({
     media.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
   }, []);
 
-  const cardClass = `works-card is-visible reveal${className ? ` ${className}` : ''}`;
+  const cardClass = `works-card is-visible reveal${className ? ` ${className}` : ''}${!to ? ' is-not-linked' : ''}`;
+
+  const inner = (
+    <div ref={mediaRef} className="works-card-media" onMouseMove={onMove}>
+      {isVideo ? (
+        <video className="works-card-poster" muted playsInline preload="metadata" aria-hidden>
+          <source src={mediaUrl} type="video/mp4" />
+        </video>
+      ) : (
+        <img className="works-card-poster" src={mediaUrl} alt="" loading="lazy" decoding="async" />
+      )}
+      <div className="works-card-dim" aria-hidden />
+      <div className="works-card-hover-window" aria-hidden>
+        {isVideo ? (
+          <video ref={hoverVideoRef} className="works-card-hover-video" muted playsInline loop preload="metadata">
+            <source src={mediaUrl} type="video/mp4" />
+          </video>
+        ) : (
+          <img className="works-card-hover-still" src={mediaUrl} alt="" />
+        )}
+        <div className="works-card-window-copy">
+          <span className="works-card-window-title">{title}</span>
+          {categories ? <span className="works-card-window-cats">{categories}</span> : null}
+        </div>
+      </div>
+      <span className="works-card-cursor-label">{title}</span>
+      <div className="works-card-caption">
+        <h2 className="works-card-title">{title}</h2>
+        {categories ? <p className="works-card-categories">{categories}</p> : null}
+      </div>
+    </div>
+  );
+
+  if (!to) {
+    return (
+      <div
+        className={cardClass}
+        {...(dataIndustry ? { 'data-industry': dataIndustry } : {})}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        {inner}
+      </div>
+    );
+  }
 
   return (
     <Link
@@ -60,34 +104,7 @@ export function PlaygroundHoverCard({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div ref={mediaRef} className="works-card-media" onMouseMove={onMove}>
-        {isVideo ? (
-          <video className="works-card-poster" muted playsInline preload="metadata" aria-hidden>
-            <source src={mediaUrl} type="video/mp4" />
-          </video>
-        ) : (
-          <img className="works-card-poster" src={mediaUrl} alt="" loading="lazy" decoding="async" />
-        )}
-        <div className="works-card-dim" aria-hidden />
-        <div className="works-card-hover-window" aria-hidden>
-          {isVideo ? (
-            <video ref={hoverVideoRef} className="works-card-hover-video" muted playsInline loop preload="metadata">
-              <source src={mediaUrl} type="video/mp4" />
-            </video>
-          ) : (
-            <img className="works-card-hover-still" src={mediaUrl} alt="" />
-          )}
-          <div className="works-card-window-copy">
-            <span className="works-card-window-title">{title}</span>
-            {categories ? <span className="works-card-window-cats">{categories}</span> : null}
-          </div>
-        </div>
-        <span className="works-card-cursor-label">{title}</span>
-        <div className="works-card-caption">
-          <h2 className="works-card-title">{title}</h2>
-          {categories ? <p className="works-card-categories">{categories}</p> : null}
-        </div>
-      </div>
+      {inner}
     </Link>
   );
 }

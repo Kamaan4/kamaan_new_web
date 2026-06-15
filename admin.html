@@ -636,7 +636,7 @@
         </div>
 
         <div class="admin-form-card" style="max-width:720px;margin-bottom:24px;">
-          <h3>Add team member photo</h3>
+          <h3>Add team member</h3>
           <form class="admin-form-stack" id="team-intro-member-form" enctype="multipart/form-data">
             <label>
               Member name
@@ -647,11 +647,15 @@
               <input type="text" name="member_role" />
             </label>
             <label>
+              Profile URL (optional — leave blank to make card non-clickable)
+              <input type="text" name="profile_url" placeholder="/team/aubi or https://…" />
+            </label>
+            <label>
               Image alt text (optional)
               <input type="text" name="alt_text" />
             </label>
             <label>
-              Sort order
+              Sort order <span style="opacity:0.6;font-size:12px;">(0 = first)</span>
               <input type="number" name="sort_order" min="0" value="0" />
             </label>
             <label>
@@ -671,6 +675,7 @@
                 <th>Photo</th>
                 <th>Name</th>
                 <th>Role</th>
+                <th>Profile URL</th>
                 <th>Order</th>
                 <th>Status</th>
                 <th class="admin-table-actions">Actions</th>

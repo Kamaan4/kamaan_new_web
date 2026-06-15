@@ -420,8 +420,11 @@
     var i;
     for (i = 0; i < items.length; i++) {
       var it = items[i];
+      var isFirst = i === 0;
+      var isLast = i === items.length - 1;
       var tr = document.createElement('tr');
       var statusLabel = Number(it.is_active) === 0 ? 'Hidden' : 'Visible';
+      var profileDisplay = it.profile_url ? '<a href="' + escapeAttr(it.profile_url) + '" target="_blank" rel="noopener" style="word-break:break-all;">' + escapeHtml(truncate(it.profile_url, 40)) + '</a>' : '<span style="opacity:0.4;">—</span>';
       tr.innerHTML =
         '<td><img src="' +
         escapeAttr(it.image_url || '') +
@@ -431,7 +434,10 @@
         '</td><td>' +
         escapeHtml(truncate(it.member_role || '', 50)) +
         '</td><td>' +
-        escapeHtml(String(it.sort_order || 0)) +
+        profileDisplay +
+        '</td><td style="white-space:nowrap;">' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-member-up" data-member-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
+        ' <button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-member-down" data-member-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button>' +
         '</td><td>' +
         escapeHtml(statusLabel) +
         '</td><td class="admin-table-actions">' +
@@ -1140,16 +1146,15 @@
       if (!nextName) return;
       var nextRole = window.prompt('Member role', foundMember.member_role || '');
       if (nextRole === null) return;
-      var nextOrderRaw = window.prompt('Sort order', String(foundMember.sort_order || 0));
-      if (nextOrderRaw === null) return;
-      var nextOrder = parseInt(nextOrderRaw, 10);
-      if (!isFinite(nextOrder)) nextOrder = 0;
+      var nextUrl = window.prompt('Profile URL (leave blank to make card non-clickable)', foundMember.profile_url || '');
+      if (nextUrl === null) return;
       var payload = {
         id: Number(foundMember.id),
         member_name: nextName,
         member_role: String(nextRole || '').trim(),
+        profile_url: String(nextUrl || '').trim(),
         alt_text: foundMember.alt_text || '',
-        sort_order: nextOrder,
+        sort_order: foundMember.sort_order || 0,
         is_active: Number(foundMember.is_active) === 0 ? 0 : 1,
       };
       fetch(TEAM_INTRO_API_URL, {
@@ -1252,6 +1257,38 @@
       openModal(modalReview);
     }
 
+    btn = e.target.closest('[data-action="move-team-member-up"],[data-action="move-team-member-down"]');
+    if (btn) {
+      var moveId = btn.getAttribute('data-member-id');
+      var moveDir = btn.getAttribute('data-action') === 'move-team-member-up' ? -1 : 1;
+      var members = Array.isArray(teamIntroState.members) ? teamIntroState.members : [];
+      var moveIdx = -1;
+      var i;
+      for (i = 0; i < members.length; i++) {
+        if (String(members[i].id) === String(moveId)) { moveIdx = i; break; }
+      }
+      var swapIdx = moveIdx + moveDir;
+      if (moveIdx < 0 || swapIdx < 0 || swapIdx >= members.length) return;
+      var mA = members[moveIdx];
+      var mB = members[swapIdx];
+      var orderA = Number(mA.sort_order) || 0;
+      var orderB = Number(mB.sort_order) || 0;
+      if (orderA === orderB) { orderA = moveIdx; orderB = swapIdx; }
+      Promise.all([
+        fetch(TEAM_INTRO_API_URL, {
+          method: 'PUT', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(mA.id), member_name: mA.member_name || '', member_role: mA.member_role || '', profile_url: mA.profile_url || '', alt_text: mA.alt_text || '', sort_order: orderB, is_active: Number(mA.is_active) === 0 ? 0 : 1 }),
+        }),
+        fetch(TEAM_INTRO_API_URL, {
+          method: 'PUT', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(mB.id), member_name: mB.member_name || '', member_role: mB.member_role || '', profile_url: mB.profile_url || '', alt_text: mB.alt_text || '', sort_order: orderA, is_active: Number(mB.is_active) === 0 ? 0 : 1 }),
+        }),
+      ]).then(function () { loadTeamIntroFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+    }
+
     btn = e.target.closest('[data-action="toggle-team-member"]');
     if (btn) {
       var memberId = btn.getAttribute('data-member-id');
@@ -1273,6 +1310,7 @@
           id: Number(found.id),
           member_name: found.member_name || '',
           member_role: found.member_role || '',
+          profile_url: found.profile_url || '',
           alt_text: found.alt_text || '',
           sort_order: Number(found.sort_order) || 0,
           is_active: Number(found.is_active) === 0 ? 1 : 0,
