@@ -52,6 +52,9 @@
   var teamIntroTbody = document.getElementById('team-intro-tbody');
   var teamPageMemberForm = document.getElementById('team-page-member-form');
   var teamPageTbody = document.getElementById('team-page-tbody');
+  var teamPageEditWrap = document.getElementById('team-page-edit-wrap');
+  var teamPageEditForm = document.getElementById('team-page-edit-form');
+  var teamPageEditCancel = document.getElementById('team-page-edit-cancel');
   var footerThemeForm = document.getElementById('footer-theme-form');
 
   var pendingDeleteReviewId = null;
@@ -1093,7 +1096,6 @@
     teamPageMemberForm.addEventListener('submit', function (e) {
       e.preventDefault();
       var fd = new FormData(teamPageMemberForm);
-      fd.append('action', 'member');
       fetch(TEAM_PAGE_API_URL, { method: 'POST', credentials: 'same-origin', body: fd })
         .then(function (res) {
           if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not upload member.'); });
@@ -1104,6 +1106,31 @@
           loadTeamPageFromApi();
         })
         .catch(function (err) { alert(err.message || 'Could not upload member.'); });
+    });
+  }
+
+  if (teamPageEditForm) {
+    teamPageEditForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(teamPageEditForm);
+      fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: fd })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not save changes.'); });
+          return res.json();
+        })
+        .then(function () {
+          if (teamPageEditWrap) teamPageEditWrap.classList.add('is-hidden');
+          teamPageEditForm.reset();
+          loadTeamPageFromApi();
+        })
+        .catch(function (err) { alert(err.message || 'Could not save changes.'); });
+    });
+  }
+
+  if (teamPageEditCancel) {
+    teamPageEditCancel.addEventListener('click', function () {
+      if (teamPageEditWrap) teamPageEditWrap.classList.add('is-hidden');
+      if (teamPageEditForm) teamPageEditForm.reset();
     });
   }
 
@@ -1440,10 +1467,8 @@
       var tpOrdB = Number(tpB.sort_order) || 0;
       if (tpOrdA === tpOrdB) { tpOrdA = tpIdx; tpOrdB = tpSwap; }
       Promise.all([
-        fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: Number(tpA.id), member_name: tpA.member_name || '', member_role: tpA.member_role || '', alt_text: tpA.alt_text || '', sort_order: tpOrdB, is_active: Number(tpA.is_active) !== 0 }) }),
-        fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: Number(tpB.id), member_name: tpB.member_name || '', member_role: tpB.member_role || '', alt_text: tpB.alt_text || '', sort_order: tpOrdA, is_active: Number(tpB.is_active) !== 0 }) }),
+        (function () { var fdA = new FormData(); fdA.append('id', String(tpA.id)); fdA.append('member_name', tpA.member_name || ''); fdA.append('member_role', tpA.member_role || ''); fdA.append('alt_text', tpA.alt_text || ''); fdA.append('sort_order', String(tpOrdB)); fdA.append('is_active', Number(tpA.is_active) !== 0 ? 'true' : 'false'); return fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: fdA }); }()),
+        (function () { var fdB = new FormData(); fdB.append('id', String(tpB.id)); fdB.append('member_name', tpB.member_name || ''); fdB.append('member_role', tpB.member_role || ''); fdB.append('alt_text', tpB.alt_text || ''); fdB.append('sort_order', String(tpOrdA)); fdB.append('is_active', Number(tpB.is_active) !== 0 ? 'true' : 'false'); return fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: fdB }); }()),
       ]).then(function () { loadTeamPageFromApi(); })
         .catch(function (err) { alert(err.message || 'Could not reorder.'); });
     }
@@ -1457,21 +1482,15 @@
         if (String(tpMembersList[tpei].id) === String(tpEditId)) { tpFound = tpMembersList[tpei]; break; }
       }
       if (!tpFound) return;
-      var tpName = window.prompt('Name', tpFound.member_name || '');
-      if (tpName === null) return;
-      tpName = tpName.trim();
-      if (!tpName) return;
-      var tpRole = window.prompt('Role / title', tpFound.member_role || '');
-      if (tpRole === null) return;
-      fetch(TEAM_PAGE_API_URL, {
-        method: 'PUT', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: Number(tpFound.id), member_name: tpName, member_role: String(tpRole || '').trim(), alt_text: tpFound.alt_text || '', sort_order: Number(tpFound.sort_order) || 0, is_active: Number(tpFound.is_active) !== 0 }),
-      }).then(function (res) {
-        if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Update failed.'); });
-        return res.json();
-      }).then(function () { loadTeamPageFromApi(); })
-        .catch(function (err) { alert(err.message || 'Could not update member.'); });
+      document.getElementById('team-page-edit-id').value = String(tpFound.id);
+      document.getElementById('team-page-edit-sort').value = String(tpFound.sort_order || 0);
+      document.getElementById('team-page-edit-active').value = Number(tpFound.is_active) !== 0 ? 'true' : 'false';
+      document.getElementById('team-page-edit-name').value = tpFound.member_name || '';
+      document.getElementById('team-page-edit-role').value = tpFound.member_role || '';
+      document.getElementById('team-page-edit-alt').value = tpFound.alt_text || '';
+      document.getElementById('team-page-edit-image').value = '';
+      if (teamPageEditWrap) teamPageEditWrap.classList.remove('is-hidden');
+      if (teamPageEditWrap) teamPageEditWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     btn = e.target.closest('[data-action="toggle-team-page-member"]');
@@ -1483,15 +1502,19 @@
         if (String(tpToggleList[tpti].id) === String(tpToggleId)) { tpToggleFound = tpToggleList[tpti]; break; }
       }
       if (!tpToggleFound) return;
-      fetch(TEAM_PAGE_API_URL, {
-        method: 'PUT', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: Number(tpToggleFound.id), member_name: tpToggleFound.member_name || '', member_role: tpToggleFound.member_role || '', alt_text: tpToggleFound.alt_text || '', sort_order: Number(tpToggleFound.sort_order) || 0, is_active: Number(tpToggleFound.is_active) === 0 }),
-      }).then(function (res) {
-        if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Update failed.'); });
-        return res.json();
-      }).then(function () { loadTeamPageFromApi(); })
-        .catch(function (err) { alert(err.message || 'Could not update member.'); });
+      var tpToggleFd = new FormData();
+      tpToggleFd.append('id', String(tpToggleFound.id));
+      tpToggleFd.append('member_name', tpToggleFound.member_name || '');
+      tpToggleFd.append('member_role', tpToggleFound.member_role || '');
+      tpToggleFd.append('alt_text', tpToggleFound.alt_text || '');
+      tpToggleFd.append('sort_order', String(tpToggleFound.sort_order || 0));
+      tpToggleFd.append('is_active', Number(tpToggleFound.is_active) === 0 ? 'true' : 'false');
+      fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: tpToggleFd })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Update failed.'); });
+          return res.json();
+        }).then(function () { loadTeamPageFromApi(); })
+          .catch(function (err) { alert(err.message || 'Could not update member.'); });
     }
 
     btn = e.target.closest('[data-action="delete-team-page-member"]');
