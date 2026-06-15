@@ -15,11 +15,23 @@ import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
 
 const AdminLanding = lazy(() => import('@/pages/AdminLanding'));
+// Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
+const WhiteLabelPage = lazy(() =>
+  import('@/pages/white-label/WhiteLabelPage').then((m) => ({ default: m.WhiteLabelPage })),
+);
 
 export default function App() {
   return (
     <Routes>
       <Route path="/booking" element={<BookingPage />} />
+      <Route
+        path="/white-label"
+        element={
+          <Suspense fallback={null}>
+            <WhiteLabelPage />
+          </Suspense>
+        }
+      />
       <Route path="/case-study" element={<LegacyCaseStudyQueryRedirect />} />
       <Route path="/case-study/:slug" element={<CaseStudyPage />} />
       <Route
