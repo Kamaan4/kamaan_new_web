@@ -154,8 +154,8 @@ async function loadTeamPayload() {
   );
   const settings = normalizeTeamSettings(settingsRes.rows[0]);
   const membersRes = await pool.query(
-    `SELECT id, image_url, alt_text, member_name, member_role, profile_url, sort_order
-     FROM team_intro_members WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`
+    `SELECT id, image_url, alt_text, member_name, member_role, profile_url, sort_order, is_active
+     FROM team_intro_members ORDER BY sort_order ASC, id ASC`
   );
   const members = membersRes.rows.map((m) => ({
     ...m,
@@ -347,8 +347,8 @@ async function teamPageHandler(req: Request, res: Response): Promise<void> {
   if (req.method === 'GET') {
     try {
       const { rows } = await pool.query(
-        `SELECT id, image_url, alt_text, member_name, member_role, sort_order
-         FROM team_page_members WHERE is_active = TRUE ORDER BY sort_order ASC, id ASC`
+        `SELECT id, image_url, alt_text, member_name, member_role, sort_order, is_active
+         FROM team_page_members ORDER BY sort_order ASC, id ASC`
       );
       res.json({ members: rows.map((m) => ({ ...m, id: String(m.id), sort_order: Number(m.sort_order) })) });
     } catch {

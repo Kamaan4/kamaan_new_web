@@ -69,11 +69,6 @@
   var FOOTER_THEME_API_URL = './api/footer-theme.php';
   var ADMIN_AUTH_API_URL = './api/admin-auth.php';
 
-  var videoForm = document.getElementById('video-upload-form');
-  var videoProgress = document.getElementById('video-progress');
-  var videoProgressFill = document.getElementById('video-progress-fill');
-  var videoProgressPct = document.getElementById('video-progress-pct');
-
   var modalBlog = document.getElementById('modal-delete-blog');
   var modalReview = document.getElementById('modal-delete-review');
 
@@ -1115,11 +1110,18 @@
   if (footerThemeForm) {
     footerThemeForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var fd = new FormData(footerThemeForm);
+      var params = new URLSearchParams({
+        gradient_start: footerThemeForm.elements.gradient_start.value,
+        gradient_end: footerThemeForm.elements.gradient_end.value,
+        glow_color: footerThemeForm.elements.glow_color.value,
+        surface_color: footerThemeForm.elements.surface_color.value,
+        text_color: footerThemeForm.elements.text_color.value,
+      });
       fetch(FOOTER_THEME_API_URL, {
         method: 'POST',
         credentials: 'same-origin',
-        body: fd,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
       })
         .then(function (res) {
           if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not save footer theme.'); });
@@ -1280,11 +1282,6 @@
       });
     });
   }
-
-  document.getElementById('seo-form') &&
-    document.getElementById('seo-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-    });
 
   function openModal(el) {
     if (!el) return;
@@ -1595,29 +1592,6 @@
       if (e.target === m) closeModal(m.id);
     });
   });
-
-  if (videoForm && videoProgress && videoProgressFill && videoProgressPct) {
-    videoForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      videoProgress.classList.remove('is-hidden');
-      var p = 0;
-      var t = setInterval(function () {
-        p += Math.random() * 18 + 5;
-        if (p >= 100) {
-          p = 100;
-          clearInterval(t);
-          setTimeout(function () {
-            videoProgress.classList.add('is-hidden');
-            videoProgressFill.style.width = '0%';
-            videoProgressPct.textContent = '0%';
-            videoForm.reset();
-          }, 400);
-        }
-        videoProgressFill.style.width = p + '%';
-        videoProgressPct.textContent = Math.round(p) + '%';
-      }, 200);
-    });
-  }
 
   // Initial panel state: only blogs visible
   activateTab('blogs');

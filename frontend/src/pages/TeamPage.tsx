@@ -12,6 +12,7 @@ type TeamPageMember = {
   alt_text?: string;
   member_name: string;
   member_role?: string;
+  is_active?: boolean | number;
 };
 
 type TeamPagePayload = {
@@ -46,7 +47,11 @@ export function TeamPage() {
 
   const members = useMemo(() => {
     const rows = Array.isArray(data?.members) ? data.members : [];
-    const active = rows.filter((m) => String(m.image_url || '').trim() && String(m.member_name || '').trim());
+    const active = rows.filter(
+      (m) => m.is_active !== false && m.is_active !== 0
+        && String(m.image_url || '').trim()
+        && String(m.member_name || '').trim()
+    );
     return active.length ? active : FALLBACK_MEMBERS;
   }, [data]);
 
