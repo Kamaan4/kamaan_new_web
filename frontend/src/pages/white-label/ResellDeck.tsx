@@ -104,7 +104,7 @@ export function ResellDeck({ items }: { items: readonly Item[] }) {
       <div className="wl-section-head">
         <p className="wl-eyebrow wl-eyebrow-dark">What you can resell</p>
         <h2 className="wl-h2">Four areas, one team behind you</h2>
-        <p className="wl-section-lead">Scroll — we deal you the full hand.</p>
+        <p className="wl-section-lead">Scroll. We deal you the full hand.</p>
       </div>
 
       <div ref={deckRef} className="wl-deck">

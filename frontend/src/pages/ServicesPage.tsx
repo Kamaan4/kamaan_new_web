@@ -19,7 +19,7 @@ export function ServicesPage() {
   return (
     <>
       <Helmet>
-        <title>Services — Kamaan | Brand, Web & Pitch Decks</title>
+        <title>Services · Kamaan | Brand, Web & Pitch Decks</title>
       </Helmet>
       <div dangerouslySetInnerHTML={{ __html: servicesMainHtml }} />
     </>

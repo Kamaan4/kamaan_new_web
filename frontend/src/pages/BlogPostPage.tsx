@@ -66,7 +66,7 @@ export function BlogPostPage() {
   return (
     <>
       <Helmet>
-        <title>{post ? `${post.meta_title || post.title || 'Blog'} — Kamaan` : 'Blog — Kamaan'}</title>
+        <title>{post ? `${post.meta_title || post.title || 'Blog'} · Kamaan` : 'Blog · Kamaan'}</title>
         {post ? <meta name="description" content={post.meta_excerpt || post.meta_title || post.title || ''} /> : null}
       </Helmet>
       <div

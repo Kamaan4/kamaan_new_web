@@ -56,7 +56,7 @@ const COMMITMENTS = [
   'A signed NDA on every engagement',
   'Every deliverable shipped fully unbranded',
   'We never contact or market to your client',
-  'You own the relationship — always',
+  'You own the relationship, always',
 ];
 
 export function PromiseWall() {

@@ -11,14 +11,14 @@ const showcases = [
   {
     label: '/ Client Work',
     title: 'Helvetic Padel Series',
-    desc: 'Operations and business strategy for Switzerland\'s largest padel league — 500+ players, multi-city league management, sponsor pipeline.',
+    desc: 'Operations and business strategy for Switzerland\'s largest padel league: 500+ players, multi-city league management, sponsor pipeline.',
     tag: 'Switzerland · Sports',
     img: tmAsset('/images/Helvetic logo (1).png'),
   },
   {
     label: '/ Self Funded Startup',
     title: 'Dentaria',
-    desc: 'Full-scale operations and growth strategy for a premium dental brand — systems, patient experience design, and scaling infrastructure.',
+    desc: 'Full-scale operations and growth strategy for a premium dental brand: systems, patient experience design, and scaling infrastructure.',
     tag: 'Pakistan · Healthcare',
     img: tmAsset('/images/Dentaria Logo-18 (1).png'),
   },
