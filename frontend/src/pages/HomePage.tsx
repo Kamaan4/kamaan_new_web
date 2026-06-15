@@ -212,7 +212,7 @@ function TrustedFounderFanVideo({ file, title }: { file: string; title: string }
       loop
       playsInline
       autoPlay
-      preload="auto"
+      preload="metadata"
       title={title}
     >
       <source src={mediaFileUrl(file)} type="video/mp4" />
@@ -522,7 +522,7 @@ export function HomePage() {
       <section className="scroll-video-section">
         <div className="scroll-video-sticky">
           <div className="scroll-video-shell">
-            <video id="scroll-video" className="scroll-video-media" muted playsInline preload="auto">
+            <video id="scroll-video" className="scroll-video-media" muted playsInline preload="metadata">
               <source src="/media/showreel-120fps.mp4" type="video/mp4" />
             </video>
             <div className="scroll-video-overlay">

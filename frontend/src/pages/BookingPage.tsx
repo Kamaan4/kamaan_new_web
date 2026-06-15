@@ -1,3 +1,4 @@
+import '../../../css/booking.css';
 import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
 import { BOOKING_URL, BOOKING_EMBED_URL } from '@/lib/booking';

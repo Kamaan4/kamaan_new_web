@@ -3,7 +3,6 @@ import { useLayoutEffect, useRef } from 'react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { useFooterTheme } from '@/hooks/useFooterTheme';
-import { initKamaanMainPage } from '@/motion/kamaanMainPage';
 import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
 
 function shouldSkipKamaanMain(pathname: string) {
@@ -12,7 +11,7 @@ function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/team/founder')) return true;
   if (pathname.startsWith('/admin')) return true;
   if (pathname.startsWith('/blog')) return true;
-  if (pathname.startsWith('/white-label')) return true; // has its own GSAP scroll setup
+  if (pathname.startsWith('/white-label')) return true;
   if (/^\/services\/[^/]+\/[^/]+$/.test(pathname)) return true;
   return false;
 }
@@ -22,11 +21,6 @@ export function RootLayout() {
   useFooterTheme();
   const disposeMainRef = useRef<(() => void) | null>(null);
 
-  /**
-   * Run teardown + scroll reset + init in one layout phase so we never paint a new route while the
-   * previous Lenis instance is still alive (useEffect cleanup runs too late — IO never sees .reveal
-   * in view and content stays opacity:0 until a full reload).
-   */
   useLayoutEffect(() => {
     purgeSpaScrollSurface();
     disposeMainRef.current?.();
@@ -42,10 +36,15 @@ export function RootLayout() {
       };
     }
 
-    const dispose = initKamaanMainPage();
-    disposeMainRef.current = dispose;
+    let cancelled = false;
+    import('@/motion/kamaanMainPage').then(({ initKamaanMainPage }) => {
+      if (cancelled) return;
+      const dispose = initKamaanMainPage();
+      disposeMainRef.current = dispose;
+    });
 
     return () => {
+      cancelled = true;
       disposeMainRef.current?.();
       disposeMainRef.current = null;
       document.documentElement.removeAttribute('data-kamaan-route');

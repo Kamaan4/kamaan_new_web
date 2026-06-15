@@ -1,3 +1,5 @@
+import '../../../css/blog.css';
+import '../../../css/blog-post.css';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useParams } from 'react';
