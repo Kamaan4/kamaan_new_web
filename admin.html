@@ -181,6 +181,28 @@
                 <tbody id="blog-blocks-tbody"></tbody>
               </table>
             </div>
+            <div class="admin-form-card is-hidden" id="block-edit-wrap" style="margin-top:16px;border:2px solid var(--admin-accent,#2563eb);">
+              <h3>Edit media block</h3>
+              <form class="admin-form-stack" id="block-edit-form">
+                <input type="hidden" id="block-edit-id" />
+                <label>Media type
+                  <select id="block-edit-media-type">
+                    <option value="image">Image</option>
+                    <option value="video">Video</option>
+                  </select>
+                </label>
+                <label>Layout type
+                  <select id="block-edit-layout-type">
+                    <option value="short">Short</option>
+                    <option value="long">Long</option>
+                  </select>
+                </label>
+                <label>Caption <input type="text" id="block-edit-caption" /></label>
+                <label>Sort order <input type="number" id="block-edit-sort-order" value="0" /></label>
+                <button type="submit" class="admin-btn-primary">Save changes</button>
+                <button type="button" class="admin-btn-secondary" id="block-edit-cancel">Cancel</button>
+              </form>
+            </div>
           </div>
 
           <div id="case-template-editor" class="admin-form-card is-hidden" style="margin-top:20px;max-width:860px;">
@@ -697,7 +719,7 @@
   <!-- Delete confirmation modals -->
   <div class="admin-modal" id="modal-delete-blog" role="dialog" aria-modal="true" aria-labelledby="modal-blog-title">
     <div class="admin-modal-box">
-      <p id="modal-blog-title">Delete this blog post?</p>
+      <p id="modal-blog-title">Delete this work project?</p>
       <div class="admin-modal-actions">
         <button type="button" class="admin-confirm" data-close="modal-delete-blog">Delete</button>
         <button type="button" class="admin-cancel" data-close="modal-delete-blog">Cancel</button>
