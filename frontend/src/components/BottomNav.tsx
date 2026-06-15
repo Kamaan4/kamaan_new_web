@@ -13,6 +13,9 @@ export function BottomNav() {
           <Link to="/services">Services</Link>
         </li>
         <li>
+          <Link to="/white-label">White Label</Link>
+        </li>
+        <li>
           <Link to="/team">Team</Link>
         </li>
         <li>

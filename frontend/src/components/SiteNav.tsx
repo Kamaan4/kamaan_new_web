@@ -61,6 +61,15 @@ export function SiteNav() {
           </li>
           <li>
             <Link
+              to="/white-label"
+              aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}
+              onClick={close}
+            >
+              White Label
+            </Link>
+          </li>
+          <li>
+            <Link
               to="/team"
               aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
               onClick={close}
@@ -103,6 +112,11 @@ export function SiteNav() {
           </li>
           <li>
             <Link to="/services">Services</Link>
+          </li>
+          <li>
+            <Link to="/white-label" aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}>
+              White Label
+            </Link>
           </li>
           <li>
             <Link to="/team" aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}>
