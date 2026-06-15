@@ -74,6 +74,9 @@
 
   var modalBlog = document.getElementById('modal-delete-blog');
   var modalReview = document.getElementById('modal-delete-review');
+  var blockEditWrap = document.getElementById('block-edit-wrap');
+  var blockEditForm = document.getElementById('block-edit-form');
+  var blockEditCancel = document.getElementById('block-edit-cancel');
 
   function showDashboard(username) {
     if (welcomeName) welcomeName.textContent = username || 'Admin';
@@ -197,17 +200,20 @@
 
   function renderWorksProjectsList() {
     if (!blogList) return;
-    var items = Array.isArray(worksProjectsState) ? worksProjectsState : [];
+    var allItems = Array.isArray(worksProjectsState) ? worksProjectsState : [];
     var searchEl = document.getElementById('blog-search');
     var needle = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    var filteredItems = needle
+      ? allItems.filter(function (it) {
+          return (it.title + ' ' + it.slug + ' ' + (it.industry || '') + ' ' + (it.categories || '')).toLowerCase().indexOf(needle) !== -1;
+        })
+      : allItems;
     blogList.innerHTML = '';
-    var shown = 0;
     var i;
-    for (i = 0; i < items.length; i++) {
-      var it = items[i];
-      var textBag = (it.title + ' ' + it.slug + ' ' + it.industry + ' ' + it.categories).toLowerCase();
-      if (needle && textBag.indexOf(needle) === -1) continue;
-      shown += 1;
+    for (i = 0; i < filteredItems.length; i++) {
+      var it = filteredItems[i];
+      var isFirst = i === 0;
+      var isLast = i === filteredItems.length - 1;
       var mediaPreview = it.main_media_type === 'video'
         ? '<video src="' + escapeAttr(it.main_media_url || '') + '" muted playsinline preload="metadata" style="width:120px;height:80px;object-fit:cover;border-radius:4px;background:#000;"></video>'
         : '<img src="' + escapeAttr(it.main_media_url || '') + '" alt="" width="120" height="80" style="object-fit:cover;border-radius:4px;background:#000;" />';
@@ -222,13 +228,15 @@
         '<p class="admin-blog-excerpt">' + escapeHtml(truncate(it.summary || '', 140)) + '</p>' +
         '</div>' +
         '<div class="admin-blog-actions">' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-works-up" data-project-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button> ' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-works-down" data-project-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button> ' +
         '<button type="button" class="admin-btn-edit" data-action="edit-blog" data-project-id="' + escapeAttr(it.id) + '">Edit</button>' +
         '<button type="button" class="admin-btn-edit" data-action="template-blog" data-project-id="' + escapeAttr(it.id) + '">Template</button>' +
         '<button type="button" class="admin-btn-danger" data-action="delete-blog" data-project-id="' + escapeAttr(it.id) + '">Delete</button>' +
         '</div>';
       blogList.appendChild(node);
     }
-    if (!shown) {
+    if (!filteredItems.length) {
       blogList.innerHTML = '<p class="admin-placeholder">No projects found.</p>';
     }
   }
@@ -1134,6 +1142,41 @@
     });
   }
 
+  if (blockEditForm) {
+    blockEditForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var bid = document.getElementById('block-edit-id').value;
+      var mediaType = document.getElementById('block-edit-media-type').value;
+      var layoutType = document.getElementById('block-edit-layout-type').value;
+      var caption = document.getElementById('block-edit-caption').value;
+      var sortOrder = parseInt(document.getElementById('block-edit-sort-order').value, 10);
+      if (!isFinite(sortOrder)) sortOrder = 0;
+      fetch(WORKS_PROJECTS_API_URL, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update-block', id: Number(bid), media_type: mediaType, layout_type: layoutType, caption: caption, sort_order: sortOrder }),
+      })
+        .then(function (res) {
+          return res.json().then(function (j) {
+            if (!res.ok) throw new Error((j && j.error) || 'Update failed.');
+            return j;
+          });
+        })
+        .then(function () {
+          if (blockEditWrap) blockEditWrap.classList.add('is-hidden');
+          if (activeWorksProjectId) openBlogTemplateEditor(activeWorksProjectId);
+        })
+        .catch(function (err) { alert(err.message || 'Could not update media block.'); });
+    });
+  }
+
+  if (blockEditCancel) {
+    blockEditCancel.addEventListener('click', function () {
+      if (blockEditWrap) blockEditWrap.classList.add('is-hidden');
+    });
+  }
+
   if (footerThemeForm) {
     footerThemeForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1530,51 +1573,43 @@
           .catch(function (err) { alert(err.message || 'Could not delete member.'); });
     }
 
+    btn = e.target.closest('[data-action="move-works-up"],[data-action="move-works-down"]');
+    if (btn) {
+      var wMoveId = btn.getAttribute('data-project-id');
+      var wDir = btn.getAttribute('data-action') === 'move-works-up' ? -1 : 1;
+      var wItems = Array.isArray(worksProjectsState) ? worksProjectsState : [];
+      var wIdx = -1;
+      var wi;
+      for (wi = 0; wi < wItems.length; wi++) {
+        if (String(wItems[wi].id) === String(wMoveId)) { wIdx = wi; break; }
+      }
+      var wSwap = wIdx + wDir;
+      if (wIdx < 0 || wSwap < 0 || wSwap >= wItems.length) return;
+      var wA = wItems[wIdx];
+      var wB = wItems[wSwap];
+      var wOrdA = Number(wA.sort_order) || wIdx;
+      var wOrdB = Number(wB.sort_order) || wSwap;
+      Promise.all([
+        fetch(WORKS_PROJECTS_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update-project', id: Number(wA.id), title: wA.title, slug: wA.slug, industry: wA.industry || '', categories: wA.categories || '', summary: wA.summary || '', sort_order: wOrdB, is_published: wA.is_published }) }),
+        fetch(WORKS_PROJECTS_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update-project', id: Number(wB.id), title: wB.title, slug: wB.slug, industry: wB.industry || '', categories: wB.categories || '', summary: wB.summary || '', sort_order: wOrdA, is_published: wB.is_published }) }),
+      ]).then(function () { loadWorksProjectsFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+      return;
+    }
+
     btn = e.target.closest('[data-action="edit-blog-block"]');
     if (btn) {
       var ebId = btn.getAttribute('data-block-id');
       if (!ebId) return;
-      var curType = btn.getAttribute('data-media-type') || 'image';
-      var curLayout = btn.getAttribute('data-layout') || 'short';
-      var curCaption = btn.getAttribute('data-caption') || '';
-      var curOrder = btn.getAttribute('data-sort-order') || '0';
-      var nextType = window.prompt('Media type (image/video):', curType);
-      if (nextType === null) return;
-      nextType = String(nextType).trim().toLowerCase() === 'video' ? 'video' : 'image';
-      var nextLayout = window.prompt('Layout type (long/short):', curLayout);
-      if (nextLayout === null) return;
-      nextLayout = String(nextLayout).trim().toLowerCase() === 'long' ? 'long' : 'short';
-      var nextCaption = window.prompt('Caption:', curCaption);
-      if (nextCaption === null) return;
-      var nextOrderRaw = window.prompt('Sort order:', curOrder);
-      if (nextOrderRaw === null) return;
-      var nextOrder = parseInt(nextOrderRaw, 10);
-      if (!isFinite(nextOrder)) nextOrder = 0;
-      fetch(WORKS_PROJECTS_API_URL, {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update-block',
-          id: Number(ebId),
-          media_type: nextType,
-          layout_type: nextLayout,
-          caption: String(nextCaption || ''),
-          sort_order: nextOrder,
-        }),
-      })
-        .then(function (res) {
-          return res.json().then(function (j) {
-            if (!res.ok) throw new Error((j && j.error) || 'Update failed.');
-            return j;
-          });
-        })
-        .then(function () {
-          if (activeWorksProjectId) openBlogTemplateEditor(activeWorksProjectId);
-        })
-        .catch(function (err) {
-          alert(err.message || 'Could not update media block.');
-        });
+      document.getElementById('block-edit-id').value = ebId;
+      document.getElementById('block-edit-media-type').value = btn.getAttribute('data-media-type') || 'image';
+      document.getElementById('block-edit-layout-type').value = btn.getAttribute('data-layout') || 'short';
+      document.getElementById('block-edit-caption').value = btn.getAttribute('data-caption') || '';
+      document.getElementById('block-edit-sort-order').value = btn.getAttribute('data-sort-order') || '0';
+      if (blockEditWrap) blockEditWrap.classList.remove('is-hidden');
+      if (blockEditWrap) blockEditWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
