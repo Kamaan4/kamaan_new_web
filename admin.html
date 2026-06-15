@@ -616,6 +616,36 @@
           Manage the members shown on the public <strong>/team</strong> page. The first person in the list always links to <strong>/team/aubi</strong> — all others are display only (not clickable).
         </p>
 
+        <!-- Edit panel — shown when Edit is clicked -->
+        <div class="admin-form-card is-hidden" id="team-page-edit-wrap" style="max-width:720px;margin-bottom:24px;border:2px solid var(--admin-accent,#2563eb);">
+          <h3 style="margin-top:0;">Edit member</h3>
+          <form class="admin-form-stack" id="team-page-edit-form" enctype="multipart/form-data">
+            <input type="hidden" name="id" id="team-page-edit-id" />
+            <input type="hidden" name="sort_order" id="team-page-edit-sort" />
+            <input type="hidden" name="is_active" id="team-page-edit-active" />
+            <label>
+              Name <span style="color:#e55;">*</span>
+              <input type="text" name="member_name" id="team-page-edit-name" required />
+            </label>
+            <label>
+              Role / title
+              <input type="text" name="member_role" id="team-page-edit-role" />
+            </label>
+            <label>
+              Image alt text
+              <input type="text" name="alt_text" id="team-page-edit-alt" />
+            </label>
+            <label>
+              Replace photo <span style="opacity:0.6;font-size:12px;">(leave blank to keep current photo)</span>
+              <input type="file" name="image" id="team-page-edit-image" accept="image/jpeg,image/png,image/webp,image/gif" />
+            </label>
+            <div class="admin-form-actions">
+              <button type="submit" class="admin-btn-primary">Save changes</button>
+              <button type="button" class="admin-btn-secondary" id="team-page-edit-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+
         <div class="admin-form-card" style="max-width:720px;margin-bottom:24px;">
           <h3>Add team member</h3>
           <form class="admin-form-stack" id="team-page-member-form" enctype="multipart/form-data">
