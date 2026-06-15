@@ -54,7 +54,8 @@
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="reviews">Reviews</button>
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="video">Video Reviews</button>
         <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="trusted-founders">Trust by Founders</button>
-        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="team-intro">Team Intro</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="team-intro">Team Intro (Homepage)</button>
+        <button type="button" class="admin-tab" role="tab" aria-selected="false" data-tab="team-page">Team Page</button>
       </nav>
 
       <!-- Blog Management -->
@@ -682,6 +683,59 @@
               </tr>
             </thead>
             <tbody id="team-intro-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ── Team Page ─────────────────────────────────────── -->
+      <section class="admin-panel" id="panel-team-page" role="tabpanel" hidden>
+        <h2 class="admin-section-title">Team Page (/team)</h2>
+        <p class="admin-hint" style="margin:-12px 0 20px;">
+          Manage the members shown on the public <strong>/team</strong> page. The first person in the list always links to <strong>/team/aubi</strong> — all others are display only (not clickable).
+        </p>
+
+        <div class="admin-form-card" style="max-width:720px;margin-bottom:24px;">
+          <h3>Add team member</h3>
+          <form class="admin-form-stack" id="team-page-member-form" enctype="multipart/form-data">
+            <label>
+              Name <span style="color:#e55;">*</span>
+              <input type="text" name="member_name" required />
+            </label>
+            <label>
+              Role / title (optional)
+              <input type="text" name="member_role" placeholder="e.g. Founder · Operator · Builder" />
+            </label>
+            <label>
+              Image alt text (optional)
+              <input type="text" name="alt_text" />
+            </label>
+            <label>
+              Sort order <span style="opacity:0.6;font-size:12px;">(0 = first)</span>
+              <input type="number" name="sort_order" min="0" value="0" />
+            </label>
+            <label>
+              Photo <span style="color:#e55;">*</span>
+              <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required />
+            </label>
+            <div class="admin-form-actions">
+              <button type="submit" class="admin-btn-primary">Upload member</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Order</th>
+                <th>Status</th>
+                <th class="admin-table-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="team-page-tbody"></tbody>
           </table>
         </div>
       </section>

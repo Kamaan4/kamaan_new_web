@@ -51,6 +51,7 @@ export default function App() {
         <Route path="blog/post/:slug" element={<BlogPostPage />} />
         <Route path="contact" element={<ContactPage />} />
         <Route path="team" element={<TeamPage />} />
+        <Route path="team/aubi" element={<TeamMarketingPage />} />
         <Route path="team/founder" element={<TeamMarketingPage />} />
       </Route>
     </Routes>

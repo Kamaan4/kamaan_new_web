@@ -6,24 +6,28 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch } from '@/lib/api';
 import { tmAsset } from '@/pages/team-marketing/teamMarketingAssets';
 
-type TeamIntroMember = {
+type TeamPageMember = {
   id: string;
   image_url: string;
   alt_text?: string;
   member_name: string;
   member_role?: string;
-  profile_url?: string;
 };
 
-type TeamIntroPayload = {
-  members?: TeamIntroMember[];
+type TeamPagePayload = {
+  members?: TeamPageMember[];
 };
 
-const FOUNDER_FALLBACK = {
-  title: 'Aubi Khan',
-  role: 'Founder · Operator · Builder',
-  image: tmAsset('/images/hero-photo.png'),
-};
+const AUBI_HREF = '/team/aubi';
+
+const FALLBACK_MEMBERS: TeamPageMember[] = [
+  {
+    id: 'aubi',
+    image_url: tmAsset('/images/hero-photo.png'),
+    member_name: 'Aubi Khan',
+    member_role: 'Founder · Operator · Builder',
+  },
+];
 
 export function TeamPage() {
   usePurgeSpaScrollOnUnmount();
@@ -36,23 +40,14 @@ export function TeamPage() {
   }, []);
 
   const { data } = useQuery({
-    queryKey: ['team-intro'],
-    queryFn: () => apiFetch<TeamIntroPayload>('/api/team-intro.php'),
+    queryKey: ['team-page'],
+    queryFn: () => apiFetch<TeamPagePayload>('/api/team-page.php'),
   });
 
   const members = useMemo(() => {
     const rows = Array.isArray(data?.members) ? data.members : [];
     const active = rows.filter((m) => String(m.image_url || '').trim() && String(m.member_name || '').trim());
-    if (active.length) return active;
-    return [
-      {
-        id: 'founder',
-        image_url: FOUNDER_FALLBACK.image,
-        member_name: FOUNDER_FALLBACK.title,
-        member_role: FOUNDER_FALLBACK.role,
-        profile_url: '/team/founder',
-      },
-    ];
+    return active.length ? active : FALLBACK_MEMBERS;
   }, [data]);
 
   useEffect(() => {
@@ -78,16 +73,15 @@ export function TeamPage() {
           <p className="works-playground-section-label reveal">Meet the team</p>
 
           <div className="works-playground-grid">
-            {members.map((member) => {
+            {members.map((member, index) => {
               const name = String(member.member_name || '').trim();
               const image = String(member.image_url || '').trim();
               if (!name || !image) return null;
               const role = String(member.member_role || '').trim();
-              const href = String(member.profile_url || '').trim() || undefined;
               return (
                 <PlaygroundHoverCard
                   key={String(member.id)}
-                  to={href}
+                  to={index === 0 ? AUBI_HREF : undefined}
                   title={name}
                   categories={role || undefined}
                   mediaType="image"
