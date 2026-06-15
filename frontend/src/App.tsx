@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState, useCallback } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RootLayout } from '@/components/RootLayout';
 import { HomePage } from '@/pages/HomePage';
@@ -13,6 +13,7 @@ import { CaseStudyPage } from '@/pages/CaseStudyPage';
 import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
 import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
+import { Preloader, shouldShowPreloader } from '@/components/Preloader';
 
 const AdminLanding = lazy(() => import('@/pages/AdminLanding'));
 // Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
@@ -21,8 +22,13 @@ const WhiteLabelPage = lazy(() =>
 );
 
 export default function App() {
+  const [showPreloader, setShowPreloader] = useState(() => shouldShowPreloader());
+  const handlePreloaderDone = useCallback(() => setShowPreloader(false), []);
+
   return (
-    <Routes>
+    <>
+      {showPreloader && <Preloader onDone={handlePreloaderDone} />}
+      <Routes>
       <Route path="/booking" element={<BookingPage />} />
       <Route
         path="/white-label"
@@ -54,6 +60,7 @@ export default function App() {
         <Route path="team/aubi" element={<TeamMarketingPage />} />
         <Route path="team/founder" element={<TeamMarketingPage />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }
