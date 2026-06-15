@@ -24,7 +24,7 @@ import {
 } from "./task-workflow";
 
 const router = Router();
-const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
+const JWT_SECRET = process.env.JWT_SECRET!;
 
 interface PortalRequest extends Request {
   portal?: { id: string; companyId: string; clientId: string };

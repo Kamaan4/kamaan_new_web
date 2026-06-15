@@ -12,8 +12,19 @@ export function getAuthToken(): string | null {
   return sessionStorage.getItem('token') ?? localStorage.getItem('token');
 }
 
-export function invoicePdfUrl(invoiceId: string): string | null {
-  const token = getAuthToken();
+/** Fetch a short-lived (90s) download token from the server. Use this instead of the full
+ *  session JWT whenever you need to embed a token in a URL query string. */
+export async function getDownloadToken(): Promise<string | null> {
+  try {
+    const data = await apiRequest<{ token: string }>('/auth/download-token', { method: 'POST' });
+    return data.token;
+  } catch {
+    return null;
+  }
+}
+
+export async function invoicePdfUrl(invoiceId: string): Promise<string | null> {
+  const token = await getDownloadToken();
   if (!token) return null;
   return `${getApiBase()}/invoices/${encodeURIComponent(invoiceId)}/pdf?token=${encodeURIComponent(token)}`;
 }
@@ -469,8 +480,8 @@ export const emsApi = {
 };
 
 /** Authenticated screenshot image URL (use in <img src={...} />). */
-export function emsAgentScreenshotUrl(screenshotId: string): string {
-  const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
+export async function emsAgentScreenshotUrl(screenshotId: string): Promise<string> {
+  const token = await getDownloadToken();
   const base = getApiBase();
   const q = token ? `?token=${encodeURIComponent(token)}` : '';
   return `${base}/ems/agent-screenshots/${encodeURIComponent(screenshotId)}/file${q}`;
@@ -803,9 +814,9 @@ export const taskAttachmentsApi = {
   },
   remove: (attachmentId: string) =>
     apiRequest<void>(`/tasks/attachments/${encodeURIComponent(attachmentId)}`, { method: 'DELETE' }),
-  /** URL for opening/downloading an attachment (auth token in query, like invoice PDFs). */
-  downloadUrl: (attachmentId: string): string => {
-    const token = getAuthToken();
+  /** URL for opening/downloading an attachment (short-lived download token in query). */
+  downloadUrl: async (attachmentId: string): Promise<string> => {
+    const token = await getDownloadToken();
     const q = token ? `?token=${encodeURIComponent(token)}` : '';
     return `${getApiBase()}/tasks/attachments/${encodeURIComponent(attachmentId)}${q}`;
   },
@@ -843,13 +854,15 @@ export const groupChatApi = {
       body: JSON.stringify({ text }),
     });
   },
-  attachmentUrl: (messageId: string) => {
-    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
-    return `${getApiBase()}/group-messages/attachments/${encodeURIComponent(messageId)}?token=${encodeURIComponent(token)}`;
+  attachmentUrl: async (messageId: string): Promise<string> => {
+    const token = await getDownloadToken();
+    const q = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${getApiBase()}/group-messages/attachments/${encodeURIComponent(messageId)}${q}`;
   },
-  streamUrl: () => {
-    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
-    return `${getApiBase()}/group-messages/stream?token=${encodeURIComponent(token)}`;
+  streamUrl: async (): Promise<string> => {
+    const token = await getDownloadToken();
+    const q = token ? `?token=${encodeURIComponent(token)}` : '';
+    return `${getApiBase()}/group-messages/stream${q}`;
   },
 };
 
@@ -888,13 +901,15 @@ export const directMessagesApi = {
       body: JSON.stringify({ peerUserId, text }),
     });
   },
-  attachmentUrl: (messageId: string) => {
-    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
-    return `${getApiBase()}/direct-messages/attachments/${encodeURIComponent(messageId)}?token=${encodeURIComponent(token)}`;
+  attachmentUrl: async (messageId: string): Promise<string> => {
+    const token = await getDownloadToken();
+    const q = token ? `&token=${encodeURIComponent(token)}` : '';
+    return `${getApiBase()}/direct-messages/attachments/${encodeURIComponent(messageId)}${q.replace('&', '?')}`;
   },
-  streamUrl: (peerUserId: string) => {
-    const token = sessionStorage.getItem('token') ?? localStorage.getItem('token') ?? '';
-    return `${getApiBase()}/direct-messages/stream?peerUserId=${encodeURIComponent(peerUserId)}&token=${encodeURIComponent(token)}`;
+  streamUrl: async (peerUserId: string): Promise<string> => {
+    const token = await getDownloadToken();
+    const q = token ? `&token=${encodeURIComponent(token)}` : '';
+    return `${getApiBase()}/direct-messages/stream?peerUserId=${encodeURIComponent(peerUserId)}${q}`;
   },
 };
 
