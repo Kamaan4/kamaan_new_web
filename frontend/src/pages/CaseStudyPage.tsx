@@ -151,7 +151,7 @@ export function CaseStudyPage() {
   return (
     <>
       <Helmet>
-        <title>Case study — Kamaan</title>
+        <title>Case study · Kamaan</title>
       </Helmet>
       <div key={slug} dangerouslySetInnerHTML={{ __html: caseStudyRootHtml.trim() }} />
     </>

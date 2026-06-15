@@ -12,6 +12,7 @@ function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/team/founder')) return true;
   if (pathname.startsWith('/admin')) return true;
   if (pathname.startsWith('/blog')) return true;
+  if (pathname.startsWith('/white-label')) return true; // has its own GSAP scroll setup
   if (/^\/services\/[^/]+\/[^/]+$/.test(pathname)) return true;
   return false;
 }
@@ -51,14 +52,11 @@ export function RootLayout() {
     };
   }, [pathname]);
 
-  const hideSiteFooter =
-    pathname.startsWith('/admin') || pathname === '/booking' || pathname.startsWith('/case-study');
-
   return (
     <>
       <SiteNav />
       <Outlet />
-      {!hideSiteFooter ? <SiteFooter /> : null}
+      <SiteFooter />
     </>
   );
 }

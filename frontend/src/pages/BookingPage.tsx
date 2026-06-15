@@ -11,7 +11,7 @@ export function BookingPage() {
   return (
     <>
       <Helmet>
-        <title>Book a call — Kamaan</title>
+        <title>Book a call · Kamaan</title>
       </Helmet>
       <main
         aria-label="Book a call"
@@ -20,7 +20,7 @@ export function BookingPage() {
         <header style={{ marginBottom: 28 }}>
           <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4vw, 44px)' }}>Book a call</h1>
           <p style={{ margin: 0, opacity: 0.7, fontSize: 17 }}>
-            Pick a time that works for you — times are shown in your own timezone automatically.
+            Pick a time that works for you. Times are shown in your own timezone automatically.
           </p>
         </header>
 

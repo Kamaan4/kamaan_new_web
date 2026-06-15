@@ -47,7 +47,7 @@ export function ServiceOfferingPage() {
     <>
       <Helmet>
         <title>
-          {offering.title} — Kamaan
+          {offering.title} · Kamaan
         </title>
         <meta name="description" content={offering.summary} />
       </Helmet>
@@ -92,7 +92,7 @@ export function ServiceOfferingPage() {
                       key={`${s.category}-${s.slug}`}
                       to={path}
                       className="service-offering-related-card"
-                      aria-label={`${cardTitle} — ${cardSummary}`}
+                      aria-label={`${cardTitle}: ${cardSummary}`}
                     >
                       <h3>{cardTitle}</h3>
                       <p>{cardSummary}</p>

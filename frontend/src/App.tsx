@@ -13,6 +13,7 @@ import { CaseStudyPage } from '@/pages/CaseStudyPage';
 import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
 import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
 const AdminLanding = lazy(() => import('@/pages/AdminLanding'));
 // Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
@@ -23,17 +24,7 @@ const WhiteLabelPage = lazy(() =>
 export default function App() {
   return (
     <Routes>
-      <Route path="/booking" element={<BookingPage />} />
-      <Route
-        path="/white-label"
-        element={
-          <Suspense fallback={null}>
-            <WhiteLabelPage />
-          </Suspense>
-        }
-      />
-      <Route path="/case-study" element={<LegacyCaseStudyQueryRedirect />} />
-      <Route path="/case-study/:slug" element={<CaseStudyPage />} />
+      {/* The CMS keeps its own chrome — no marketing header/footer. */}
       <Route
         path="/admin/*"
         element={
@@ -42,6 +33,8 @@ export default function App() {
           </Suspense>
         }
       />
+
+      {/* Everything else shares the site header + footer (including 404). */}
       <Route path="/" element={<RootLayout />}>
         <Route index element={<HomePage />} />
         <Route path="works" element={<WorksPage />} />
@@ -52,6 +45,18 @@ export default function App() {
         <Route path="contact" element={<ContactPage />} />
         <Route path="team" element={<TeamPage />} />
         <Route path="team/founder" element={<TeamMarketingPage />} />
+        <Route path="booking" element={<BookingPage />} />
+        <Route
+          path="white-label"
+          element={
+            <Suspense fallback={null}>
+              <WhiteLabelPage />
+            </Suspense>
+          }
+        />
+        <Route path="case-study" element={<LegacyCaseStudyQueryRedirect />} />
+        <Route path="case-study/:slug" element={<CaseStudyPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

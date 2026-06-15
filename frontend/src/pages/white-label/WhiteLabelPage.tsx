@@ -1,6 +1,5 @@
 import { useState, type CSSProperties } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
 import { BOOKING_URL } from '@/lib/booking';
 import { WhiteLabelGlobe } from './WhiteLabelGlobe';
 import { ResellDeck } from './ResellDeck';
@@ -19,15 +18,15 @@ import './whiteLabel.css';
 const WHATSAPP_URL = 'https://wa.me/971500000000?text=Hi%20Kamaan%2C%20I%27d%20like%20to%20partner%20%28white-label%29.';
 
 const CAPABILITIES = [
-  { key: 'Design', body: 'Brand identity, UI/UX, pitch decks, social and design systems — senior craft, your logo on it.', items: ['Brand & identity', 'UI/UX', 'Pitch decks', 'Design systems'] },
-  { key: 'Develop', body: 'Websites, Shopify, web & mobile apps, and integrations — shipped clean and unbranded.', items: ['Websites', 'Shopify', 'Web & mobile apps', 'Integrations'] },
-  { key: 'Market', body: 'SEO content, performance marketing, email and social — strategy before spend.', items: ['SEO content', 'Paid performance', 'Email', 'Social'] },
-  { key: 'Manage', body: 'Workflow automation, CRM and lead systems — the ops layer that keeps delivery smooth.', items: ['Automation', 'CRM & leads', 'Reporting', 'Ongoing retainers'] },
+  { key: 'Design', body: 'Brand identity, UI/UX, pitch decks, social and design systems. Senior craft, your logo on it.', items: ['Brand & identity', 'UI/UX', 'Pitch decks', 'Design systems'] },
+  { key: 'Develop', body: 'Websites, Shopify, web & mobile apps, and integrations. Shipped clean and unbranded.', items: ['Websites', 'Shopify', 'Web & mobile apps', 'Integrations'] },
+  { key: 'Market', body: 'SEO content, performance marketing, email and social. Strategy before spend.', items: ['SEO content', 'Paid performance', 'Email', 'Social'] },
+  { key: 'Manage', body: 'Workflow automation, CRM and lead systems. The ops layer that keeps delivery smooth.', items: ['Automation', 'CRM & leads', 'Reporting', 'Ongoing retainers'] },
 ] as const;
 
 const STEPS = [
   { n: '01', title: 'You pitch & win', body: 'You sell the work to your client under your own brand and pricing.' },
-  { n: '02', title: 'We scope under NDA', body: 'We agree scope, timeline and a fixed partner rate — covered by a signed NDA.' },
+  { n: '02', title: 'We scope under NDA', body: 'We agree scope, timeline and a fixed partner rate, all covered by a signed NDA.' },
   { n: '03', title: 'We deliver in your brand', body: 'Unbranded, white-label deliverables, ready for you to hand over as your own.' },
   { n: '04', title: 'You bill your client', body: 'You keep the relationship and your margin. We stay invisible.' },
 ] as const;
@@ -67,14 +66,14 @@ const CASES = [
 ] as const;
 
 const TESTIMONIALS = [
-  { quote: 'They feel like our own senior team — our clients have no idea.', role: 'Founder, boutique brand agency' },
+  { quote: 'They feel like our own senior team. Our clients have no idea.', role: 'Founder, boutique brand agency' },
   { quote: 'We pitched, they built, we shipped. Margins protected, deadlines hit.', role: 'Creative Director, digital studio' },
 ] as const;
 
 const FAQS = [
-  { q: 'How does pricing work?', a: 'You get a fixed partner rate per project or a monthly retainer. You mark it up however you like — your client only sees your price.' },
+  { q: 'How does pricing work?', a: 'You get a fixed partner rate per project or a monthly retainer. You mark it up however you like, and your client only sees your price.' },
   { q: 'What’s the typical turnaround?', a: 'Scopes are agreed up front with clear timelines. Most projects run in defined sprints so you can promise dates confidently.' },
-  { q: 'Who talks to my client?', a: 'You do — always. We stay fully behind the scenes and never contact your client unless you explicitly ask us to.' },
+  { q: 'Who talks to my client?', a: 'You do, always. We stay fully behind the scenes and never contact your client unless you explicitly ask us to.' },
   { q: 'Can you match my brand?', a: 'Yes. Deliverables ship unbranded or styled to your brand guidelines, ready to hand over as your own work.' },
   { q: 'What do you need to start?', a: 'A short brief and a signed NDA. From there we scope, agree a rate, and begin.' },
 ] as const;
@@ -101,33 +100,27 @@ function CaseMock({ label, accent, branded }: { label: string; accent: string; b
 }
 
 export function WhiteLabelPage() {
-  const [agency, setAgency] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // 2B — logo-swap flip on scroll-in
   const handoff = useInView<HTMLDivElement>({ threshold: 0.5 });
 
-  const agencyDisplay = agency.trim() || 'YOUR AGENCY';
-
   return (
     <div className="wl-page">
       <Helmet>
-        <title>White-Label Partner Programme — Kamaan</title>
-        <meta name="description" content="Kamaan builds design, web, and marketing work white-label — delivered under your agency's brand." />
+        <title>White-Label Partner Programme · Kamaan</title>
+        <meta name="description" content="Kamaan builds design, web, and marketing work white-label, delivered under your agency's brand." />
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
       {/* 1 — HERO */}
       <section className="wl-hero">
         <WhiteLabelGlobe className="wl-globe-canvas" />
-        <div className="wl-topbar">
-          <Link to="/" className="wl-logo">KAMAAN</Link>
-        </div>
         <div className="wl-hero-inner">
           <p className="wl-eyebrow">Partner programme</p>
           <h1 className="wl-title">Your clients. Our team. Your name on it.</h1>
           <p className="wl-sub">
-            Kamaan builds design, web, and marketing work behind the scenes — delivered
+            Kamaan builds design, web, and marketing work behind the scenes, delivered
             white-label, under your brand, on your timeline. Your client never sees us.
           </p>
           <div className="wl-cta-row">
@@ -150,7 +143,7 @@ export function WhiteLabelPage() {
         </h2>
         <p className="wl-section-lead">
           White-label means the work is ours, but the credit is yours. You win the client and
-          set the price; we deliver the design, development and marketing behind the scenes —
+          set the price; we deliver the design, development and marketing behind the scenes,
           unbranded, on time, ready for you to hand over as your own.
         </p>
 
@@ -196,7 +189,7 @@ export function WhiteLabelPage() {
         <div className="wl-section-head">
           <p className="wl-eyebrow wl-eyebrow-dark">Proof</p>
           <h2 className="wl-h2">Delivered behind other brands</h2>
-          <p className="wl-section-lead">Real outcomes — names withheld, on purpose.</p>
+          <p className="wl-section-lead">Real outcomes, names withheld on purpose.</p>
         </div>
 
         <div className="wl-statband">
@@ -211,7 +204,7 @@ export function WhiteLabelPage() {
         </div>
 
         <p className="wl-proof-note">
-          We could show you the logos. Our partners would rather we didn’t — which is exactly why
+          We could show you the logos. Our partners would rather we didn’t, which is exactly why
           they hired us. Drag each card to see the hand-off: unbranded build → delivered under the brand.
         </p>
 
@@ -227,7 +220,7 @@ export function WhiteLabelPage() {
               <span className="wl-case-tag">{c.tag}</span>
               <h3 className="wl-case-name">{c.label}</h3>
               <p className="wl-case-result">
-                {c.scope} — {c.result}.
+                {c.scope}, {c.result}.
               </p>
               <p className="wl-case-metric" style={{ color: c.accent }}>
                 {c.metricFrom ? (
@@ -249,7 +242,7 @@ export function WhiteLabelPage() {
           {TESTIMONIALS.map((t) => (
             <figure key={t.quote} className="wl-quote">
               <blockquote>“{t.quote}”</blockquote>
-              <figcaption>— {t.role}</figcaption>
+              <figcaption>{t.role}</figcaption>
             </figure>
           ))}
         </div>
@@ -257,7 +250,62 @@ export function WhiteLabelPage() {
         <p className="wl-refs-note">References shared privately, partner-to-partner, under NDA.</p>
       </section>
 
-      {/* 9 — FAQ (8A smooth accordion) */}
+      {/* 9 — APPLY (centered form) */}
+      <section id="apply" className="wl-section wl-dark wl-apply">
+        <div className="wl-section-head">
+          <p className="wl-eyebrow">Become a partner</p>
+          <h2 className="wl-h2 wl-h2-light">Let’s build under your name.</h2>
+          <p className="wl-section-lead wl-section-lead-light">
+            Tell us a little about your agency and what you need. We’ll reply with next steps and
+            an NDA, usually within one business day.
+          </p>
+        </div>
+
+        <form className="wl-form" action="#" method="post" onSubmit={(e) => e.preventDefault()}>
+          <div className="wl-form-row">
+            <label className="wl-field">
+              <span>Your name</span>
+              <input type="text" name="name" autoComplete="name" required />
+            </label>
+            <label className="wl-field">
+              <span>Agency / company</span>
+              <input type="text" name="company" autoComplete="organization" placeholder="Your agency" required />
+            </label>
+          </div>
+          <div className="wl-form-row">
+            <label className="wl-field">
+              <span>Work email</span>
+              <input type="email" name="email" autoComplete="email" required />
+            </label>
+            <label className="wl-field">
+              <span>What do you need?</span>
+              <select name="need" defaultValue="">
+                <option value="" disabled>Select…</option>
+                <option>Design</option>
+                <option>Development</option>
+                <option>Marketing</option>
+                <option>Ongoing partner / retainer</option>
+              </select>
+            </label>
+          </div>
+          <label className="wl-field">
+            <span>Tell us more (optional)</span>
+            <textarea name="message" rows={4} />
+          </label>
+
+          <div className="wl-apply-actions">
+            <button type="submit" className="wl-btn wl-btn-primary">Apply to partner</button>
+            <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">Book a call</a>
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">WhatsApp</a>
+          </div>
+        </form>
+
+        <p className="wl-apply-foot">
+          Prefer email? <a href="mailto:Hello@kamaansolutions.com">Hello@kamaansolutions.com</a>
+        </p>
+      </section>
+
+      {/* 10 — FAQ (8A smooth accordion) */}
       <section className="wl-section">
         <div className="wl-section-head">
           <p className="wl-eyebrow wl-eyebrow-dark">Questions</p>
@@ -286,86 +334,6 @@ export function WhiteLabelPage() {
             );
           })}
         </div>
-      </section>
-
-      {/* 10 — APPLY (9B live name) */}
-      <section id="apply" className="wl-section wl-dark wl-apply">
-        <div className="wl-section-head">
-          <p className="wl-eyebrow">Become a partner</p>
-          <h2 className="wl-h2 wl-h2-light">Let’s build under your name.</h2>
-          <p className="wl-section-lead wl-section-lead-light">
-            Tell us a little about your agency and what you need. We’ll reply with next steps and
-            an NDA — usually within one business day.
-          </p>
-        </div>
-
-        <div className="wl-apply-grid">
-          <form className="wl-form" action="#" method="post" onSubmit={(e) => e.preventDefault()}>
-            <div className="wl-form-row">
-              <label className="wl-field">
-                <span>Your name</span>
-                <input type="text" name="name" autoComplete="name" required />
-              </label>
-              <label className="wl-field">
-                <span>Agency / company</span>
-                <input
-                  type="text"
-                  name="company"
-                  autoComplete="organization"
-                  value={agency}
-                  onChange={(e) => setAgency(e.target.value)}
-                  placeholder="Your agency"
-                  required
-                />
-              </label>
-            </div>
-            <div className="wl-form-row">
-              <label className="wl-field">
-                <span>Work email</span>
-                <input type="email" name="email" autoComplete="email" required />
-              </label>
-              <label className="wl-field">
-                <span>What do you need?</span>
-                <select name="need" defaultValue="">
-                  <option value="" disabled>Select…</option>
-                  <option>Design</option>
-                  <option>Development</option>
-                  <option>Marketing</option>
-                  <option>Ongoing partner / retainer</option>
-                </select>
-              </label>
-            </div>
-            <label className="wl-field">
-              <span>Tell us more (optional)</span>
-              <textarea name="message" rows={4} />
-            </label>
-
-            <div className="wl-apply-actions">
-              <button type="submit" className="wl-btn wl-btn-primary">Apply to partner</button>
-              <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">Book a call</a>
-              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">WhatsApp</a>
-            </div>
-          </form>
-
-          {/* 9B — live "your name on it" deliverable */}
-          <aside className="wl-namecard" aria-hidden>
-            <div className="wl-namecard-bar">
-              <span className="wl-mock-dot" />
-              <span className="wl-mock-dot" />
-              <span className="wl-mock-dot" />
-            </div>
-            <div className="wl-namecard-body">
-              <span className="wl-namecard-label">Delivered for</span>
-              <span className={`wl-namecard-name${agency.trim() ? ' is-set' : ''}`}>{agencyDisplay}</span>
-              <span className="wl-namecard-credit">Designed &amp; built by {agencyDisplay}</span>
-            </div>
-            <div className="wl-namecard-foot">Powered quietly by Kamaan</div>
-          </aside>
-        </div>
-
-        <p className="wl-apply-foot">
-          Prefer email? <a href="mailto:aubi@kamaansolutions.com">aubi@kamaansolutions.com</a>
-        </p>
       </section>
     </div>
   );
