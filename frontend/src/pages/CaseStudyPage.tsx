@@ -1,3 +1,4 @@
+import '../../../css/case-study.css';
 import { Helmet } from 'react-helmet-async';
 import { useLayoutEffect, useEffect } from 'react';
 import { useParams } from 'react-router-dom';

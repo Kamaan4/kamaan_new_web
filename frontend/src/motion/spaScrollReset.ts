@@ -1,28 +1,24 @@
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
+type WindowWithST = Window & { ScrollTrigger?: { getAll?: () => Array<{ kill: () => void }>; clearScrollMemory?: (mode?: string) => void } };
 
 /**
  * Clears GSAP / Lenis / body chrome that can survive a route change and leave the next screen
  * unreadable (pinned scroll, fullscreen body class, extra padding, etc.).
+ *
+ * Accesses ScrollTrigger via window so GSAP is not pulled into the main bundle —
+ * it only loads with the kamaanMainPage dynamic chunk.
  */
 export function purgeSpaScrollSurface(): void {
   document.body.classList.remove('is-gsap-fullscreen-active');
   document.documentElement.classList.remove('lenis', 'lenis-scrolling');
 
   try {
-    ScrollTrigger.getAll().forEach((st) => st.kill());
-  } catch {
-    /* ignore */
-  }
-  try {
-    const ST = ScrollTrigger as unknown as { clearScrollMemory?: (mode?: string) => void };
-    if (typeof ST.clearScrollMemory === 'function') {
-      ST.clearScrollMemory('manual');
+    const ST = (window as WindowWithST).ScrollTrigger;
+    if (ST) {
+      ST.getAll?.().forEach((st) => st.kill());
+      ST.clearScrollMemory?.('manual');
     }
   } catch {
-    /* ignore */
+    /* ignore — ScrollTrigger not yet loaded on this session */
   }
 
   document.body.style.paddingBottom = '';

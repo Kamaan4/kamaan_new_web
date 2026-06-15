@@ -7,16 +7,15 @@ import App from './App';
 import '../../css/brand-tokens.css';
 import '../../css/main.css';
 import '../../css/animations.css';
-/* Bundled once — do not add the same Lenis CDN <link> via Helmet (breaks head DOM under StrictMode). */
-import 'lenis/dist/lenis.css';
-import '../../css/blog.css';
-import '../../css/blog-post.css';
-import '../../css/case-study.css';
-import '../../css/booking.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, refetchOnWindowFocus: false },
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 10,
+    },
   },
 });
 
