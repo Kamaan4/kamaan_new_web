@@ -768,6 +768,8 @@ export function initKamaanMainPage(): () => void {
   };
   forceRevealIfInView();
   requestAnimationFrame(forceRevealIfInView);
+  const revealSafetyTimer1 = setTimeout(forceRevealIfInView, 250);
+  const revealSafetyTimer2 = setTimeout(forceRevealIfInView, 650);
 
   // --- Floating cards: hover scale (via class so CSS keeps transform) ---
   document.querySelectorAll('.float-card').forEach((card) => {
@@ -3171,6 +3173,8 @@ export function initKamaanMainPage(): () => void {
         /* ignore */
       }
       try {
+        clearTimeout(revealSafetyTimer1);
+        clearTimeout(revealSafetyTimer2);
         revealObserver.disconnect();
       } catch {
         /* ignore */

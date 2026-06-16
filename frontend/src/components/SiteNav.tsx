@@ -50,12 +50,12 @@ export function SiteNav() {
       >
         <ul className="nav-mobile-links">
           <li>
-            <Link to="/works" onClick={close}>
+            <Link to="/works" aria-current={pathname.startsWith('/works') ? 'page' : undefined} onClick={close}>
               Works
             </Link>
           </li>
           <li>
-            <Link to="/services" onClick={close}>
+            <Link to="/services" aria-current={pathname.startsWith('/services') ? 'page' : undefined} onClick={close}>
               Services
             </Link>
           </li>
@@ -108,10 +108,10 @@ export function SiteNav() {
 
         <ul className="nav-links">
           <li>
-            <Link to="/works">Works</Link>
+            <Link to="/works" aria-current={pathname.startsWith('/works') ? 'page' : undefined}>Works</Link>
           </li>
           <li>
-            <Link to="/services">Services</Link>
+            <Link to="/services" aria-current={pathname.startsWith('/services') ? 'page' : undefined}>Services</Link>
           </li>
           <li>
             <Link to="/white-label" aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}>
