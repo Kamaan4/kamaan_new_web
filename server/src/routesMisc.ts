@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 import { pool } from './db.js';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession, requireAdminSessionOrBearer } from './auth.js';
-import { detectMime, randomSuffix, repoPathFromMediaUrl } from './uploads.js';
+import { detectMime, randomSuffix, repoPathFromMediaUrl, writeMediaFile } from './uploads.js';
 import { uploadTeamImage, deleteTeamImage } from './supabaseStorage.js';
 
 const uploadMem = multer({
