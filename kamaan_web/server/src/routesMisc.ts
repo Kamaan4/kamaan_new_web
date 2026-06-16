@@ -461,7 +461,7 @@ function defaultTrustedSettings() {
 }
 
 function defaultTrustedVideos() {
-  return Array.from({ length: 7 }, (_, i) => ({ slot: i + 1, video_url: '' }));
+  return Array.from({ length: 5 }, (_, i) => ({ slot: i + 1, video_url: '' }));
 }
 
 async function loadTrustedPayload() {
@@ -481,7 +481,7 @@ async function loadTrustedPayload() {
     const bySlot: Record<number, string> = {};
     for (const r of vr.rows) {
       const sl = Number(r.slot);
-      if (sl >= 1 && sl <= 7) bySlot[sl] = String(r.video_url ?? '');
+      if (sl >= 1 && sl <= 5) bySlot[sl] = String(r.video_url ?? '');
     }
     videos = defaultTrustedVideos().map((item) => ({
       slot: item.slot,
@@ -546,7 +546,7 @@ async function trustedFoundersHandler(req: Request, res: Response): Promise<void
 
     if (action === 'save_videos') {
       const urls: Record<number, string> = {};
-      for (let slot = 1; slot <= 7; slot++) {
+      for (let slot = 1; slot <= 5; slot++) {
         const keyUrl = `video_url_${slot}`;
         let incoming = sanitizeVideoUrl(String((req.body as Record<string, string>)[keyUrl] ?? ''));
         const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === `video_file_${slot}`);

@@ -20,8 +20,12 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
     const t = timeMs * 0.001;
     const width = orbitEl.clientWidth || 1;
     const countBoost = Math.max(0, orbitCards.length - 6);
-    const rx = Math.max(280, Math.min(width * (0.62 + countBoost * 0.028), 920));
-    const rz = Math.max(120, Math.min(width * (0.28 + countBoost * 0.013), 320));
+    const isNarrow = width <= 720;
+    const rxMin = isNarrow ? 100 : 280;
+    const rxCap = isNarrow ? Math.min(width * 0.42, 180) : 920;
+    const rx = Math.max(rxMin, Math.min(width * (0.62 + countBoost * 0.028), rxCap));
+    const rzCap = isNarrow ? Math.min(width * 0.22, 120) : 320;
+    const rz = Math.max(isNarrow ? 60 : 120, Math.min(width * (0.28 + countBoost * 0.013), rzCap));
 
     orbitCards.forEach((card) => {
       const base = Number(card.getAttribute('data-base-angle') || 0);

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
+import { TRUSTED_FOUNDER_SLOT_COUNT } from '@/lib/trustedFoundersConstants';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { SiteCta } from '@/components/SiteCta';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -211,8 +212,6 @@ function TrustedFounderFanVideo({ src, title }: { src: string; title: string }) 
   );
 }
 
-const TRUSTED_FOUNDER_SLOT_COUNT = 7;
-
 type OrbitItem =
   | {
       key: string;
@@ -399,6 +398,7 @@ export function HomePage() {
   const orbitRef = useRef<HTMLDivElement>(null);
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
+  const [activeFounderSlot, setActiveFounderSlot] = useState<number | null>(null);
 
   const { data: worksProjects } = useQuery({
     queryKey: ['works-projects'],
@@ -690,7 +690,19 @@ export function HomePage() {
             <div className="trusted-cards-wrap" aria-label="Founder stories">
               <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
                 {trustedVideoSlots.map(({ slot, src }) => (
-                  <div key={`trusted-founder-${slot}`} className="stacked-card social-fan__card" role="listitem">
+                  <div
+                    key={`trusted-founder-${slot}`}
+                    className={`stacked-card social-fan__card${activeFounderSlot === slot ? ' is-active' : ''}`}
+                    role="listitem"
+                    tabIndex={0}
+                    onClick={() => setActiveFounderSlot((prev) => (prev === slot ? null : slot))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveFounderSlot((prev) => (prev === slot ? null : slot));
+                      }
+                    }}
+                  >
                     <TrustedFounderFanVideo src={src} title={`Founder story ${slot}`} />
                   </div>
                 ))}

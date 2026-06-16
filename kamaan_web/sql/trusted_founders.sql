@@ -1,4 +1,4 @@
--- Trust by Founders section — headline + exactly 7 homepage fan videos (slots 1–7, center = 4).
+-- Trust by Founders section — headline + exactly 5 homepage fan videos (slots 1–5, center = 3).
 -- Run this file on your MySQL/MariaDB database (same DB as the rest of the site).
 
 CREATE TABLE IF NOT EXISTS trusted_founders_settings (

@@ -25,7 +25,11 @@
   --gsap-scroll-video-top-gap: 70px;
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: clip; }
+
+#root {
+  overflow-x: clip;
+}
 
 html.lenis,
 html.lenis body {
@@ -496,6 +500,26 @@ html[data-kamaan-route^="/contact"] .reveal,
 html[data-kamaan-route^="/blog"] .reveal {
   opacity: 1;
   transform: none;
+}
+
+/* Home mobile: safety net if IntersectionObserver misses after Lenis init */
+@media (max-width: 700px) {
+  html[data-kamaan-route="/"] .reveal {
+    animation: home-reveal-fallback 0.01s 1.2s forwards;
+  }
+
+  html[data-kamaan-route="/"] .reveal.visible {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes home-reveal-fallback {
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 html[data-kamaan-route^="/works"] body,
@@ -1089,6 +1113,14 @@ html[data-kamaan-route="/team"] body {
   color: var(--wearable-heading, #bbac97);
   white-space: nowrap;
   font-size: clamp(46px, 13vw, 132px);
+}
+
+@media (max-width: 767px) {
+  #wearable-title .split-line {
+    white-space: normal;
+    overflow-wrap: break-word;
+    max-width: 100%;
+  }
 }
 
 html[data-landing-bg-dark] #wearable-title .split-line {
@@ -1764,6 +1796,37 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   }
 }
 
+@media (max-width: 900px) {
+  .we-solve-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px;
+    height: auto;
+    padding: 0 12px;
+  }
+
+  .we-solve-card {
+    border-radius: 20px;
+    border-left: none;
+    height: auto;
+    min-height: 200px;
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+
+  .we-solve-card:first-child,
+  .we-solve-card.is-expanded {
+    padding-left: max(28px, env(safe-area-inset-left));
+  }
+
+  .we-solve-card.is-expanded .we-solve-card__detail {
+    max-height: none;
+  }
+
+  .we-solve-card:not(.is-expanded) {
+    border: 1px solid rgba(0, 0, 0, 0.06);
+  }
+}
+
 .we-solve-card {
   position: relative;
   display: flex;
@@ -2099,58 +2162,45 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   outline: none;
 }
 
-/* Bottom-anchored fan: flanking cards sit slightly lower than center (positive --fan-y). */
+/* Bottom-anchored fan: 5 cards — slot 3 is center */
 .stacked-card.social-fan__card:nth-child(1) {
-  --fan-x: -300px;
-  --fan-y: clamp(14px, 2vw, 22px);
-  --fan-r: -9deg;
+  --fan-x: -200px;
+  --fan-y: clamp(12px, 1.8vw, 20px);
+  --fan-r: -7deg;
   z-index: 1;
 }
 
 .stacked-card.social-fan__card:nth-child(2) {
-  --fan-x: -200px;
-  --fan-y: clamp(9px, 1.35vw, 14px);
-  --fan-r: -6deg;
+  --fan-x: -100px;
+  --fan-y: clamp(6px, 1vw, 12px);
+  --fan-r: -3deg;
   z-index: 2;
 }
 
 .stacked-card.social-fan__card:nth-child(3) {
-  --fan-x: -100px;
-  --fan-y: clamp(4px, 0.7vw, 8px);
-  --fan-r: -3deg;
-  z-index: 3;
-}
-
-.stacked-card.social-fan__card:nth-child(4) {
   --fan-x: 0px;
   --fan-y: 0px;
   --fan-r: 0deg;
   z-index: 7;
 }
 
-.stacked-card.social-fan__card:nth-child(5) {
+.stacked-card.social-fan__card:nth-child(4) {
   --fan-x: 100px;
-  --fan-y: clamp(4px, 0.7vw, 8px);
+  --fan-y: clamp(6px, 1vw, 12px);
   --fan-r: 3deg;
-  z-index: 3;
-}
-
-.stacked-card.social-fan__card:nth-child(6) {
-  --fan-x: 200px;
-  --fan-y: clamp(9px, 1.35vw, 14px);
-  --fan-r: 6deg;
   z-index: 2;
 }
 
-.stacked-card.social-fan__card:nth-child(7) {
-  --fan-x: 300px;
-  --fan-y: clamp(14px, 2vw, 22px);
-  --fan-r: 9deg;
+.stacked-card.social-fan__card:nth-child(5) {
+  --fan-x: 200px;
+  --fan-y: clamp(12px, 1.8vw, 20px);
+  --fan-r: 7deg;
   z-index: 1;
 }
 
 .stacked-card.social-fan__card:hover,
-.stacked-card.social-fan__card:focus-visible {
+.stacked-card.social-fan__card:focus-visible,
+.stacked-card.social-fan__card.is-active {
   z-index: 30;
   transform: translateX(calc(-50% + var(--fan-x))) translateY(calc(var(--fan-y) - 42px)) rotate(0deg) scale(1.08);
   box-shadow:
@@ -2196,45 +2246,33 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   }
 
   .stacked-card.social-fan__card:nth-child(1) {
-    --fan-x: -177px;
-    --fan-y: 12px;
-    --fan-r: -7deg;
+    --fan-x: -120px;
+    --fan-y: 10px;
+    --fan-r: -6deg;
   }
 
   .stacked-card.social-fan__card:nth-child(2) {
-    --fan-x: -118px;
-    --fan-y: 8px;
-    --fan-r: -4.5deg;
+    --fan-x: -60px;
+    --fan-y: 5px;
+    --fan-r: -3deg;
   }
 
   .stacked-card.social-fan__card:nth-child(3) {
-    --fan-x: -59px;
-    --fan-y: 4px;
-    --fan-r: -2deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(4) {
     --fan-x: 0px;
     --fan-y: 0px;
     --fan-r: 0deg;
   }
 
+  .stacked-card.social-fan__card:nth-child(4) {
+    --fan-x: 60px;
+    --fan-y: 5px;
+    --fan-r: 3deg;
+  }
+
   .stacked-card.social-fan__card:nth-child(5) {
-    --fan-x: 59px;
-    --fan-y: 4px;
-    --fan-r: 2deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(6) {
-    --fan-x: 118px;
-    --fan-y: 8px;
-    --fan-r: 4.5deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(7) {
-    --fan-x: 177px;
-    --fan-y: 12px;
-    --fan-r: 7deg;
+    --fan-x: 120px;
+    --fan-y: 10px;
+    --fan-r: 6deg;
   }
 }
 
@@ -2266,6 +2304,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   justify-content: center;
   text-align: center;
   isolation: isolate;
+  overflow: hidden;
 }
 
 /* Type stack on cream: eyebrow solid; main headline hollow outlined. */
@@ -5092,13 +5131,15 @@ a.services-v2-field-btn {
     margin-top: 0;
     min-height: 100svh;
     padding: 24px;
+    overflow: hidden;
   }
   .see-more-stage {
-    width: 96vw;
+    width: 100%;
+    max-width: 100%;
     height: min(88vh, 760px);
     border-radius: 22px;
   }
-  .see-more-orbit { width: min(94vw, 520px); }
+  .see-more-orbit { width: min(100%, 520px); }
 }
 
 /* See more + wearable handoff — phones (tighter ring, legible “Our work”, calmer CTA) */
@@ -5132,30 +5173,30 @@ a.services-v2-field-btn {
     margin-top: 0;
     padding: clamp(40px, 10vh, 64px) max(8px, env(safe-area-inset-left))
       clamp(40px, 10vh, 64px) max(8px, env(safe-area-inset-right));
-    overflow: visible;
+    overflow: hidden;
   }
 
   .see-more-stage {
     width: 100%;
-    max-width: min(100vw - 12px, 420px);
+    max-width: min(calc(100% - 12px), 420px);
     margin-inline: auto;
     height: min(88svh, 700px);
     padding: 10px 8px 12px;
     gap: 8px;
     border-radius: clamp(14px, 4vw, 22px);
-    overflow: visible;
+    overflow: hidden;
   }
 
   .see-more-orbit {
     width: 100%;
-    max-width: min(96vw, 400px);
+    max-width: min(100%, 400px);
     max-height: min(82vh, 400px);
     margin-inline: auto;
-    overflow: visible;
+    overflow: hidden;
   }
 
   .orbit-track {
-    inset: -22%;
+    inset: -12%;
   }
 
   .see-more-orbit--client-logos .orbit-card {

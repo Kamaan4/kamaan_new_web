@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SiteLogoLink } from '@/components/SiteLogoLink';
+import { startAppScroll, stopAppScroll } from '@/motion/lenisControl';
 
 export function SiteNav() {
   const { pathname } = useLocation();
@@ -24,9 +25,11 @@ export function SiteNav() {
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    stopAppScroll();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      startAppScroll();
     };
   }, [menuOpen]);
 

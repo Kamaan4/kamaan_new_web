@@ -7,6 +7,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
+import { registerLenisControl, unregisterLenisControl } from '@/motion/lenisControl';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 
 if (typeof window !== 'undefined') {
@@ -685,6 +686,11 @@ export function initKamaanMainPage(): () => void {
     touchMultiplier: 1.15
   });
 
+  registerLenisControl(
+    () => lenisInstance?.stop(),
+    () => lenisInstance?.start(),
+  );
+
   lenisInstance.on('scroll', (e) => {
     const v = e && typeof e.velocity === 'number' ? e.velocity : 0;
     document.documentElement.classList.toggle('lenis-scrolling', Math.abs(v) > 0.02);
@@ -1090,13 +1096,7 @@ export function initKamaanMainPage(): () => void {
     });
   });
 
-  // --- Spinning CTA: click to scroll to work or portfolio ---
-  const spinningCta = document.querySelector('.spinning-cta');
-  if (spinningCta) {
-    spinningCta.addEventListener('click', () => {
-      window.location.href = '/works';
-    });
-  }
+  // --- Spinning CTA: React HomePage owns navigation via onClick + navigate('/works') ---
 
   // --- See more orbit: line → circle intro, then scroll-reactive spin ---
   const seeMoreOrbitRoot = document.querySelector('.see-more-orbit');
@@ -2134,11 +2134,13 @@ export function initKamaanMainPage(): () => void {
       scrollVideo.pause();
     };
 
+    const getViewportHeight = () => window.visualViewport?.height ?? window.innerHeight;
+
     const getFullscreenScale = () => {
       const shellRect = scrollVideoShell.getBoundingClientRect();
       if (!shellRect.width || !shellRect.height) return 1;
       const targetW = window.innerWidth;
-      const targetH = window.innerHeight;
+      const targetH = getViewportHeight();
       return Math.max(targetW / shellRect.width, targetH / shellRect.height);
     };
 
@@ -2321,7 +2323,7 @@ export function initKamaanMainPage(): () => void {
       /** Single max scale for the centered slide (no second jump at is-slide-full). */
       const galleryFocusMaxScale = (maxTile, minTile) => {
         const ratio = maxTile / Math.max(minTile, 1);
-        return isWearableMobile() ? Math.min(ratio, 1.85) : Math.min(ratio, 2.08);
+        return isWearableMobile() ? Math.min(ratio, 1.55) : Math.min(ratio, 2.08);
       };
 
       const wearableGalleryLayoutMin = () => (isWearableMobile() ? 72 : 120);
@@ -2602,7 +2604,7 @@ export function initKamaanMainPage(): () => void {
       const wearableMainDockYPercent = () => 0;
       const wearableMainDockHeight = () =>
         isWearableMobile()
-          ? `calc(100vh - ${wearableGalleryTopChrome()} - ${wearableMainBottomInset()} - ${pad()})`
+          ? `calc(100dvh - ${wearableGalleryTopChrome()} - ${wearableMainBottomInset()} - ${pad()})`
           : `calc(100% - ${wearableGalleryTopChrome()} - 2 * ${pad()} - ${wearableMainBottomInset()})`;
       const wearableMainBottomInset = () =>
         isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 3.8vh, 48px)';
@@ -3203,6 +3205,7 @@ export function initKamaanMainPage(): () => void {
       } catch {
         /* ignore */
       }
+      unregisterLenisControl();
     } finally {
       document.body.classList.remove('is-gsap-fullscreen-active');
       document.documentElement.classList.remove('lenis', 'lenis-scrolling');

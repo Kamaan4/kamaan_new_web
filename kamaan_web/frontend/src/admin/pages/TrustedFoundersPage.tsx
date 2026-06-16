@@ -10,7 +10,7 @@ import {
   AdminPageHeader,
 } from '../components/ui';
 
-const SLOT_COUNT = 7;
+const SLOT_COUNT = 5;
 
 export function TrustedFoundersPage() {
   const queryClient = useQueryClient();
@@ -87,7 +87,7 @@ export function TrustedFoundersPage() {
     <>
       <AdminPageHeader
         title="Trust by founders"
-        hint="Homepage fan layout — slot 4 is the center card. Upload MP4/WEBM/MOV; files are stored in Supabase (kamaan-media/trusted-founders/). Changes appear on the homepage after save."
+        hint="Homepage fan layout — slot 3 is the center card. Upload MP4/WEBM/MOV; files are stored in Supabase (kamaan-media/trusted-founders/). Changes appear on the homepage after save."
       />
       <AdminCard title="Section text">
         <form onSubmit={(e) => void saveSettings(e)}>
@@ -111,7 +111,7 @@ export function TrustedFoundersPage() {
         </form>
       </AdminCard>
 
-      <AdminCard title="Seven video slots">
+      <AdminCard title="Five video slots">
         <form onSubmit={(e) => void saveVideos(e)}>
           <div className="k-admin__table-wrap">
             <table className="k-admin__table">
