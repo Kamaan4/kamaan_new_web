@@ -1,10 +1,11 @@
 'use strict';
 
 /**
- * Production entry for a single host: main marketing site (Vite build in ./dist)
+ * Production entry for a single host: Kamaan marketing site (Vite build in kamaan_web/dist)
  * plus billing UI + API under /billing (proxied to the billing Express app).
  *
- * Internal URLs default to loopback; override with KAMAAN_INTERNAL_URL / BILLING_INTERNAL_URL.
+ * Static marketing assets ship in dist/ (including public/media from the frontend build).
+ * Runtime admin uploads are served from kamaan_web/media when present (until Supabase bucket).
  */
 
 const fs = require('fs');
@@ -12,8 +13,9 @@ const path = require('path');
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
-const distDir = path.join(__dirname, 'dist');
-const mediaDir = path.join(__dirname, 'media');
+const kamaanWebRoot = path.join(__dirname, 'kamaan_web');
+const distDir = path.join(kamaanWebRoot, 'dist');
+const uploadMediaDir = path.join(kamaanWebRoot, 'media');
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const kamaanTarget = process.env.KAMAAN_INTERNAL_URL || 'http://127.0.0.1:3001';
 const billingTarget = process.env.BILLING_INTERNAL_URL || 'http://127.0.0.1:4001';
@@ -57,8 +59,9 @@ app.use(
   })
 );
 
-if (fs.existsSync(mediaDir)) {
-  app.use('/media', express.static(mediaDir));
+/** Admin/API uploads (writable on disk). Checked before dist so new uploads win over stale build copies. */
+if (fs.existsSync(uploadMediaDir)) {
+  app.use('/media', express.static(uploadMediaDir));
 }
 
 app.use(express.static(distDir));
@@ -74,5 +77,7 @@ app.use((req, res, next) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.info(`Gateway listening on ${PORT} (kamaan API → ${kamaanTarget}, billing → ${billingTarget})`);
+  console.info(
+    `Gateway listening on ${PORT} (dist → ${distDir}, uploads → ${uploadMediaDir}, kamaan API → ${kamaanTarget}, billing → ${billingTarget})`
+  );
 });

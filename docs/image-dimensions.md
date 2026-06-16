@@ -1,16 +1,16 @@
 # Image dimensions by page
 
-This reference lists **every raster image role** on each HTML page: **intrinsic hints** from markup/JS (`width` / `height`), **layout rules** from CSS (display size / aspect ratio), and **on-disk pixel sizes** for files under `./media/` (generated from image headers; GIF/video excluded).
+This reference lists **every raster image role** on each page: **intrinsic hints** from markup/JS (`width` / `height`), **layout rules** from CSS (display size / aspect ratio), and **on-disk pixel sizes** for files under `frontend/public/media/` (generated from image headers; GIF/video excluded).
 
 For **recommended export sizes and aspect ratios** when designing new artwork (placeholders), use **[`image-placeholder-specs.md`](./image-placeholder-specs.md)** instead.
 
-> **Layout source today:** The marketing site is the React SPA (`frontend/`). Root `*.html` prototypes were removed; the page sections below are kept as a **media/layout reference** (roles map to `HomePage`, `WorksPage`, `BlogPage`, etc.).
+> **Layout source today:** The marketing site is the React SPA (`kamaan_web/frontend/`). Styles live in `frontend/src/css/` (Vite imports). Static media in `frontend/public/media/`. Page sections below are a **media/layout reference** (roles map to `HomePage`, `WorksPage`, `BlogPage`, etc.).
 
 Abbreviations:
 
 - **Intrinsic**: HTML attributes or strings emitted by JS (helps the browser reserve space; may differ from real file pixels).
 - **Rendered**: How CSS lays out or crops the asset (`object-fit`, aspect-ratio, clamps).
-- **File px**: Actual width × height stored in the image file (local `media/` only).
+- **File px**: Actual width × height stored in the image file (local `frontend/public/media/` only).
 
 ---
 
@@ -18,8 +18,8 @@ Abbreviations:
 
 | Location | Source | Intrinsic | Rendered | File px (if local) |
 |----------|--------|-----------|----------|---------------------|
-| Wearable gallery strip (7 slides) | `js/main.js` → `wearableGalleryImages` | *(none on `<img>`)* | Each slide ≈ half of `#wearable-gallery-wrapper` inner width minus gap (`slideW = max(40, (ww − gap) / 2)`); image fills `.wearable-gallery-item-inner` (`width/height 100%`, `object-fit: cover`). Canvas behind gallery: `#wearable-main-canvas` **`850×1100`** in HTML; JS resizes canvas to match `#wearable-main` DPR. | See paths in **Wearable strip** rows in [Shared static assets](#shared-static-assets-index-wearable-demo). |
-| Team intro orbit cards | `js/main.js` (API `team-intro.php`) | *(none)* | Card box: `--size` = `clamp(74–130px range per card)` × **`height = calc(var(--size) * 1.28)`** (`.team-intro-card`). Image `width/height 100%`, `object-fit: cover`. | Depends on URLs returned by API (often `./media/team/…`; see [Media inventory](#media-folder-raster-dimensions)). |
+| Wearable gallery strip (7 slides) | `wearableGalleryImages.ts` / `HomePage.tsx` | *(none on `<img>`)* | Each slide ≈ half of `#wearable-gallery-wrapper` inner width minus gap (`slideW = max(40, (ww − gap) / 2)`); image fills `.wearable-gallery-item-inner` (`width/height 100%`, `object-fit: cover`). Canvas behind gallery: `#wearable-main-canvas` **`850×1100`** in HTML; JS resizes canvas to match `#wearable-main` DPR. | See paths in **Wearable strip** rows in [Shared static assets](#shared-static-assets-index-wearable-demo). |
+| Team intro orbit cards | `HomePage.tsx` (API `team-intro.php`) | *(none)* | Card box: `--size` = `clamp(74–130px range per card)` × **`height = calc(var(--size) * 1.28)`** (`.team-intro-card`). Image `width/height 100%`, `object-fit: cover`. | Depends on URLs returned by API (often `/media/team/…`; see [Media inventory](#media-folder-raster-dimensions)). |
 | Trusted founders fan | Static HTML | *(videos, not images)* | `.stacked-card-video` fills card; cards sized in CSS (`main.css` `.stacked-card.social-fan__card`). | *n/a* |
 
 No other `<img>` elements on this page.
@@ -30,7 +30,7 @@ No other `<img>` elements on this page.
 
 | Location | Source | Intrinsic | Rendered | File px |
 |----------|--------|-----------|----------|---------|
-| Works grid (fallback + API) | Static: `<video>` in fallback cards. `js/works.js`: `<img>` when `main_media_type !== 'video'` | *(none on dynamic `<img>`)* | `.works-card-image`: **`width: 100%`**, **`aspect-ratio: 16 / 10`**; img/video `object-fit: cover`. Video wrap also **`min-height: clamp(210px, 28vw, 340px)`**. | Per uploaded asset in DB (often `./media/works/…`). |
+| Works grid (fallback + API) | `WorksPage.tsx` / `WorksPlaygroundCard` | *(none on dynamic `<img>`)* | `.works-card-image`: **`width: 100%`**, **`aspect-ratio: 16 / 10`**; img/video `object-fit: cover`. Video wrap also **`min-height: clamp(210px, 28vw, 340px)`**. | Per uploaded asset in DB (often `/media/works/…`). |
 
 ---
 
@@ -38,8 +38,8 @@ No other `<img>` elements on this page.
 
 | Location | Source | Intrinsic | Rendered | File px |
 |----------|--------|-----------|----------|---------|
-| Spotlight track cards | `js/blog-page.js` | **`1200 × 740`** on `<img>` | `.blog-spotlight-card`: width **`min(78vw, 900px)`**, **`min-height: clamp(280px, 38vh, 410px)`**; image column uses `object-fit: cover`. | From API `image_url` per post. |
-| “All blogs” grid cards | `js/blog-page.js` | **`800 × 500`** on `<img>` | `.blog-card__media`: **`aspect-ratio: 16 / 11.5`**; img fills cell. | From API. |
+| Spotlight track cards | `BlogPage.tsx` / `spotlightTrack.ts` | **`1200 × 740`** on `<img>` | `.blog-spotlight-card`: width **`min(78vw, 900px)`**, **`min-height: clamp(280px, 38vh, 410px)`**; image column uses `object-fit: cover`. | From API `image_url` per post. |
+| “All blogs” grid cards | `BlogPage.tsx` | **`800 × 500`** on `<img>` | `.blog-card__media`: **`aspect-ratio: 16 / 11.5`**; img fills cell. | From API. |
 
 ---
 
@@ -56,7 +56,7 @@ No other `<img>` elements on this page.
 
 | Location | Source | Intrinsic | Rendered | File px |
 |----------|--------|-----------|----------|---------|
-| Horizontal gallery (`#case-study-h-strip`) | `js/case-study.js` | **`1200 × 740`** on each `<img>` | `.blog-spotlight-card--case`: **single-column** grid; **`min-height: clamp(260px, 36vh, 420px)`** on card; media **`min-height: clamp(240px, 34vh, 400px)`** (`css/case-study.css`). Same spotlight width rules as blog (`blog.css`). | From case study gallery URLs in API / DB. |
+| Horizontal gallery (`#case-study-h-strip`) | `caseStudyPage.ts` | **`1200 × 740`** on each `<img>` | `.blog-spotlight-card--case`: **single-column** grid; **`min-height: clamp(260px, 36vh, 420px)`** on card; media **`min-height: clamp(240px, 34vh, 400px)`** (`src/css/case-study.css`). Same spotlight width rules as blog (`src/css/blog.css`). | From case study gallery URLs in API / DB. |
 
 ---
 
@@ -74,14 +74,14 @@ No images.
 
 ---
 
-## `admin.html`
+## `/admin` (React CMS)
 
 | Location | Source | Intrinsic | Rendered |
 |----------|--------|-----------|----------|
-| Article image preview `#article-image-preview` | Static | *(none)* | Controlled by admin CSS/JS when a URL is set. |
-| Video-table placeholder icon | Inline data-URI SVG | **`64 × 36`** | Fixed. |
-| Works-project thumbnails | `js/admin.js` | **`120 × 80`** | `object-fit: cover`. |
-| Team / other small thumbs (case table) | `js/admin.js` | **`52 × 68`** | `object-fit: cover`, rounded. |
+| Article image preview | `BlogAdminPage` | *(none)* | Controlled by admin CSS when a URL is set. |
+| Video-table placeholder icon | Admin UI | **`64 × 36`** | Fixed. |
+| Works-project thumbnails | `WorksAdminPage` | **`120 × 80`** | `object-fit: cover`. |
+| Team / other small thumbs (case table) | Admin pages | **`52 × 68`** | `object-fit: cover`, rounded. |
 
 ---
 
@@ -115,7 +115,7 @@ Wearable strip image paths and **file pixel dimensions** (local files):
 
 ## Media folder raster dimensions
 
-All JPEG/PNG/WebP/etc. files under `./media/` at scan time:
+All JPEG/PNG/WebP/etc. files under `kamaan_web/frontend/public/media/` at scan time:
 
 | Path | File px |
 |------|---------|

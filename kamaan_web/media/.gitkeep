@@ -1,0 +1,2 @@
+# Runtime admin/API uploads land here (MEDIA_ROOT). Served at /media/… by gateway in production.
+# Static marketing assets live in frontend/public/media/ (built into dist).

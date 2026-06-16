@@ -1,50 +1,41 @@
 # Kamaan — repository map
 
-This repo holds **several projects that run together as one website + ops platform**.
-This page explains what every top-level folder is, so the layout is easy to follow.
-Nothing here changes how the site looks — it's just a guide.
+This repo holds **two products** that run together on one public host, plus deploy glue at the root.
 
-## The live website (the public Kamaan site)
+## Repo root
 
 | Folder / file | What it is |
 |---|---|
-| `frontend/` | The **live website** — the React app visitors see. This is the main front end. |
-| `server/` | The website's **content API** (blog, case studies, bookings, admin login). |
-| `css/` | Stylesheets the live site loads (brand tokens, page styles). **Load-bearing — don't move.** |
-| `media/` | Images and video served on the site at `/media/`. |
-| `admin.html` | Legacy URL — redirects to `/admin` (React CMS). |
-| `sql/` | Database table definitions for the website (blogs, case studies, etc.). |
+| `kamaan_web/` | **Public website** — React frontend, content API, SQL schemas, static media |
+| `billing_system/` | **Internal billing / ops** — served under `/billing` |
+| `kamaan-mcp/` | Claude control layer (optional tooling) |
+| `gateway.cjs` | Production traffic director — `kamaan_web/dist` + `/api` + `/billing` |
+| `render.yaml` | Render deploy blueprint |
+| `package.json` | `npm run stack` (local dev) and `render:build` / `render:start` |
 
-## The glue that runs & deploys everything
+## Inside `kamaan_web/`
 
-| File | What it is |
+| Path | Role |
 |---|---|
-| `gateway.cjs` | The traffic director in production — serves the site and routes `/api` and `/billing`. |
-| `render.yaml` | Deploy recipe for Render (the host). |
-| `render.env.example` | **Production env checklist** — every key to set in the Render dashboard (not a file to upload). |
-| `package.json` | Top-level scripts that build and start all the pieces together. |
-| `.htaccess` | Apache fallback rules (for Apache-style hosting). |
+| `frontend/` | React SPA (includes `/admin` CMS) |
+| `frontend/src/css/` | Page stylesheets (imported by Vite — not served as loose `/css/` files) |
+| `frontend/public/media/` | Static marketing assets → copied to `dist/media/` on build |
+| `server/` | Content API (`/api/...`) |
+| `media/` | **Runtime admin uploads only** (writable; `.gitkeep` only in git). Static assets → `frontend/public/media/`. |
+| `sql/` | Website DB table definitions |
+| `dist/` | Vite build output (generated, gitignored) |
+| `render.env.example` | Production env checklist for Render |
 
-> ⚠️ The folder **names** above (`frontend`, `server`, `css`, `media`, `billing_system`)
-> are written into `gateway.cjs`, `render.yaml`, `package.json`, and `frontend/vite.config.ts`.
-> Renaming any of them requires updating those files too — otherwise the deploy breaks.
+> ⚠️ Path names above are wired in `gateway.cjs`, root `package.json`, and `kamaan_web/frontend/vite.config.ts`. Renaming folders requires updating those files.
 
-## Separate products in this repo
+## Local dev
 
-| Folder | What it is |
-|---|---|
-| `billing_system/` | A **separate internal product** — staff billing & operations. Contains its own server (`server/`), web app (`web/`), a Windows desktop tracker (`EmployeeAgent/`), and a Python agent (`application/`). Served on the site under `/billing`. |
-| `kamaan-mcp/` | The **Claude control layer** — lets you run the business from a Claude chat. |
+```bash
+npm run stack
+```
 
-## Supporting files
+Opens the marketing site on Vite (default `:5173`), Kamaan API on `:3000`, billing on `:4000` / `:3001`.
 
-| Folder / file | What it is |
-|---|---|
-| `docs/` | Written guides and reports (deploy notes, sitemap, roadmaps, dashboards). |
-| `BRAND.md`, `BRAND-palette.png` | The official brand guide (colours, fonts). See also `css/brand-tokens.css`. |
-| `CLAUDE.md` | Instructions for AI assistants working in this repo. |
+## Generated (not in git)
 
-## Where things get built (not in git)
-
-These are generated automatically and are intentionally **not** stored in git:
-`dist/`, `*/dist/`, `*/build/`, `node_modules/`, `__pycache__/`, `bin/`, `obj/`.
+`kamaan_web/dist/`, `kamaan_web/server/dist/`, `billing_system/**/dist`, `billing_system/web/build/`, `node_modules/`

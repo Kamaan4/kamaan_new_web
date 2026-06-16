@@ -28,8 +28,8 @@ graph TD
     end
 
     subgraph PUBLIC["🌐 Public Marketing Site"]
-        SITE["React SPA (frontend/)"]
-        KAPI["Kamaan Content API (server/)"]
+        SITE["React SPA (kamaan_web/frontend/)"]
+        KAPI["Kamaan Content API (kamaan_web/server/)"]
     end
 
     subgraph EXT["🔌 External Integrations (planned)"]
@@ -56,7 +56,7 @@ Production today is stitched together by **`gateway.cjs`**: it serves the built 
 
 ---
 
-## 2. Public marketing site (`frontend/` + `server/`)
+## 2. Public marketing site (`kamaan_web/frontend/` + `kamaan_web/server/`)
 
 The customer-facing storefront. React SPA backed by the Kamaan Content API
 (endpoints keep a legacy `.php` suffix from the original site migration).
@@ -87,7 +87,7 @@ graph LR
 | Social media design | Mobile app development | Social media marketing | |
 | Design systems | API integrations | | |
 
-**Content API (`server/`, Postgres via raw `pg`):**
+**Content API (`kamaan_web/server/`, Postgres via raw `pg`):**
 `/api/blog-posts.php` · `/api/works-projects.php` · `/api/case-study.php` · `/api/case-study-admin.php`
 · `/api/footer-theme.php` · `/api/agency-hero.php` · `/api/team-intro.php` · `/api/trusted-founders.php`
 · `/api/confessions.php` (reviews) · `/api/admin-auth.php` (bcrypt + sessions)

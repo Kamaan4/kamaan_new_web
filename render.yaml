@@ -13,7 +13,7 @@
 # string. Do not re-add a `databases:` block — it would create an empty Render DB and
 # a rebuild from this blueprint would wire the app to it instead of Supabase.
 #
-# Full env checklist (what to set in the dashboard): render.env.example
+# Full env checklist (what to set in the dashboard): kamaan_web/render.env.example
 # Production never reads .env files from disk — only Render-injected process.env.
 
 services:

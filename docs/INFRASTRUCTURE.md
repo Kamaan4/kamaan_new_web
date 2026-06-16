@@ -23,9 +23,10 @@ is **www.kamaansolutions.com**.
 ```
 Visitor → www.kamaansolutions.com → Render service (kamaan-new-web.onrender.com)
                                        → gateway.cjs  (the traffic director)
-                                            ├─ serves the React website (built from frontend/ → /dist)
-                                            ├─ /api      → Kamaan Content API   (server/, internal port 3001)
-                                            └─ /billing  → Billing/Ops API      (billing_system/server/, internal port 4001)
+                                            ├─ serves the React website (kamaan_web/dist, incl. public/media)
+                                            ├─ /media     → kamaan_web/media (admin uploads, when present)
+                                            ├─ /api      → Kamaan Content API   (kamaan_web/server/, port 3001)
+                                            └─ /billing  → Billing/Ops API      (billing_system/server/, port 4001)
                                                               ↓
                                             both APIs → Supabase Postgres (one shared database)
 ```
@@ -37,8 +38,8 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
 
 | App | What it does (plain language) | Folder |
 |---|---|---|
-| **Website** | The public site — home, works, services, blog, team, booking, contact (React). | `frontend/` |
-| **Content API** | Feeds the website its content (blog, case studies, works, team, reviews) + admin login. | `server/` |
+| **Website** | The public site — home, works, services, blog, team, booking, contact (React). | `kamaan_web/frontend/` |
+| **Content API** | Feeds the website its content (blog, case studies, works, team, reviews) + admin login. | `kamaan_web/server/` |
 | **Billing/Ops API** | Internal staff platform — invoices, clients, CRM, employee mgmt, tasks, chat. Served at `/billing`. | `billing_system/` |
 | **Gateway** | The traffic director that ties them into one service. | `gateway.cjs` |
 | **Claude control layer** | Lets the business be run from a Claude chat. | `kamaan-mcp/` |
@@ -49,7 +50,7 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
   has **no Render-managed Postgres** — `render.yaml` intentionally declares none, and the live
   `DATABASE_URL` env var points at the Supabase host (`...supabase.co`).
 - **How the apps connect:** both APIs use the **direct Postgres connection string** (`DATABASE_URL`) —
-  `server/` via raw `pg`, `billing_system/server/` via Prisma + `pg`. Supabase **Storage** uses the
+  `kamaan_web/server/` via raw `pg`, `billing_system/server/` via Prisma + `pg`. Supabase **Storage** uses the
   `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`). The website browser code never uses the Supabase anon key — it only
   calls the app's own `/api`.
 - **Security — Row Level Security (RLS) is ON for all 61 public tables** (migration
@@ -82,16 +83,15 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
 
 - **Billing uploads** (screenshots, logos, attachments) → 1 GB Render persistent disk mounted at
   `billing_system/server/uploads` (survives redeploys).
-- **Team images** → Supabase Storage (bucket `team-images`, survives redeploys).
-- ⚠️ **Kamaan media uploads** (works/blog images via `/admin`) write to the repo `media/` folder,
-  which is **ephemeral** on Render — committed images survive (they're in git), but newly uploaded
-  ones are lost on redeploy. Durable fix = external object storage; fine to defer if media is
-  committed through git.
+- **Team images** → Supabase Storage (bucket `kamaan-media`, folders like `team/`, `blog/`, `works/`)
+- ⚠️ **Admin CMS uploads** (blog, works, trusted-founder videos, team) go to **Supabase Storage**, not Render disk.
+  Postgres stores the public URL; files survive redeploys. Create the **`kamaan-media`** public bucket once in Supabase → Storage.
+- **Static marketing assets** (logo, favicon, hardcoded homepage fallbacks) stay in `frontend/public/media/` → built into `dist/`.
 
 ## Gotchas / things not to break
 
-- **Folder names are load-bearing.** `frontend`, `server`, `css`, `js`, `media`, `billing_system`
-  are hardcoded in `gateway.cjs`, `render.yaml`, `package.json`, and `frontend/vite.config.ts`.
+- **Folder names are load-bearing.** `kamaan_web`, `billing_system`, and paths inside them are hardcoded in
+  `gateway.cjs`, `render.yaml`, root `package.json`, and `kamaan_web/frontend/vite.config.ts`.
   Renaming any of them breaks the deploy unless those files are updated too.
 - **Do not re-add a `databases:` block to `render.yaml`.** It would create an empty Render Postgres,
   and a rebuild from the blueprint would wire the app to it instead of Supabase.

@@ -4,7 +4,8 @@ One Render **web service** runs everything via `npm run render:start`:
 
 ```
 Browser ──▶ Gateway (Render $PORT)
-              ├── serves the SPA from /dist
+              ├── serves SPA from kamaan_web/dist (+ static /media from build)
+              ├── /media (optional) ──▶ kamaan_web/media admin uploads
               ├── /api      ──▶ Kamaan content API   (127.0.0.1:3001)
               └── /billing  ──▶ Billing/Ops API      (127.0.0.1:4001)
                                   ▲
@@ -86,8 +87,7 @@ Use the same service-account login on both machines. See [`../kamaan-mcp/README.
 ## Known limitation: Kamaan media uploads
 
 The persistent disk covers **billing** uploads (screenshots, logos, attachments). Kamaan's
-own media uploads (works/blog images via `/admin`) write to `MEDIA_ROOT` (repo `media/`),
-which is **ephemeral** on Render — committed images survive (they're in git), but newly
-uploaded ones are lost on redeploy. Render allows only one disk per service, so the durable
-fix is external object storage (e.g. S3/R2) for Kamaan media. Fine to defer if you commit
-media through git for now.
+admin uploads (works/blog images via `/admin`) write to **`kamaan_web/media/`** (`MEDIA_ROOT`),
+which is **ephemeral** on Render. Static marketing assets live in **`kamaan_web/frontend/public/media/`**
+and are baked into **`kamaan_web/dist/media/`** on build. Render allows only one disk per service;
+the durable fix is Supabase Storage (or S3/R2) for admin uploads.

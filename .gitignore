@@ -8,8 +8,8 @@ node_modules/
 !**/.env.example
 
 # Build / generated (paths used by this repo)
-/dist/
-/server/dist/
+/kamaan_web/dist/
+/kamaan_web/server/dist/
 /billing_system/server/dist/
 /billing_system/web/build/
 *.tsbuildinfo
@@ -51,7 +51,10 @@ data-reels/
 data/reels/
 data reels/
 
-# Repo-root media/ is tracked (served at /media/ in dev and production).
-# Large 120fps showreel — not in git (deploy via server/CDN if needed)
-media/showreel-120fps.mp4
+# Static marketing media lives in kamaan_web/frontend/public/media/ (copied into dist on build).
+# Large 120fps showreel — not in git (deploy via CDN/Supabase if needed)
+kamaan_web/frontend/public/media/showreel-120fps.mp4
+# Runtime admin uploads (until Supabase bucket)
+kamaan_web/media/*
+!kamaan_web/media/.gitkeep
 New Text Document.txt

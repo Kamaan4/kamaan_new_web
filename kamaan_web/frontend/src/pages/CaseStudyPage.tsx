@@ -1,0 +1,158 @@
+import '@/css/case-study.css';
+import { Helmet } from 'react-helmet-async';
+import { useLayoutEffect, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import caseStudyRootHtml from '@/markup/case-study-root.html?raw';
+import { initCaseStudyPage } from '@/motion/caseStudyPage';
+import { loadScript } from '@/lib/loadScript';
+
+function wireCaseStudySlug(slug: string) {
+  const path = `/case-study/${encodeURIComponent(slug)}`;
+  const search = `slug=${encodeURIComponent(slug)}`;
+  window.history.replaceState(window.history.state, '', `${path}?${search}`);
+}
+
+function initRipples() {
+  const w = window as unknown as {
+    jQuery?: (sel: string) => {
+      length: number;
+      ripples?: (opts: Record<string, unknown>) => unknown;
+      on?: (ev: string, fn: () => void) => unknown;
+      get?: (i: number) => HTMLCanvasElement | null;
+    };
+  };
+  const $ = w.jQuery;
+  if (!$) return;
+  const $rippleArea = $('#case-study-hero.ripple-bg');
+  if (!$rippleArea.length || typeof $rippleArea.ripples !== 'function') return;
+
+  let rippleTimeout = 0;
+  let motionCheckInterval = 0;
+  let isPlaying = false;
+
+  const stopMotionCheck = () => {
+    if (motionCheckInterval) {
+      window.clearInterval(motionCheckInterval);
+      motionCheckInterval = 0;
+    }
+  };
+
+  const startMotionCheck = () => {
+    const el = $rippleArea.get(0);
+    if (!el || typeof el.getContext !== 'function') return;
+    const ctx = el.getContext('2d');
+    if (!ctx) return;
+
+    let lastFrame: Uint8ClampedArray | null = null;
+    let stillCounter = 0;
+    stopMotionCheck();
+
+    motionCheckInterval = window.setInterval(() => {
+      try {
+        const frame = ctx.getImageData(0, 0, 10, 10).data;
+        if (lastFrame) {
+          let diff = 0;
+          for (let i = 0; i < frame.length; i++) diff += Math.abs(frame[i] - lastFrame[i]);
+          stillCounter = diff < 12 ? stillCounter + 1 : 0;
+          if (stillCounter >= 5) {
+            $rippleArea.ripples?.('pause');
+            isPlaying = false;
+            stopMotionCheck();
+          }
+        }
+        lastFrame = frame;
+      } catch {
+        stopMotionCheck();
+      }
+    }, 220);
+  };
+
+  const resumeRipple = () => {
+    if (!isPlaying) {
+      $rippleArea.ripples?.('play');
+      isPlaying = true;
+    }
+    if (rippleTimeout) window.clearTimeout(rippleTimeout);
+    stopMotionCheck();
+    rippleTimeout = window.setTimeout(startMotionCheck, 1800);
+  };
+
+  try {
+    $rippleArea.ripples({
+      resolution: 72,
+      perturbance: 0.02,
+      dropRadius: 46,
+      interactive: true,
+    });
+    $rippleArea.on?.('mousemove touchmove', resumeRipple);
+    $rippleArea.ripples?.('pause');
+  } catch {
+    /* WebGL unavailable */
+  }
+}
+
+export function CaseStudyPage() {
+  const { slug: slugParam } = useParams();
+  const slug = (slugParam || '').trim();
+
+  useLayoutEffect(() => {
+    if (!slug) return;
+    wireCaseStudySlug(slug);
+  }, [slug]);
+
+  useEffect(() => {
+    if (!slug) return;
+    document.documentElement.classList.add('case-study-lock');
+    document.body.className = 'case-study-page case-study-page--case-ref';
+
+    let cancelled = false;
+    let rippleTimer = 0;
+    const cleanupCaseStudy = initCaseStudyPage(slug);
+
+    const runRipples = async () => {
+      try {
+        await loadScript('https://code.jquery.com/jquery-3.6.0.min.js');
+        if (cancelled) return;
+        await loadScript('https://cdn.jsdelivr.net/gh/sirxemic/jquery.ripples/dist/jquery.ripples-min.js');
+        if (cancelled) return;
+        rippleTimer = window.setTimeout(() => {
+          if (!cancelled) initRipples();
+        }, 900);
+      } catch {
+        /* ignore */
+      }
+    };
+    void runRipples();
+
+    return () => {
+      cancelled = true;
+      if (rippleTimer) window.clearTimeout(rippleTimer);
+      cleanupCaseStudy();
+      document.documentElement.classList.remove('case-study-lock');
+      document.body.className = '';
+      try {
+        const w = window as unknown as {
+          jQuery?: (sel: string) => { ripples?: (a: string) => void; length: number };
+        };
+        const jq = w.jQuery;
+        const el = jq?.('#case-study-hero.ripple-bg');
+        if (el && el.length) el.ripples?.('destroy');
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [slug]);
+
+  if (!slug) {
+    return <p className="case-study-error">Missing slug.</p>;
+  }
+
+  return (
+    <>
+      <Helmet>
+        <title>Case study · Kamaan</title>
+      </Helmet>
+      <div key={slug} dangerouslySetInnerHTML={{ __html: caseStudyRootHtml.trim() }} />
+    </>
+  );
+}
