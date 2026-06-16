@@ -8,12 +8,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRootEnv = path.resolve(here, '..', '..', '.env');
 const serverEnv = path.join(here, '.env');
 
-if (fs.existsSync(repoRootEnv)) {
-  loadEnv({ path: repoRootEnv });
-} else if (fs.existsSync(serverEnv)) {
-  loadEnv({ path: serverEnv });
-} else {
-  loadEnv();
+/** Production (Render): DATABASE_URL comes from the dashboard only. */
+if (process.env.NODE_ENV !== 'production') {
+  if (fs.existsSync(repoRootEnv)) {
+    loadEnv({ path: repoRootEnv });
+  } else if (fs.existsSync(serverEnv)) {
+    loadEnv({ path: serverEnv });
+  } else {
+    loadEnv();
+  }
 }
 
 export default defineConfig({

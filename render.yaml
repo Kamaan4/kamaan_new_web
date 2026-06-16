@@ -12,6 +12,9 @@
 # Postgres here. DATABASE_URL is set manually (see below) to the Supabase connection
 # string. Do not re-add a `databases:` block — it would create an empty Render DB and
 # a rebuild from this blueprint would wire the app to it instead of Supabase.
+#
+# Full env checklist (what to set in the dashboard): render.env.example
+# Production never reads .env files from disk — only Render-injected process.env.
 
 services:
   - type: web
@@ -61,12 +64,12 @@ services:
       - key: FRONTEND_URL
         sync: false
 
-      # Supabase Storage — for team image uploads (survives redeploys).
+      # Supabase Storage — team image uploads (server-side secret key, not legacy service_role JWT).
       # Value: https://keqchaexlimwbjferzqu.supabase.co
       - key: SUPABASE_URL
         sync: false
-      # Service role key from Supabase dashboard → Settings → API → service_role.
-      - key: SUPABASE_SERVICE_ROLE_KEY
+      # Supabase → Settings → API Keys → Secret keys → default (sb_secret_…).
+      - key: SUPABASE_SECRET_KEY
         sync: false
 
       # Optional Google OAuth (leave blank to disable).

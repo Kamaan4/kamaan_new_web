@@ -3,14 +3,27 @@ import { config } from './config.js';
 
 const BUCKET = 'team-images';
 
-function getClient(): StorageClient {
-  if (!config.supabaseUrl || !config.supabaseServiceRoleKey) {
-    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set for image uploads.');
+/**
+ * Supabase Storage auth headers.
+ * - New secret keys (sb_secret_…): apikey header only — Bearer triggers "Invalid JWT".
+ * - Legacy service_role JWT (eyJ…): apikey + Bearer for backward compatibility.
+ * @see https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
+ */
+function storageAuthHeaders(secretKey: string): Record<string, string> {
+  const headers: Record<string, string> = { apikey: secretKey };
+  if (secretKey.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${secretKey}`;
   }
-  return new StorageClient(`${config.supabaseUrl}/storage/v1`, {
-    apikey: config.supabaseServiceRoleKey,
-    Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
-  });
+  return headers;
+}
+
+function getClient(): StorageClient {
+  if (!config.supabaseUrl || !config.supabaseSecretKey) {
+    throw new Error(
+      'SUPABASE_URL and SUPABASE_SECRET_KEY must be set for team image uploads (Supabase → Settings → API Keys → Secret keys).',
+    );
+  }
+  return new StorageClient(`${config.supabaseUrl}/storage/v1`, storageAuthHeaders(config.supabaseSecretKey));
 }
 
 export async function uploadTeamImage(

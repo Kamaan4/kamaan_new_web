@@ -50,7 +50,7 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
   `DATABASE_URL` env var points at the Supabase host (`...supabase.co`).
 - **How the apps connect:** both APIs use the **direct Postgres connection string** (`DATABASE_URL`) —
   `server/` via raw `pg`, `billing_system/server/` via Prisma + `pg`. Supabase **Storage** uses the
-  `SUPABASE_SERVICE_ROLE_KEY`. The website browser code never uses the Supabase anon key — it only
+  `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`). The website browser code never uses the Supabase anon key — it only
   calls the app's own `/api`.
 - **Security — Row Level Security (RLS) is ON for all 61 public tables** (migration
   `enable_rls_all_tables`, applied 2026-06-16), with **no policies**. This is the correct, safe
@@ -68,7 +68,7 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
 | `NODE_ENV=production` | set | triggers startup migrations on both APIs |
 | `TRUST_PROXY=1`, `SESSION_COOKIE_SECURE=1` | set | correct behaviour behind Render's proxy |
 | `FRONTEND_URL` | set | `https://www.kamaansolutions.com` (billing Google-auth redirects) |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | set | team-image uploads to Supabase Storage |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | set | team-image uploads to Supabase Storage |
 | `GOOGLE_CLIENT_ID(S)` | optional | leave blank to disable Google login |
 | `PORT` | Render | bound automatically — do **not** set it yourself |
 

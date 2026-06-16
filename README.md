@@ -22,6 +22,7 @@ Nothing here changes how the site looks — it's just a guide.
 |---|---|
 | `gateway.cjs` | The traffic director in production — serves the site and routes `/api` and `/billing`. |
 | `render.yaml` | Deploy recipe for Render (the host). |
+| `render.env.example` | **Production env checklist** — every key to set in the Render dashboard (not a file to upload). |
 | `package.json` | Top-level scripts that build and start all the pieces together. |
 | `.htaccess` | Apache fallback rules (for Apache-style hosting). |
 

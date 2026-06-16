@@ -1,5 +1,5 @@
 import express from 'express';
-import { config } from './config.js';
+import { assertProductionSecrets, config } from './config.js';
 import { pool } from './db.js';
 import { sessionMiddleware } from './sessionMiddleware.js';
 import { installMiscRoutes } from './routesMisc.js';
@@ -54,6 +54,8 @@ app.use((_req, res) => {
 });
 
 async function start(): Promise<void> {
+  assertProductionSecrets();
+
   if (process.env.NODE_ENV === 'production' && config.databaseUrl) {
     try {
       await runMigrations();
