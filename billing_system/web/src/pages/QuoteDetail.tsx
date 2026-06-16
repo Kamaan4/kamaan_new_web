@@ -1,41 +1,211 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Box, Button, CircularProgress, Paper, Stack, TextField, Typography, MenuItem, Alert } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
-import { quotesApi } from '../utils/api';
-import { formatMoney } from '../utils/invoiceCurrency';
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+  MenuItem,
+  Alert,
+  IconButton,
+  InputAdornment,
+  List,
+  ListItem,
+  ListItemText,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+} from '@mui/material';
+import { ArrowBack, Search, Add as AddIcon, Delete, Save, CheckCircle } from '@mui/icons-material';
+import { apiRequest, quotesApi, ApiError } from '../utils/api';
+import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
 
 const STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED'] as const;
+const CURRENCIES = Object.keys(CURRENCY_DETAILS);
+
+interface Product {
+  id: string;
+  name: string;
+  description: string | null;
+  rateCents: number;
+  category: string;
+  isActive: boolean;
+}
+interface QuoteLine {
+  id?: string;
+  sortOrder: number;
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+  taxRate: number;
+}
 
 export default function QuoteDetail() {
   const { quoteId } = useParams<{ quoteId: string }>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
   const [quote, setQuote] = useState<any>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productSearch, setProductSearch] = useState('');
+
+  const [title, setTitle] = useState('');
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>('DRAFT');
+  const [currency, setCurrency] = useState('USD');
+  const [dueDate, setDueDate] = useState('');
+  const [internalNotes, setInternalNotes] = useState('');
+  const [lines, setLines] = useState<QuoteLine[]>([]);
+  const [discountCents, setDiscountCents] = useState(0);
+  const [shippingCents, setShippingCents] = useState(0);
+  const [taxRatePct, setTaxRatePct] = useState(0);
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [activateConfirmOpen, setActivateConfirmOpen] = useState(false);
+
+  const hydrate = useCallback((q: any) => {
+    setQuote(q);
+    setTitle(q.title ?? '');
+    setStatus(q.status);
+    setCurrency(q.currency || 'USD');
+    setDueDate(q.dueDate ? String(q.dueDate).split('T')[0] : '');
+    setInternalNotes(q.internalNotes || '');
+    setDiscountCents(q.discountCents ?? 0);
+    setShippingCents(q.shippingCents ?? 0);
+    setTaxRatePct((q.items || [])[0]?.taxRate ?? 0);
+    setLines(
+      (q.items || []).map((it: any, i: number) => ({
+        id: it.id,
+        sortOrder: it.sortOrder ?? i,
+        description: it.description,
+        quantity: it.quantity,
+        unitPriceCents: it.unitPriceCents,
+        taxRate: it.taxRate ?? 0,
+      }))
+    );
+  }, []);
 
   useEffect(() => {
     if (!quoteId) return;
     (async () => {
       try {
         setLoading(true);
-        const q = await quotesApi.get(quoteId);
-        setQuote(q);
+        const [q, prods] = await Promise.all([
+          quotesApi.get(quoteId),
+          apiRequest<Product[]>('/products?active=true').catch(() => [] as Product[]),
+        ]);
+        hydrate(q);
+        setProducts(prods);
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : 'Failed to load quote');
       } finally {
         setLoading(false);
       }
     })();
-  }, [quoteId]);
+  }, [quoteId, hydrate]);
 
-  const save = async (patch: Record<string, unknown>) => {
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return [];
+    return products.filter((p) => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
+  }, [products, productSearch]);
+
+  const subtotalCents = lines.reduce((s, l) => s + Math.round(l.quantity * l.unitPriceCents), 0);
+  const taxCents = lines.reduce((s, l) => s + Math.round((Math.round(l.quantity * l.unitPriceCents) * taxRatePct) / 100), 0);
+  const totalCents = Math.max(0, subtotalCents - discountCents + shippingCents + taxCents);
+  const converted = Boolean(quote?.convertedInvoiceId);
+
+  const addProduct = (p: Product) => {
+    setLines((prev) => [
+      ...prev,
+      { sortOrder: prev.length, description: p.name, quantity: 1, unitPriceCents: p.rateCents, taxRate: taxRatePct },
+    ]);
+    setProductSearch('');
+  };
+  const addCustom = () => {
+    setLines((prev) => [...prev, { sortOrder: prev.length, description: 'Line item', quantity: 1, unitPriceCents: 0, taxRate: taxRatePct }]);
+  };
+  const updateLine = (i: number, field: keyof QuoteLine, value: string | number) => {
+    setLines((prev) => {
+      const next = [...prev];
+      next[i] = { ...next[i], [field]: value };
+      return next;
+    });
+  };
+  const removeLine = (i: number) => setLines((prev) => prev.filter((_, idx) => idx !== i).map((l, idx) => ({ ...l, sortOrder: idx })));
+
+  const buildPayload = (overrides: Record<string, unknown> = {}) => ({
+    title: title.trim(),
+    currency,
+    dueDate: dueDate || null,
+    internalNotes: internalNotes || null,
+    discountCents,
+    shippingCents,
+    items: lines.map((l, i) => ({
+      sortOrder: i,
+      description: l.description,
+      quantity: l.quantity,
+      unitPriceCents: l.unitPriceCents,
+      taxRate: taxRatePct,
+    })),
+    ...overrides,
+  });
+
+  const save = async (overrides: Record<string, unknown> = {}) => {
     if (!quoteId) return;
     try {
-      const q = await quotesApi.update(quoteId, patch);
-      setQuote(q);
+      setSaving(true);
+      setError(null);
+      setSaveSuccess(false);
+      const q = await quotesApi.update(quoteId, buildPayload(overrides));
+      hydrate(q);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2500);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to save');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const changeStatus = async (next: (typeof STATUSES)[number]) => {
+    setStatus(next);
+    await save({ status: next });
+  };
+
+  const doConvert = async (activateClient = false) => {
+    if (!quoteId) return;
+    try {
+      setSaving(true);
+      setError(null);
+      // Persist latest edits first so the invoice matches what's on screen.
+      await quotesApi.update(quoteId, buildPayload());
+      const invoice = await quotesApi.convert(quoteId, activateClient ? { activateClient: true } : undefined);
+      setConvertOpen(false);
+      setActivateConfirmOpen(false);
+      navigate(`/app/invoices/${invoice.id}`);
+    } catch (e: unknown) {
+      if (e instanceof ApiError && e.code === 'CLIENT_NEEDS_ACTIVATION') {
+        setConvertOpen(false);
+        setActivateConfirmOpen(true);
+      } else {
+        setError(e instanceof Error ? e.message : 'Failed to convert quote');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -47,69 +217,322 @@ export default function QuoteDetail() {
       </Box>
     );
   }
-  if (error || !quote) {
+  if (!quote) {
     return (
       <Box>
-        <Button startIcon={<ArrowBack />} onClick={() => navigate(-1)} sx={{ mb: 2 }}>
-          Back
+        <Button startIcon={<ArrowBack />} onClick={() => navigate('/app/quotes')} sx={{ mb: 2 }}>
+          Back to quotes
         </Button>
-        <Alert severity="error">{error || 'Not found'}</Alert>
+        <Alert severity="error">{error || 'Quote not found'}</Alert>
       </Box>
     );
   }
 
-  const clientId = quote.clientId;
-  const cur = quote.currency || 'USD';
+  const cur = currency in CURRENCY_DETAILS ? currency : 'USD';
 
   return (
-    <Box sx={{ maxWidth: 720 }}>
-      <Button
-        startIcon={<ArrowBack />}
-        onClick={() => (clientId ? navigate(`/app/clients/${clientId}`) : navigate('/app/clients'))}
-        sx={{ mb: 2, textTransform: 'none' }}
-      >
-        {clientId ? 'Back to client' : 'All clients'}
-      </Button>
-      <Typography variant="h4" fontWeight={700} gutterBottom>
-        {quote.quoteNumber}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {quote.client?.displayName ?? 'Client'}
-      </Typography>
+    <Box sx={{ maxWidth: 920 }}>
+      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 3 }}>
+        <IconButton onClick={() => navigate('/app/quotes')} size="small">
+          <ArrowBack />
+        </IconButton>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="h5" fontWeight={700} noWrap>
+            {quote.quoteNumber}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" noWrap>
+            {quote.client?.displayName ?? 'Client'}
+          </Typography>
+        </Box>
+        <Chip label={status} size="small" />
+      </Stack>
 
-      <Paper sx={{ p: 3, borderRadius: 2 }}>
-        <Stack spacing={2}>
-          <TextField
-            label="Title"
-            fullWidth
-            defaultValue={quote.title ?? ''}
-            key={`title-${quote.updatedAt}`}
-            onBlur={(e) => save({ title: e.target.value })}
-          />
-          <TextField
-            select
-            label="Status"
-            fullWidth
-            value={quote.status}
-            onChange={(e) => save({ status: e.target.value })}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+      {saveSuccess && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaveSuccess(false)}>
+          Quote saved.
+        </Alert>
+      )}
+      {converted && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => navigate(`/app/invoices/${quote.convertedInvoiceId}`)}>
+              Open invoice
+            </Button>
+          }
+        >
+          This quote was turned into an invoice. Editing it here won't change the invoice.
+        </Alert>
+      )}
+
+      <Stack spacing={3}>
+        <Card>
+          <CardContent>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <TextField label="Title" fullWidth size="small" value={title} onChange={(e) => setTitle(e.target.value)} />
+              <TextField
+                select
+                label="Status"
+                size="small"
+                value={status}
+                onChange={(e) => changeStatus(e.target.value as (typeof STATUSES)[number])}
+                sx={{ minWidth: 160 }}
+              >
+                {STATUSES.map((s) => (
+                  <MenuItem key={s} value={s}>
+                    {s}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>
+              <TextField
+                select
+                label="Currency"
+                size="small"
+                value={cur}
+                onChange={(e) => setCurrency(e.target.value)}
+                sx={{ minWidth: 200 }}
+              >
+                {CURRENCIES.map((c) => (
+                  <MenuItem key={c} value={c}>
+                    {CURRENCY_DETAILS[c]?.label ?? c}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                label="Valid until"
+                type="date"
+                size="small"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                sx={{ minWidth: 200 }}
+              />
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+              Line items
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
+              <TextField
+                size="small"
+                placeholder="Search products…"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                InputProps={{ startAdornment: <InputAdornment position="start"><Search /></InputAdornment> }}
+                sx={{ maxWidth: 300 }}
+              />
+              <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={addCustom}>
+                Add custom item
+              </Button>
+            </Stack>
+            {productSearch.trim() !== '' && (
+              <Paper variant="outlined" sx={{ p: 1.5, mb: 2, maxHeight: 240, overflow: 'auto' }}>
+                {filteredProducts.length === 0 ? (
+                  <Typography variant="caption" color="text.secondary">No matching products.</Typography>
+                ) : (
+                  <List dense disablePadding>
+                    {filteredProducts.map((p) => (
+                      <ListItem
+                        key={p.id}
+                        disablePadding
+                        secondaryAction={
+                          <Button size="small" variant="outlined" onClick={() => addProduct(p)}>
+                            Add
+                          </Button>
+                        }
+                        sx={{ py: 0.5 }}
+                      >
+                        <ListItemText primary={p.name} secondary={`${formatMoney(p.rateCents, cur)} • ${p.category}`} />
+                      </ListItem>
+                    ))}
+                  </List>
+                )}
+              </Paper>
+            )}
+
+            <TableContainer component={Paper} variant="outlined">
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell width={40}>#</TableCell>
+                    <TableCell>Description</TableCell>
+                    <TableCell align="right" width={90}>Qty</TableCell>
+                    <TableCell align="right" width={120}>Rate</TableCell>
+                    <TableCell align="right" width={110}>Total</TableCell>
+                    <TableCell width={48} />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {lines.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6}>
+                        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+                          No line items yet. Search a product or add a custom item.
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    lines.map((line, i) => (
+                      <TableRow key={i}>
+                        <TableCell>{i + 1}</TableCell>
+                        <TableCell>
+                          <TextField size="small" fullWidth value={line.description} onChange={(e) => updateLine(i, 'description', e.target.value)} />
+                        </TableCell>
+                        <TableCell align="right">
+                          <TextField
+                            size="small"
+                            type="number"
+                            value={line.quantity}
+                            onChange={(e) => updateLine(i, 'quantity', parseFloat(e.target.value) || 0)}
+                            inputProps={{ min: 0.01, step: 0.01 }}
+                            sx={{ width: 80 }}
+                          />
+                        </TableCell>
+                        <TableCell align="right">
+                          <TextField
+                            size="small"
+                            type="number"
+                            value={(line.unitPriceCents / 100).toFixed(2)}
+                            onChange={(e) => updateLine(i, 'unitPriceCents', Math.round((parseFloat(e.target.value) || 0) * 100))}
+                            inputProps={{ min: 0, step: 0.01 }}
+                            sx={{ width: 100 }}
+                          />
+                        </TableCell>
+                        <TableCell align="right">{formatMoney(Math.round(line.quantity * line.unitPriceCents), cur)}</TableCell>
+                        <TableCell>
+                          <IconButton size="small" color="error" onClick={() => removeLine(i)}>
+                            <Delete fontSize="small" />
+                          </IconButton>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+              <Stack spacing={1} sx={{ width: 320 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Subtotal</Typography>
+                  <Typography variant="body2">{formatMoney(subtotalCents, cur)}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Discount</Typography>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={(discountCents / 100).toFixed(2)}
+                    onChange={(e) => setDiscountCents(Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100)))}
+                    inputProps={{ min: 0, step: 0.01 }}
+                    sx={{ width: 120 }}
+                  />
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Shipping</Typography>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={(shippingCents / 100).toFixed(2)}
+                    onChange={(e) => setShippingCents(Math.max(0, Math.round((parseFloat(e.target.value) || 0) * 100)))}
+                    inputProps={{ min: 0, step: 0.01 }}
+                    sx={{ width: 120 }}
+                  />
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary">Tax %</Typography>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={taxRatePct}
+                    onChange={(e) => setTaxRatePct(Math.max(0, parseFloat(e.target.value) || 0))}
+                    inputProps={{ min: 0, step: 0.5 }}
+                    sx={{ width: 120 }}
+                  />
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" color="text.secondary">Tax</Typography>
+                  <Typography variant="body2">{formatMoney(taxCents, cur)}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+                  <Typography variant="body1" fontWeight={700}>Total</Typography>
+                  <Typography variant="body1" fontWeight={700}>{formatMoney(totalCents, cur)}</Typography>
+                </Box>
+              </Stack>
+            </Box>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+              Internal notes (not shown to the client)
+            </Typography>
+            <TextField fullWidth multiline minRows={3} size="small" value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} placeholder="Notes for your team…" />
+          </CardContent>
+        </Card>
+
+        <Stack direction="row" spacing={2} flexWrap="wrap">
+          <Button variant="contained" startIcon={<Save />} onClick={() => save()} disabled={saving}>
+            Save quote
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<CheckCircle />}
+            onClick={() => setConvertOpen(true)}
+            disabled={saving || converted || lines.length === 0}
+            sx={{ background: 'var(--flow-gradient)', '&:hover': { background: 'var(--flow-gradient-hover)' } }}
           >
-            {STATUSES.map((s) => (
-              <MenuItem key={s} value={s}>
-                {s}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            label="Total (cents)"
-            type="number"
-            fullWidth
-            defaultValue={quote.totalCents ?? 0}
-            key={`tot-${quote.updatedAt}`}
-            onBlur={(e) => save({ totalCents: parseInt(e.target.value, 10) || 0 })}
-            helperText={`Display: ${formatMoney(quote.totalCents ?? 0, cur)}`}
-          />
+            Convert to invoice
+          </Button>
         </Stack>
-      </Paper>
+      </Stack>
+
+      <Dialog open={convertOpen} onClose={() => setConvertOpen(false)}>
+        <DialogTitle>Convert quote to invoice?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            This creates a new <strong>draft invoice</strong> for {quote.client?.displayName ?? 'this client'} with the same
+            line items and totals. The quote is marked <strong>Accepted</strong>. You can review and finalize the invoice
+            afterwards.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConvertOpen(false)}>Cancel</Button>
+          <Button variant="contained" onClick={() => doConvert(false)} disabled={saving}>
+            Convert
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={activateConfirmOpen} onClose={() => setActivateConfirmOpen(false)}>
+        <DialogTitle>Activate client?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {quote.client?.displayName ?? 'This client'} is still a <strong>prospect</strong>. Converting the quote will move
+            them to <strong>Active</strong> so billing can proceed.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setActivateConfirmOpen(false)}>Cancel</Button>
+          <Button variant="contained" onClick={() => doConvert(true)} disabled={saving}>
+            Activate &amp; convert
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

@@ -49,6 +49,7 @@ interface DashboardData {
     currency: string;
     totalBilledCents: number;
     unpaidCents: number;
+    collectedCents?: number;
   };
   activity?: DashboardActivityRow[];
   charts?: {
@@ -478,7 +479,8 @@ export default function Dashboard() {
   const currency = data.amounts.currency || "USD";
   const fmt = (cents: number) => (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const paid = data.invoices.byStatus["PAID"]?.totalCents || 0;
-  const collectedCents = paid;
+  // Real cash collected (includes partial payments on still-open invoices); falls back to fully-paid totals.
+  const collectedCents = data.amounts.collectedCents ?? paid;
   const pendingCount = (data.invoices.byStatus["SENT"]?.count || 0) + data.invoices.overdueCount;
   const recentTimeEntries = (data.activity || []).filter((a) => a.kind.toLowerCase().includes("time")).length;
   const dealStageMovements = (data.activity || []).filter((a) => a.kind.toLowerCase().includes("deal")).length;
@@ -515,9 +517,9 @@ export default function Dashboard() {
         }}
       >
         <KpiCard
-          label="Total revenue this month"
+          label="Total billed"
           value={fmtMoney(currency, data.amounts.totalBilledCents)}
-          sub="Billed amount for current period"
+          sub="All issued invoices (sent, paid, overdue)"
           icon={<TrendingUp />}
         />
         <KpiCard

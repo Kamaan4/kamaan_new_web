@@ -34,6 +34,36 @@ function TabPanel({ children, value, index }: { children: React.ReactNode; value
   return <Box sx={{ pt: 2 }}>{children}</Box>;
 }
 
+/** Screenshot card — emsAgentScreenshotUrl now fetches a short-lived token (async), so resolve it into state. */
+function ScreenshotCard({ id, capturedAt }: { id: string; capturedAt: string }) {
+  const [src, setSrc] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    emsAgentScreenshotUrl(id)
+      .then((u) => alive && setSrc(u))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  return (
+    <Card variant="outlined" sx={{ width: 280 }}>
+      <CardMedia
+        component="img"
+        height="160"
+        image={src}
+        alt={`Screenshot ${id}`}
+        sx={{ objectFit: "cover", bgcolor: "grey.100" }}
+      />
+      <Box sx={{ p: 1 }}>
+        <Typography variant="caption" display="block" color="text.secondary">
+          {new Date(capturedAt).toLocaleString()}
+        </Typography>
+      </Box>
+    </Card>
+  );
+}
+
 function localYmd(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -431,22 +461,7 @@ export default function EmsEmployeeAgent() {
               {shots.length === 0 ? (
                 <Typography color="text.secondary">No screenshots in range.</Typography>
               ) : (
-                shots.map((s) => (
-                  <Card key={s.id} variant="outlined" sx={{ width: 280 }}>
-                    <CardMedia
-                      component="img"
-                      height="160"
-                      image={emsAgentScreenshotUrl(s.id)}
-                      alt={`Screenshot ${s.id}`}
-                      sx={{ objectFit: "cover", bgcolor: "grey.100" }}
-                    />
-                    <Box sx={{ p: 1 }}>
-                      <Typography variant="caption" display="block" color="text.secondary">
-                        {new Date(s.capturedAt).toLocaleString()}
-                      </Typography>
-                    </Box>
-                  </Card>
-                ))
+                shots.map((s) => <ScreenshotCard key={s.id} id={s.id} capturedAt={s.capturedAt} />)
               )}
             </Stack>
           </TabPanel>

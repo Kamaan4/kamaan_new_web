@@ -75,24 +75,33 @@ export default function DirectChat() {
       window.dispatchEvent(new Event("workspace-notifications-changed"));
     }).catch(() => {});
     loadMessages();
-    const es = new EventSource(directMessagesApi.streamUrl(peerUserId));
-    es.addEventListener("message", (ev) => {
-      try {
-        const parsed = JSON.parse((ev as MessageEvent).data) as DirectMessageRow;
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === parsed.id)) return prev;
-          return [...prev, parsed];
-        });
-        if (parsed.senderUserId !== user?.id) {
-          void workspaceNotificationsApi.markDmRead(peerUserId).then(() => {
-            window.dispatchEvent(new Event("workspace-notifications-changed"));
+    let es: EventSource | null = null;
+    let alive = true;
+    // streamUrl() now fetches a short-lived token, so it's async; connect once it resolves.
+    directMessagesApi.streamUrl(peerUserId).then((url) => {
+      if (!alive) return;
+      es = new EventSource(url);
+      es.addEventListener("message", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as DirectMessageRow;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === parsed.id)) return prev;
+            return [...prev, parsed];
           });
+          if (parsed.senderUserId !== user?.id) {
+            void workspaceNotificationsApi.markDmRead(peerUserId).then(() => {
+              window.dispatchEvent(new Event("workspace-notifications-changed"));
+            });
+          }
+        } catch {
+          /* ignore */
         }
-      } catch {
-        /* ignore */
-      }
+      });
     });
-    return () => es.close();
+    return () => {
+      alive = false;
+      es?.close();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peerUserId, loadMessages]);
 

@@ -45,6 +45,7 @@ import {
 } from '@mui/icons-material';
 import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
 import { useAuth } from '../context/AuthContext';
+import BillableItemsPicker from '../components/BillableItemsPicker';
 
 export interface Product {
   id: string;
@@ -153,6 +154,8 @@ export interface InvoiceDraftCreateOrderProps {
   setDueDate: (v: string) => void;
   subtotalCents: number;
   taxCents: number;
+  taxRatePct: number;
+  setTaxRatePct: (n: number) => void;
   estimatedTotalCents: number;
   discountCents: number;
   shippingCents: number;
@@ -170,6 +173,7 @@ export interface InvoiceDraftCreateOrderProps {
   saveDraft: () => void;
   openPdf: () => void;
   setFinalizeOpen: (v: boolean) => void;
+  onAddBillables: (ids: string[]) => Promise<void>;
 }
 
 export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderProps) {
@@ -212,6 +216,8 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
     setDueDate,
     subtotalCents,
     taxCents,
+    taxRatePct,
+    setTaxRatePct,
     estimatedTotalCents,
     discountCents,
     shippingCents,
@@ -229,6 +235,7 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
     saveDraft,
     openPdf,
     setFinalizeOpen,
+    onAddBillables,
   } = props;
 
   const { company } = useAuth();
@@ -422,6 +429,13 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
             </CardContent>
           </Card>
 
+          <BillableItemsPicker
+            clientId={clientId}
+            currency={cur}
+            disabled={!invoice || creating}
+            onAdd={onAddBillables}
+          />
+
           <Card sx={{ ...cardSx, mt: 2 }}>
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>
@@ -478,16 +492,28 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
                     </Typography>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Stack direction="row" alignItems="center" spacing={0.5}>
+                    <Stack direction="row" alignItems="center" spacing={0.75}>
                       <Typography variant="body2" color="text.primary">
-                        Estimated tax
+                        Tax
                       </Typography>
-                      <Tooltip title="Tax is calculated from line items when you save.">
+                      <TextField
+                        size="small"
+                        type="number"
+                        value={taxRatePct}
+                        onChange={(e) => {
+                          const n = parseFloat(e.target.value);
+                          setTaxRatePct(Number.isFinite(n) ? Math.max(0, n) : 0);
+                        }}
+                        inputProps={{ min: 0, step: 0.5, 'aria-label': 'Tax rate percent' }}
+                        sx={{ width: 78, '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
+                        InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
+                      />
+                      <Tooltip title="Tax rate applied to the line items. Leave at 0 for no tax.">
                         <InfoOutlined sx={{ fontSize: 18, color: 'text.secondary' }} />
                       </Tooltip>
                     </Stack>
                     <Typography variant="body2" color="text.secondary">
-                      {lines.length === 0 ? 'Not calculated' : taxCents ? formatMoney(taxCents, cur) : 'Not calculated'}
+                      {taxCents ? formatMoney(taxCents, cur) : '—'}
                     </Typography>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
@@ -757,7 +783,7 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
             inputProps={{ min: 0, step: 0.01 }}
           />
           <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-            Shown in summary only; line totals on the saved invoice are unchanged until the API supports discounts.
+            Subtracted from the subtotal before shipping and tax. Saved with the invoice and shown on the PDF.
           </Typography>
         </DialogContent>
         <DialogActions>

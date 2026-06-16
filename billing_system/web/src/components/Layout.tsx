@@ -154,7 +154,7 @@ export default function Layout() {
       { key: "billing", label: "Billing", icon: <Receipt />, items: [
         { key: "bill-overview", text: "Overview", path: "/app/dashboard", icon: <DashboardIcon fontSize="small" />, perm: "invoices.view" },
         { key: "invoices", text: "Invoices", path: "/app/invoices", icon: <Receipt fontSize="small" />, perm: "invoices.view" },
-        { key: "quotes", text: "Quotes", path: "/app/quotes/new", icon: <Description fontSize="small" />, perm: "quotes.view" },
+        { key: "quotes", text: "Quotes", path: "/app/quotes", icon: <Description fontSize="small" />, perm: "quotes.view" },
         { key: "drafts", text: "Drafts", path: "/app/drafts", icon: <EditNote fontSize="small" />, perm: "invoices.view" },
         { key: "products", text: "Products", path: "/app/products", icon: <Inventory fontSize="small" />, perm: "products.view" },
         { key: "payments", text: "Payments", path: "/app/bank-accounts", icon: <Payment fontSize="small" />, perm: "bank_accounts.view" },

@@ -56,19 +56,28 @@ export default function GroupChat() {
 
   React.useEffect(() => {
     loadMessages();
-    const es = new EventSource(groupChatApi.streamUrl());
-    es.addEventListener("message", (ev) => {
-      try {
-        const parsed = JSON.parse((ev as MessageEvent).data) as GroupMessageRow;
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === parsed.id)) return prev;
-          return [...prev, parsed];
-        });
-      } catch {
-        /* ignore */
-      }
+    let es: EventSource | null = null;
+    let alive = true;
+    // streamUrl() now fetches a short-lived token, so it's async; connect once it resolves.
+    groupChatApi.streamUrl().then((url) => {
+      if (!alive) return;
+      es = new EventSource(url);
+      es.addEventListener("message", (ev) => {
+        try {
+          const parsed = JSON.parse((ev as MessageEvent).data) as GroupMessageRow;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === parsed.id)) return prev;
+            return [...prev, parsed];
+          });
+        } catch {
+          /* ignore */
+        }
+      });
     });
-    return () => es.close();
+    return () => {
+      alive = false;
+      es?.close();
+    };
   }, [loadMessages]);
 
   const sendMessage = async () => {

@@ -13,6 +13,7 @@ import Products from "./pages/Products";
 import Invoices from "./pages/Invoices";
 import Drafts from "./pages/Drafts";
 import InvoiceEdit from "./pages/InvoiceEdit";
+import Quotes from "./pages/Quotes";
 import QuoteNew from "./pages/QuoteNew";
 import QuoteDetail from "./pages/QuoteDetail";
 import ClientDetail from "./pages/ClientDetail";
@@ -113,6 +114,7 @@ function App() {
               />
               <Route path="invoices" element={<Invoices />} />
               <Route path="drafts" element={<Drafts />} />
+              <Route path="quotes" element={<Quotes />} />
               <Route path="quotes/new" element={<QuoteNew />} />
               <Route path="quotes/:quoteId" element={<QuoteDetail />} />
               <Route path="invoices/new" element={<InvoiceEdit />} />
