@@ -106,8 +106,9 @@ async function blogPostsHandler(req: Request, res: Response): Promise<void> {
     const out = rows.map((r) => {
       const row = { ...r };
       row.preview_text = buildPreviewText(String(row.content_html ?? ''), 180);
-      delete row.content_html;
-      return rowToPublic(row);
+      const pub = rowToPublic(row);
+      delete pub.content_html;
+      return pub;
     });
     res.json(out);
     return;
