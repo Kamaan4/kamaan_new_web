@@ -8,7 +8,7 @@ type Props = {
   message: ChatMessageRow;
   mine: boolean;
   showSenderName?: boolean;
-  attachmentHref: (messageId: string) => string;
+  attachmentHref: (messageId: string) => Promise<string>;
 };
 
 function AttachmentBlock({
@@ -18,11 +18,23 @@ function AttachmentBlock({
 }: {
   message: ChatMessageRow;
   mine: boolean;
-  attachmentHref: (messageId: string) => string;
+  attachmentHref: (messageId: string) => Promise<string>;
 }) {
   const att = message.attachment;
+  // attachmentHref now fetches a short-lived download token, so resolve it async.
+  const [href, setHref] = React.useState<string | undefined>(undefined);
+  React.useEffect(() => {
+    let alive = true;
+    if (att) {
+      attachmentHref(message.id)
+        .then((u) => alive && setHref(u))
+        .catch(() => {});
+    }
+    return () => {
+      alive = false;
+    };
+  }, [att, message.id, attachmentHref]);
   if (!att) return null;
-  const href = attachmentHref(message.id);
   const fileBg = mine ? "rgba(255,255,255,0.15)" : "rgba(15,23,42,0.06)";
   const fileBorder = mine ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.28)";
   const fileText = mine ? "#ffffff" : "#0f172a";

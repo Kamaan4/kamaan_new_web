@@ -229,13 +229,18 @@ export default function Invoices() {
     return t;
   }, [invoices]);
 
-  const openPdf = (id: string) => {
-    const url = invoicePdfUrl(id);
+  const openPdf = async (id: string) => {
+    // Open the tab synchronously (on the click) so it isn't popup-blocked,
+    // then redirect it once the short-lived download token resolves.
+    const win = window.open("", "_blank", "noopener,noreferrer");
+    const url = await invoicePdfUrl(id);
     if (!url) {
+      win?.close();
       setError("Please log in to download PDF");
       return;
     }
-    window.open(url, "_blank", "noopener,noreferrer");
+    if (win) win.location.href = url;
+    else window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const fmt = (cents: number, currency: string) =>

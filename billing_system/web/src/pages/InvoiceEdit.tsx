@@ -486,14 +486,19 @@ export default function InvoiceEdit() {
     }
   };
 
-  const openPdf = () => {
+  const openPdf = async () => {
     if (!invoice) return;
-    const url = invoicePdfUrl(invoice.id);
+    // Open the tab synchronously (on the click) so the browser doesn't block it,
+    // then point it at the URL once the short-lived download token resolves.
+    const win = window.open('', '_blank', 'noopener,noreferrer');
+    const url = await invoicePdfUrl(invoice.id);
     if (!url) {
+      win?.close();
       setError('Please log in to generate PDF');
       return;
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (win) win.location.href = url;
+    else window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const balanceCents = invoice ? Math.max(0, invoice.totalCents - (invoice.amountPaidCents || 0)) : 0;

@@ -1458,14 +1458,22 @@ export default function AllTasksBoard() {
                           <Typography
                             variant="body2"
                             component="a"
-                            href={taskAttachmentsApi.downloadUrl(a.id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            href="#"
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              // downloadUrl now fetches a short-lived token (async); open after it resolves.
+                              const win = window.open("", "_blank", "noopener,noreferrer");
+                              const url = await taskAttachmentsApi.downloadUrl(a.id);
+                              if (!url) { win?.close(); return; }
+                              if (win) win.location.href = url;
+                              else window.open(url, "_blank", "noopener,noreferrer");
+                            }}
                             sx={{
                               flex: 1,
                               color: "primary.main",
                               textDecoration: "none",
                               wordBreak: "break-all",
+                              cursor: "pointer",
                               "&:hover": { textDecoration: "underline" },
                             }}
                           >
