@@ -69,7 +69,7 @@ cp .env.example .env   # then edit
 Set in `.env` (or directly in the MCP client config):
 
 - `KAMAAN_API_URL` — origin of the billing API. Local: `http://localhost:4000`.
-  Through the gateway / prod: `https://your-domain.com/billing`.
+  Through the gateway / prod: `https://your-domain.com/kamaan_ops`.
 - `KAMAAN_SERVICE_EMAIL` + `KAMAAN_SERVICE_PASSWORD` — the account from step 1
   (the MCP logs in and refreshes the 7-day JWT automatically), **or**
 - `KAMAAN_SERVICE_TOKEN` — a pre-issued JWT (takes precedence; no auto-refresh).
@@ -122,7 +122,7 @@ KAMAAN_SERVICE_TOKEN=dummy printf '%s\n' \
 ## ⚠️ Known gap: Tasks / Kanban have no backend yet
 
 Your **"All Tasks" board is stored in browser `localStorage` only**
-(`home:allTasks:kanban:v2` in `billing_system/web`), not in the database. The
+(`home:allTasks:kanban:v2` in `kamaan_ops/web`), not in the database. The
 `home-spaces` table persists only *sharing config* for the built-in board, with an
 empty payload. **No server — and therefore no MCP — can read or write those tasks.**
 

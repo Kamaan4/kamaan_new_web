@@ -32,7 +32,7 @@ export async function invoicePdfUrl(invoiceId: string): Promise<string | null> {
 export function getApiBase(): string {
   if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
   const pub = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
-  // Subpath app (e.g. /billing): API lives at /billing/api (Vite or CRA setupProxy).
+  // Subpath app (e.g. /kamaan_ops): API lives at /kamaan_ops/api (Vite or CRA setupProxy).
   if (pub.startsWith('/') && pub !== '/') {
     return `${pub}/api`;
   }

@@ -10,8 +10,8 @@ node_modules/
 # Build / generated (paths used by this repo)
 /kamaan_web/dist/
 /kamaan_web/server/dist/
-/billing_system/server/dist/
-/billing_system/web/build/
+/kamaan_ops/server/dist/
+/kamaan_ops/web/build/
 *.tsbuildinfo
 
 # Logs and debug
@@ -42,8 +42,8 @@ coverage/
 api/config.local.php
 
 # Billing server: Prisma client output and uploads
-billing_system/server/generated/
-billing_system/server/uploads/
+kamaan_ops/server/generated/
+kamaan_ops/server/uploads/
 
 # Local bulky media (video / reels); keep out of git
 data-video/

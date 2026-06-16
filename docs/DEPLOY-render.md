@@ -7,9 +7,9 @@ Browser ──▶ Gateway (Render $PORT)
               ├── serves SPA from kamaan_web/dist (+ static /media from build)
               ├── /media (optional) ──▶ kamaan_web/media admin uploads
               ├── /api      ──▶ Kamaan content API   (127.0.0.1:3001)
-              └── /billing  ──▶ Billing/Ops API      (127.0.0.1:4001)
+              └── /kamaan_ops ──▶ Ops API              (127.0.0.1:4001)
                                   ▲
-                       kamaan-mcp talks here:  KAMAAN_API_URL = https://<service>.onrender.com/billing
+                       kamaan-mcp talks here:  KAMAAN_API_URL = https://<service>.onrender.com/kamaan_ops
 ```
 
 Both APIs share one Postgres database.
@@ -26,7 +26,7 @@ Both APIs share one Postgres database.
 2. In Render: **New + → Blueprint**, select this repo. Render reads [`../render.yaml`](../render.yaml)
    and provisions:
    - the `kamaan` web service (build: `npm run render:build`, start: `npm run render:start`),
-   - a 1 GB persistent disk mounted at `billing_system/server/uploads`,
+   - a 1 GB persistent disk mounted at `kamaan_ops/server/uploads`,
    - generated secrets (`SESSION_SECRET`, `JWT_SECRET`, `ADMIN_API_TOKEN`).
 3. Set **`DATABASE_URL`** manually on the web service to the **Supabase** connection string
    (Supabase → Project Settings → Database → Connection string / URI).
@@ -45,7 +45,7 @@ If the **first** deploy's logs show `P3005` from `[billing] Running prisma migra
 open the service's **Shell** in Render and run once:
 
 ```bash
-cd billing_system/server
+cd kamaan_ops/server
 npm run prisma:bootstrap-shared-db -- --yes
 npm run prisma:deploy
 ```
@@ -69,17 +69,17 @@ Back up the DB first if it already holds data.
 
 - Gateway: `GET /healthz` → `{ "ok": true }` (this is the service health check path).
 - DB: `GET /healthz/db` (proxied to Kamaan) → confirms DB + admin user + session table.
-- Billing: `GET /billing/health` → `{ "status": "ok", "db": "connected", "emsTables": true }`.
+- Ops: `GET /kamaan_ops/health` → `{ "status": "ok", "db": "connected", "emsTables": true }`.
 
 ## 5. Point kamaan-mcp at the deployment
 
 On each machine (laptop + desktop), set in the MCP config:
 
 ```
-KAMAAN_API_URL=https://<service>.onrender.com/billing
+KAMAAN_API_URL=https://<service>.onrender.com/kamaan_ops
 ```
 
-The MCP appends `/api/...`; the gateway strips `/billing` and forwards to the billing API.
+The MCP appends `/api/...`; the gateway strips `/kamaan_ops` and forwards to the ops API.
 Use the same service-account login on both machines. See [`../kamaan-mcp/README.md`](../kamaan-mcp/README.md).
 
 ---

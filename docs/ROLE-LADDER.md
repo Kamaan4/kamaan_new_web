@@ -48,7 +48,7 @@ Legend: **Full** = see + change · **View** = see only · **Own** = only their o
 ## How this maps to the existing permission keys
 
 The three internal tiers are just **bundles** of the keys already in
-`billing_system/server/src/permission-catalog.ts`:
+`kamaan_ops/server/src/permission-catalog.ts`:
 
 - **Upper Admin** = every key, including the owner-only ones:
   `admin.users`, `admin.roles`, `settings.company`, `ems.supervise`.

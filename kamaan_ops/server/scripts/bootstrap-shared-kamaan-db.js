@@ -9,7 +9,7 @@
  * Backup the database first. Do not run twice unless you know the DB is clean of billing objects.
  *
  * Usage:
- *   npm run prisma:bootstrap-shared-db --prefix billing_system/server -- --yes
+ *   npm run prisma:bootstrap-shared-db --prefix kamaan_ops/server -- --yes
  */
 const { execSync } = require("child_process");
 const fs = require("fs");
@@ -22,7 +22,7 @@ const argvYes = process.argv.includes("--yes") || process.argv.includes("-y");
 if (!argvYes) {
   console.error(
     "Refusing to run without --yes. Backup DATABASE_URL first.\n" +
-      "  npm run prisma:bootstrap-shared-db --prefix billing_system/server -- --yes"
+      "  npm run prisma:bootstrap-shared-db --prefix kamaan_ops/server -- --yes"
   );
   process.exit(1);
 }
@@ -38,7 +38,7 @@ if (fs.existsSync(serverEnv)) {
 }
 
 if (!process.env.DATABASE_URL) {
-  console.error("DATABASE_URL is required (repo root .env or billing_system/server/.env).");
+  console.error("DATABASE_URL is required (repo root .env or kamaan_ops/server/.env).");
   process.exit(1);
 }
 
@@ -80,5 +80,5 @@ for (const name of dirs) {
 }
 
 console.log(
-  "\nDone. Verify with `npm run prisma:deploy --prefix billing_system/server`, then restart your APIs."
+  "\nDone. Verify with `npm run prisma:deploy --prefix kamaan_ops/server`, then restart your APIs."
 );

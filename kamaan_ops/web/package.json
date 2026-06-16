@@ -2,7 +2,7 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
-  "homepage": "/billing",
+  "homepage": "/kamaan_ops",
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
@@ -30,8 +30,8 @@
     "http-proxy-middleware": "^2.0.9"
   },
   "scripts": {
-    "start": "cross-env PORT=3001 PUBLIC_URL=/billing react-scripts start",
-    "start:via-vite": "cross-env PORT=3001 PUBLIC_URL=/billing WDS_SOCKET_HOST=127.0.0.1 WDS_SOCKET_PORT=5173 WDS_SOCKET_PATH=/billing/ws react-scripts start",
+    "start": "cross-env PORT=3001 PUBLIC_URL=/kamaan_ops react-scripts start",
+    "start:via-vite": "cross-env PORT=3001 PUBLIC_URL=/kamaan_ops WDS_SOCKET_HOST=127.0.0.1 WDS_SOCKET_PORT=5173 WDS_SOCKET_PATH=/kamaan_ops/ws react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",

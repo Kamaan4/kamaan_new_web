@@ -7,7 +7,7 @@ agreed direction so we can refer back to it and approve each step before any cod
 
 ## The big picture
 
-It's all **one app** (`billing_system/server`) with **one database** — not four separate
+It's all **one app** (`kamaan_ops/server`) with **one database** — not four separate
 systems. But it has grown several features that overlap, which is why the "logic feels like
 it's overlapping with itself." There are four overlaps. Below is what each is, what we
 decided, and the order we'll fix them in (safest first).

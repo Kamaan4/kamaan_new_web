@@ -19,7 +19,7 @@ how to go live.
 
 ## Step 1 — run the migration
 
-From `billing_system/server`, with your real `DATABASE_URL` set in `.env`:
+From `kamaan_ops/server`, with your real `DATABASE_URL` set in `.env`:
 
 ```
 npm install

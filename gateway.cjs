@@ -2,7 +2,7 @@
 
 /**
  * Production entry for a single host: Kamaan marketing site (Vite build in kamaan_web/dist)
- * plus billing UI + API under /billing (proxied to the billing Express app).
+ * plus ops UI + API under /kamaan_ops (proxied to the ops Express app).
  *
  * Static marketing assets ship in dist/ (including public/media from the frontend build).
  * Runtime admin uploads are served from kamaan_web/media when present (until Supabase bucket).
@@ -13,12 +13,14 @@ const path = require('path');
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
+const OPS_PUBLIC_PATH = '/kamaan_ops';
+
 const kamaanWebRoot = path.join(__dirname, 'kamaan_web');
 const distDir = path.join(kamaanWebRoot, 'dist');
 const uploadMediaDir = path.join(kamaanWebRoot, 'media');
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const kamaanTarget = process.env.KAMAAN_INTERNAL_URL || 'http://127.0.0.1:3001';
-const billingTarget = process.env.BILLING_INTERNAL_URL || 'http://127.0.0.1:4001';
+const opsTarget = process.env.BILLING_INTERNAL_URL || process.env.OPS_INTERNAL_URL || 'http://127.0.0.1:4001';
 
 const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
@@ -36,18 +38,18 @@ app.use(
   })
 );
 
-function billingProxy() {
+function opsProxy() {
   return createProxyMiddleware({
-    target: billingTarget,
+    target: opsTarget,
     changeOrigin: true,
-    pathRewrite: { '^/billing': '' },
+    pathRewrite: { [`^${OPS_PUBLIC_PATH}`]: '' },
     proxyTimeout: 0,
     timeout: 0,
   });
 }
 
-app.use('/billing/api', billingProxy());
-app.use('/billing', billingProxy());
+app.use(`${OPS_PUBLIC_PATH}/api`, opsProxy());
+app.use(OPS_PUBLIC_PATH, opsProxy());
 
 app.use(
   '/api',
@@ -78,6 +80,6 @@ app.use((req, res, next) => {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.info(
-    `Gateway listening on ${PORT} (dist → ${distDir}, uploads → ${uploadMediaDir}, kamaan API → ${kamaanTarget}, billing → ${billingTarget})`
+    `Gateway listening on ${PORT} (dist → ${distDir}, uploads → ${uploadMediaDir}, kamaan API → ${kamaanTarget}, ops → ${opsTarget} at ${OPS_PUBLIC_PATH})`
   );
 });

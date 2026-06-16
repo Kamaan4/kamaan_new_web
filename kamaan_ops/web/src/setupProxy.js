@@ -1,5 +1,5 @@
 /**
- * Dev-only: forward /api → API server (default http://127.0.0.1:4000).
+ * Dev-only: forward /kamaan_ops/api → ops API server (default http://127.0.0.1:4000).
  * Uses explicit middleware so SSE streams (/api/.../stream) stay stable; the
  * package.json "proxy" field can reset long-lived connections.
  *
@@ -7,15 +7,17 @@
  */
 const { createProxyMiddleware } = require("http-proxy-middleware");
 
+const OPS_PUBLIC_PATH = "/kamaan_ops";
+
 module.exports = function setupProxy(app) {
   const target = process.env.REACT_APP_DEV_API_PROXY_TARGET || "http://127.0.0.1:4000";
 
   app.use(
-    "/billing/api",
+    `${OPS_PUBLIC_PATH}/api`,
     createProxyMiddleware({
       target,
       changeOrigin: true,
-      pathRewrite: { "^/billing": "" },
+      pathRewrite: { [`^${OPS_PUBLIC_PATH}`]: "" },
       proxyTimeout: 0,
       timeout: 0,
     })

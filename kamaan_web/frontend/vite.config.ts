@@ -34,7 +34,8 @@ export default defineConfig(({ mode }) => {
     );
   }
 
-  /** Single-origin dev: open only http://localhost:5173 — /billing → CRA, /billing/api → billing API. */
+  /** Single-origin dev: open only http://localhost:5173 — /kamaan_ops → CRA, /kamaan_ops/api → ops API. */
+  const opsPublicPath = '/kamaan_ops';
   const billingProxyEnabled =
     mode === 'development' &&
     !['0', 'false', 'no'].includes((env.VITE_BILLING_DEV_PROXY || '').toLowerCase());
@@ -43,29 +44,29 @@ export default defineConfig(({ mode }) => {
 
   const serverProxy: Record<string, { target: string; changeOrigin: boolean; ws?: boolean; rewrite?: (p: string) => string }> = {};
   if (billingProxyEnabled) {
-    serverProxy['/billing/ws'] = {
+    serverProxy[`${opsPublicPath}/ws`] = {
       target: billingWebTarget,
       changeOrigin: true,
       ws: true,
       rewrite: () => '/ws',
     };
-    serverProxy['/billing/api'] = {
+    serverProxy[`${opsPublicPath}/api`] = {
       target: billingApiTarget,
       changeOrigin: true,
       rewrite: (fullPath) => {
         const [pathname, query] = fullPath.split('?');
-        if (pathname !== '/billing' && !pathname.startsWith('/billing/')) return fullPath;
-        const rest = pathname.slice('/billing'.length) || '/';
+        if (pathname !== opsPublicPath && !pathname.startsWith(`${opsPublicPath}/`)) return fullPath;
+        const rest = pathname.slice(opsPublicPath.length) || '/';
         return query ? `${rest}?${query}` : rest;
       },
     };
-    serverProxy['/billing'] = {
+    serverProxy[opsPublicPath] = {
       target: billingWebTarget,
       changeOrigin: true,
       ws: true,
     };
     console.info(
-      `[vite] Billing dev proxy: /billing → ${billingWebTarget}, /billing/api → ${billingApiTarget}, /billing/ws → CRA /ws (VITE_BILLING_DEV_PROXY=0 to disable)`
+      `[vite] Ops dev proxy: ${opsPublicPath} → ${billingWebTarget}, ${opsPublicPath}/api → ${billingApiTarget}, ${opsPublicPath}/ws → CRA /ws (VITE_BILLING_DEV_PROXY=0 to disable)`
     );
   }
   if (proxyTarget) {

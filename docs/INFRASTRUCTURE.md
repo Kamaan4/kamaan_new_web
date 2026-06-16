@@ -26,13 +26,13 @@ Visitor → www.kamaansolutions.com → Render service (kamaan-new-web.onrender.
                                             ├─ serves the React website (kamaan_web/dist, incl. public/media)
                                             ├─ /media     → kamaan_web/media (admin uploads, when present)
                                             ├─ /api      → Kamaan Content API   (kamaan_web/server/, port 3001)
-                                            └─ /billing  → Billing/Ops API      (billing_system/server/, port 4001)
+                                            └─ /kamaan_ops → Ops API            (kamaan_ops/server/, port 4001)
                                                               ↓
                                             both APIs → Supabase Postgres (one shared database)
 ```
 
 Three programs start together via `npm run render:start`. `gateway.cjs` decides which one
-handles each request: the website itself, `/api` (content), or `/billing` (ops).
+handles each request: the website itself, `/api` (content), or `/kamaan_ops` (ops).
 
 ## The three apps in the repo
 
@@ -40,7 +40,7 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
 |---|---|---|
 | **Website** | The public site — home, works, services, blog, team, booking, contact (React). | `kamaan_web/frontend/` |
 | **Content API** | Feeds the website its content (blog, case studies, works, team, reviews) + admin login. | `kamaan_web/server/` |
-| **Billing/Ops API** | Internal staff platform — invoices, clients, CRM, employee mgmt, tasks, chat. Served at `/billing`. | `billing_system/` |
+| **Ops API** | Internal staff platform — invoices, clients, CRM, employee mgmt, tasks, chat. Served at `/kamaan_ops`. | `kamaan_ops/` |
 | **Gateway** | The traffic director that ties them into one service. | `gateway.cjs` |
 | **Claude control layer** | Lets the business be run from a Claude chat. | `kamaan-mcp/` |
 
@@ -50,7 +50,7 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
   has **no Render-managed Postgres** — `render.yaml` intentionally declares none, and the live
   `DATABASE_URL` env var points at the Supabase host (`...supabase.co`).
 - **How the apps connect:** both APIs use the **direct Postgres connection string** (`DATABASE_URL`) —
-  `kamaan_web/server/` via raw `pg`, `billing_system/server/` via Prisma + `pg`. Supabase **Storage** uses the
+  `kamaan_web/server/` via raw `pg`, `kamaan_ops/server/` via Prisma + `pg`. Supabase **Storage** uses the
   `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`). The website browser code never uses the Supabase anon key — it only
   calls the app's own `/api`.
 - **Security — Row Level Security (RLS) is ON for all 61 public tables** (migration
@@ -77,12 +77,12 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
 
 - Gateway: `GET /healthz` → `{ "ok": true }` (the service's health-check path).
 - Database: `GET /healthz/db` (proxied to the Content API).
-- Billing: `GET /billing/health` → `{ "status": "ok", "db": "connected", "emsTables": true }`.
+- Ops: `GET /kamaan_ops/health` → `{ "status": "ok", "db": "connected", "emsTables": true }`.
 
 ## Storage durability
 
-- **Billing uploads** (screenshots, logos, attachments) → 1 GB Render persistent disk mounted at
-  `billing_system/server/uploads` (survives redeploys).
+- **Ops uploads** (screenshots, logos, attachments) → 1 GB Render persistent disk mounted at
+  `kamaan_ops/server/uploads` (survives redeploys).
 - **Team images** → Supabase Storage (bucket `kamaan-media`, folders like `team/`, `blog/`, `works/`)
 - ⚠️ **Admin CMS uploads** (blog, works, trusted-founder videos, team) go to **Supabase Storage**, not Render disk.
   Postgres stores the public URL; files survive redeploys. Create the **`kamaan-media`** public bucket once in Supabase → Storage.
@@ -90,7 +90,7 @@ handles each request: the website itself, `/api` (content), or `/billing` (ops).
 
 ## Gotchas / things not to break
 
-- **Folder names are load-bearing.** `kamaan_web`, `billing_system`, and paths inside them are hardcoded in
+- **Folder names are load-bearing.** `kamaan_web`, `kamaan_ops`, and paths inside them are hardcoded in
   `gateway.cjs`, `render.yaml`, root `package.json`, and `kamaan_web/frontend/vite.config.ts`.
   Renaming any of them breaks the deploy unless those files are updated too.
 - **Do not re-add a `databases:` block to `render.yaml`.** It would create an empty Render Postgres,

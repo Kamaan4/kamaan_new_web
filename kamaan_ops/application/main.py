@@ -1,7 +1,7 @@
 """
 PC Activity Tracker — Windows desktop agent for EMS.
 
-Syncs to the billing_system API (/api/agent/*): company email/password + pairing (primary), optional Google,
+Syncs to the kamaan_ops API (/api/agent/*): company email/password + pairing (primary), optional Google,
 heartbeat, stats_window activity, optional screenshots, SQLite outbox.
 
 Build exe: pyinstaller activity-tracker.spec

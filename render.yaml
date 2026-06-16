@@ -1,8 +1,8 @@
 # Render Blueprint for the Kamaan platform.
 # One web service runs all three processes via `npm run render:start`:
 #   - Kamaan content API  (127.0.0.1:3001)
-#   - Billing/Ops API     (127.0.0.1:4001)   ← what kamaan-mcp talks to, under /billing
-#   - Gateway             (Render's $PORT)   ← serves the SPA + proxies /api and /billing
+#   - Ops API             (127.0.0.1:4001)   ← what kamaan-mcp talks to, under /kamaan_ops
+#   - Gateway             (Render's $PORT)   ← serves the SPA + proxies /api and /kamaan_ops
 #
 # Deploy: push this repo, then in Render "New +" → "Blueprint" and pick this file.
 # After the first deploy, set FRONTEND_URL to the service's public URL (see below).
@@ -30,7 +30,7 @@ services:
     # and chat attachments survive redeploys (Render's FS is otherwise ephemeral).
     disk:
       name: uploads
-      mountPath: /opt/render/project/src/billing_system/server/uploads
+      mountPath: /opt/render/project/src/kamaan_ops/server/uploads
       sizeGB: 1
 
     envVars:

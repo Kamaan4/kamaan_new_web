@@ -21,9 +21,9 @@ graph TD
         MCP["kamaan-mcp server<br/>scoped 'Claude' service account<br/>auto low-risk · confirm high-risk"]
     end
 
-    subgraph OPS["🏢 Ops Platform (billing_system)"]
-        OPSAPI["Billing API (Express + Prisma + Postgres)"]
-        OPSUI["Ops Web UI (React + MUI, served at /billing)"]
+    subgraph OPS["🏢 Ops Platform (kamaan_ops)"]
+        OPSAPI["Ops API (Express + Prisma + Postgres)"]
+        OPSUI["Ops Web UI (React + MUI, served at /kamaan_ops)"]
         AGENT["Employee Agent (C# / WPF desktop)"]
     end
 
@@ -52,7 +52,7 @@ graph TD
 ```
 
 Production today is stitched together by **`gateway.cjs`**: it serves the built SPA, proxies
-`/api` → Kamaan Content API, and `/billing` + `/billing/api` → Billing API. Both APIs share one Postgres DB.
+`/api` → Kamaan Content API, and `/kamaan_ops` + `/kamaan_ops/api` → Ops API. Both APIs share one Postgres DB.
 
 ---
 
@@ -94,9 +94,9 @@ graph LR
 
 ---
 
-## 3. Ops platform (`billing_system/`) — the part you'll run your team through
+## 3. Ops platform (`kamaan_ops/`) — the part you'll run your team through
 
-Express + **Prisma** + Postgres API, a React/MUI web UI (served at `/billing`), and a
+Express + **Prisma** + Postgres API, a React/MUI web UI (served at `/kamaan_ops`), and a
 companion **C# desktop Employee Agent**. Auth is **JWT Bearer**, with the user's
 `companyId`/`role` re-loaded from the DB on every request and a **granular permission catalog**.
 

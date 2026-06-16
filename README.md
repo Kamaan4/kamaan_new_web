@@ -7,9 +7,9 @@ This repo holds **two products** that run together on one public host, plus depl
 | Folder / file | What it is |
 |---|---|
 | `kamaan_web/` | **Public website** — React frontend, content API, SQL schemas, static media |
-| `billing_system/` | **Internal billing / ops** — served under `/billing` |
+| `kamaan_ops/` | **Internal ops platform** — served under `/kamaan_ops` |
 | `kamaan-mcp/` | Claude control layer (optional tooling) |
-| `gateway.cjs` | Production traffic director — `kamaan_web/dist` + `/api` + `/billing` |
+| `gateway.cjs` | Production traffic director — `kamaan_web/dist` + `/api` + `/kamaan_ops` |
 | `render.yaml` | Render deploy blueprint |
 | `package.json` | `npm run stack` (local dev) and `render:build` / `render:start` |
 
@@ -34,8 +34,10 @@ This repo holds **two products** that run together on one public host, plus depl
 npm run stack
 ```
 
-Opens the marketing site on Vite (default `:5173`), Kamaan API on `:3000`, billing on `:4000` / `:3001`.
+Opens the marketing site on Vite (default `:5173`), Kamaan API on `:3000`, ops on `:4000` / `:3001`.
+
+Ops login (via Vite proxy): `http://localhost:5173/kamaan_ops/login`
 
 ## Generated (not in git)
 
-`kamaan_web/dist/`, `kamaan_web/server/dist/`, `billing_system/**/dist`, `billing_system/web/build/`, `node_modules/`
+`kamaan_web/dist/`, `kamaan_web/server/dist/`, `kamaan_ops/**/dist`, `kamaan_ops/web/build/`, `node_modules/`
