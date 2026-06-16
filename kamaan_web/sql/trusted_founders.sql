@@ -10,9 +10,7 @@ CREATE TABLE IF NOT EXISTS trusted_founders_settings (
 
 INSERT INTO trusted_founders_settings (id, main_title, stat_line)
 VALUES (1, 'Trust by Founders', '+40 founders')
-ON DUPLICATE KEY UPDATE
-  main_title = VALUES(main_title),
-  stat_line = VALUES(stat_line);
+ON DUPLICATE KEY UPDATE id = id;
 
 CREATE TABLE IF NOT EXISTS trusted_founders_video_slots (
   slot TINYINT UNSIGNED NOT NULL PRIMARY KEY,
@@ -20,13 +18,12 @@ CREATE TABLE IF NOT EXISTS trusted_founders_video_slots (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO trusted_founders_video_slots (slot, video_url) VALUES
-  (1, './media/showreel-120fps.mp4'),
-  (2, './media/buisnessmeeting.mp4'),
-  (3, './media/showreel-120fps.mp4'),
-  (4, './media/buisnessmeeting.mp4'),
-  (5, './media/showreel-120fps.mp4'),
-  (6, './media/buisnessmeeting.mp4'),
-  (7, './media/showreel-120fps.mp4')
-ON DUPLICATE KEY UPDATE
-  video_url = VALUES(video_url);
+-- Seed empty slots once; admin sets URLs. Do not overwrite on re-run.
+INSERT IGNORE INTO trusted_founders_video_slots (slot, video_url) VALUES
+  (1, ''),
+  (2, ''),
+  (3, ''),
+  (4, ''),
+  (5, ''),
+  (6, ''),
+  (7, '');

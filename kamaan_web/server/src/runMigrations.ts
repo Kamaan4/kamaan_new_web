@@ -1,5 +1,11 @@
 /**
  * Runs migrations/*.sql in order. Each file uses `-- @end` on its own line between statements.
+ *
+ * Run manually when schema changes — NOT on every deploy:
+ *   npm run migrate --prefix kamaan_web/server
+ * Or paste a new migration into Supabase → SQL Editor and run it there.
+ *
+ * Seeds must use ON CONFLICT DO NOTHING (never DO UPDATE on CMS rows).
  */
 import fs from 'node:fs';
 import path from 'node:path';
