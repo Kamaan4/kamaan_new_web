@@ -69,6 +69,11 @@ export type WorksProject = {
   main_media_url?: string;
 };
 
+export type TrustedFoundersPayload = {
+  settings?: { main_title?: string; stat_line?: string };
+  videos?: { slot: number; video_url?: string }[];
+};
+
 export type BlogPostRow = {
   slug: string;
   title?: string;

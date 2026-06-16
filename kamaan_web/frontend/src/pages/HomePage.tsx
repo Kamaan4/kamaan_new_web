@@ -4,7 +4,8 @@ import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
-import { apiFetch, type WorksProject } from '@/lib/api';
+import { apiFetch, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
+import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { SiteCta } from '@/components/SiteCta';
 import { BOOKING_URL } from '@/lib/booking';
@@ -144,28 +145,14 @@ function resolvedSeeMoreLogoSlotOrder(): number[] {
 }
 
 /**
- * Trust by Founders — fan strip: each slot is an image or a looping video.
- * `file` must match the filename on disk exactly (spaces OK — URL-encoded automatically).
- * Prefer **`frontend/public/media/`** (built into dist); admin uploads land in **`kamaan_web/media/`** until Supabase.
+ * Trust by Founders fan strip — videos loaded from /api/trusted-founders.php (admin CMS → Supabase bucket).
  */
-type TrustedFounderFanItem =
-  | { kind: 'image'; src: string; alt: string }
-  | { kind: 'video'; file: string; title: string };
-
-function mediaFileUrl(file: string): string {
-  return `/media/${encodeURIComponent(file)}`;
-}
-
-/**
- * Fan strip: many browsers ignore or stall `autoplay` on several `<video>`s at once when `preload` is light.
- * Observe the card and call `play()` when it enters view; load full media so the first frame appears.
- */
-function TrustedFounderFanVideo({ file, title }: { file: string; title: string }) {
+function TrustedFounderFanVideo({ src, title }: { src: string; title: string }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const video = ref.current;
-    if (!video) return;
+    if (!video || !src) return;
 
     const tryPlay = () => {
       void video.play().catch(() => {
@@ -202,7 +189,11 @@ function TrustedFounderFanVideo({ file, title }: { file: string; title: string }
       document.removeEventListener('visibilitychange', onVis);
       io?.disconnect();
     };
-  }, [file]);
+  }, [src]);
+
+  if (!src) {
+    return <div className="stacked-card-video stacked-card-video--empty" aria-hidden="true" />;
+  }
 
   return (
     <video
@@ -215,21 +206,12 @@ function TrustedFounderFanVideo({ file, title }: { file: string; title: string }
       preload="metadata"
       title={title}
     >
-      <source src={mediaFileUrl(file)} type="video/mp4" />
+      <source src={src} type="video/mp4" />
     </video>
   );
 }
 
-/** Seven cards, left → right in the fan. Videos: `public/media/` or admin upload paths. */
-const TRUSTED_FOUNDER_FAN_MEDIA: readonly TrustedFounderFanItem[] = [
-  { kind: 'video', file: 'WilliamEliezerReview.mp4', title: 'William Eliezer review' },
-  { kind: 'video', file: 'rev2.mp4', title: 'Review 2' },
-  { kind: 'video', file: 'rev3.mp4', title: 'Review 3' },
-  { kind: 'video', file: 'rev4.mp4', title: 'Review 4' },
-  { kind: 'video', file: 'rev5.mp4', title: 'Review 5' },
-  { kind: 'video', file: 'rev6.mp4', title: 'Review 6' },
-  { kind: 'video', file: 'rev7.mp4', title: 'Review 7' },
-];
+const TRUSTED_FOUNDER_SLOT_COUNT = 7;
 
 type OrbitItem =
   | {
@@ -263,7 +245,7 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
       slug: String(w.slug).trim(),
       title: String(w.title || w.slug).trim(),
       mediaType: String(w.main_media_type || 'image'),
-      url: String(w.main_media_url).trim(),
+      url: resolveMediaUrl(String(w.main_media_url).trim()),
     }));
   const out: OrbitItem[] = [...fromApi];
   let wi = 0;
@@ -421,6 +403,27 @@ export function HomePage() {
     queryKey: ['works-projects'],
     queryFn: () => apiFetch<WorksProject[]>('/api/works-projects.php'),
   });
+  const { data: trustedFounders } = useQuery({
+    queryKey: ['trusted-founders'],
+    queryFn: () => apiFetch<TrustedFoundersPayload>('/api/trusted-founders.php'),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  const trustedTitle =
+    trustedFounders?.settings?.main_title?.trim() || 'Trust by Founders';
+  const trustedStat = trustedFounders?.settings?.stat_line?.trim() || '+40 founders';
+  const trustedVideoSlots = useMemo(() => {
+    const videos = trustedFounders?.videos ?? [];
+    return Array.from({ length: TRUSTED_FOUNDER_SLOT_COUNT }, (_, i) => {
+      const slotNum = i + 1;
+      const row = videos.find((v) => Number(v.slot) === slotNum);
+      const raw = String(row?.video_url ?? '').trim();
+      return {
+        slot: slotNum,
+        src: raw ? resolveMediaUrl(raw) : '',
+      };
+    });
+  }, [trustedFounders]);
   const orbitItems = useMemo(() => buildOrbitItems(worksProjects), [worksProjects]);
   const orbitItemsKey = useMemo(() => orbitItems.map((i) => i.key).join('|'), [orbitItems]);
   const prevOrbitItemsKey = useRef<string | null>(null);
@@ -662,29 +665,19 @@ export function HomePage() {
           <div className="trusted-layout">
             <div className="trusted-copy reveal">
               <h2 className="trusted-title" id="trusted-founders-title">
-                Trust by Founders
+                {trustedTitle}
               </h2>
               <p className="trusted-stat">
                 <span className="founders-count" id="trusted-founders-stat">
-                  +40 founders
+                  {trustedStat}
                 </span>
               </p>
             </div>
             <div className="trusted-cards-wrap" aria-label="Founder stories">
               <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
-                {TRUSTED_FOUNDER_FAN_MEDIA.map((item, i) => (
-                  <div key={`trusted-founder-${i}`} className="stacked-card social-fan__card" role="listitem">
-                    {item.kind === 'video' ? (
-                      <TrustedFounderFanVideo file={item.file} title={item.title} />
-                    ) : (
-                      <img
-                        className="stacked-card-video"
-                        src={item.src}
-                        alt={item.alt}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    )}
+                {trustedVideoSlots.map(({ slot, src }) => (
+                  <div key={`trusted-founder-${slot}`} className="stacked-card social-fan__card" role="listitem">
+                    <TrustedFounderFanVideo src={src} title={`Founder story ${slot}`} />
                   </div>
                 ))}
               </div>
@@ -720,7 +713,7 @@ export function HomePage() {
                 data-speed="0.22"
               >
                 <img
-                  src={String(member.image_url).trim()}
+                  src={resolveMediaUrl(String(member.image_url).trim())}
                   alt={
                     (member.alt_text && String(member.alt_text).trim()) ||
                     (member.member_name && String(member.member_name).trim()) ||

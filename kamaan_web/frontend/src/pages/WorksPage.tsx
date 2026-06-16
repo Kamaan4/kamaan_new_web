@@ -77,7 +77,8 @@ export function WorksPage() {
             {filtered.map((it) => {
               const slug = String(it.slug || '').trim();
               const title = String(it.title || '').trim();
-              if (!slug || !title) return null;
+              const mediaUrl = String(it.main_media_url || '').trim();
+              if (!slug || !title || !mediaUrl) return null;
               return (
                 <WorksPlaygroundCard
                   key={slug}
@@ -85,7 +86,7 @@ export function WorksPage() {
                   title={title}
                   categories={String(it.categories || '').trim() || undefined}
                   mediaType={String(it.main_media_type || 'image')}
-                  mediaUrl={String(it.main_media_url || '').trim() || '/media/showreel-120fps.mp4'}
+                  mediaUrl={mediaUrl}
                   industry={String(it.industry || 'all').trim().toLowerCase()}
                 />
               );

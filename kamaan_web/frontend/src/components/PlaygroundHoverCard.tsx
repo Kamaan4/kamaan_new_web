@@ -1,5 +1,6 @@
-import { useCallback, useRef, type MouseEvent } from 'react';
+import { useCallback, useMemo, useRef, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { resolveMediaUrl } from '@/lib/mediaUrl';
 
 type PlaygroundHoverCardProps = {
   to?: string;
@@ -23,6 +24,8 @@ export function PlaygroundHoverCard({
   const mediaRef = useRef<HTMLDivElement>(null);
   const hoverVideoRef = useRef<HTMLVideoElement>(null);
   const isVideo = mediaType === 'video';
+  const src = useMemo(() => resolveMediaUrl(mediaUrl), [mediaUrl]);
+  if (!src) return null;
 
   const setHovered = useCallback((on: boolean) => {
     const media = mediaRef.current;
@@ -56,19 +59,19 @@ export function PlaygroundHoverCard({
     <div ref={mediaRef} className="works-card-media" onMouseMove={onMove}>
       {isVideo ? (
         <video className="works-card-poster" muted playsInline preload="metadata" aria-hidden>
-          <source src={mediaUrl} type="video/mp4" />
+          <source src={src} type="video/mp4" />
         </video>
       ) : (
-        <img className="works-card-poster" src={mediaUrl} alt="" loading="lazy" decoding="async" />
+        <img className="works-card-poster" src={src} alt="" loading="lazy" decoding="async" />
       )}
       <div className="works-card-dim" aria-hidden />
       <div className="works-card-hover-window" aria-hidden>
         {isVideo ? (
           <video ref={hoverVideoRef} className="works-card-hover-video" muted playsInline loop preload="metadata">
-            <source src={mediaUrl} type="video/mp4" />
+            <source src={src} type="video/mp4" />
           </video>
         ) : (
-          <img className="works-card-hover-still" src={mediaUrl} alt="" />
+          <img className="works-card-hover-still" src={src} alt="" />
         )}
         <div className="works-card-window-copy">
           <span className="works-card-window-title">{title}</span>

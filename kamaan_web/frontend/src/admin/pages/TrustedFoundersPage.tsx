@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { trustedFoundersApi } from '../api';
 import type { TrustedFoundersData } from '../types';
 import {
@@ -12,6 +13,7 @@ import {
 const SLOT_COUNT = 7;
 
 export function TrustedFoundersPage() {
+  const queryClient = useQueryClient();
   const [data, setData] = useState<TrustedFoundersData>({});
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState({ main_title: '', stat_line: '' });
@@ -52,6 +54,7 @@ export function TrustedFoundersPage() {
     fd.append('stat_line', settings.stat_line);
     try {
       await trustedFoundersApi.saveSettings(fd);
+      void queryClient.invalidateQueries({ queryKey: ['trusted-founders'] });
       load();
       window.alert('Title and stat saved.');
     } catch (err) {
@@ -70,6 +73,7 @@ export function TrustedFoundersPage() {
     });
     try {
       await trustedFoundersApi.saveVideos(fd);
+      void queryClient.invalidateQueries({ queryKey: ['trusted-founders'] });
       load();
       window.alert('Videos saved.');
     } catch (err) {
@@ -83,7 +87,7 @@ export function TrustedFoundersPage() {
     <>
       <AdminPageHeader
         title="Trust by founders"
-        hint="Homepage fan layout — slot 4 is the center card. Use paths like ./media/your-video.mp4 or upload MP4/WEBM/MOV."
+        hint="Homepage fan layout — slot 4 is the center card. Upload MP4/WEBM/MOV; files are stored in Supabase (kamaan-media/trusted-founders/). Changes appear on the homepage after save."
       />
       <AdminCard title="Section text">
         <form onSubmit={(e) => void saveSettings(e)}>

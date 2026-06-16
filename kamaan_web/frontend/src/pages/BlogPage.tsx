@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, type BlogPostRow } from '@/lib/api';
+import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { setupSpotlightTrack } from '@/motion/spotlightTrack';
 import {
   collectTopics,
@@ -34,18 +35,21 @@ function BlogSpotlightCard({ post }: { post: BlogPostRow }) {
   const href = postPath(String(post.slug || ''));
   const title = String(post.title || 'Blog post').trim() || 'Blog post';
   const excerpt = excerptOf(post);
+  const coverSrc = resolveMediaUrl(String(post.image_url || ''));
 
   return (
     <Link to={href} className="blog-spotlight-card">
       <div className="blog-spotlight-card__media">
-        <img
-          src={post.image_url || ''}
+        {coverSrc ? (
+          <img
+            src={coverSrc}
           alt={title}
           width={1400}
           height={860}
           loading="lazy"
           decoding="async"
         />
+        ) : null}
       </div>
       <div className="blog-spotlight-card__body">
         <div className="blog-spotlight-card__head">
@@ -71,12 +75,15 @@ function BlogGridCard({ post }: { post: BlogPostRow }) {
   const date = formatDate(post.published_at);
   const href = postPath(String(post.slug || ''));
   const title = String(post.title || 'Blog post').trim() || 'Blog post';
+  const coverSrc = resolveMediaUrl(String(post.image_url || ''));
 
   return (
     <article className="blog-card">
       <Link to={href} className="blog-card__link">
         <div className="blog-card__media">
-          <img src={post.image_url || ''} alt={title} width={800} height={500} loading="lazy" decoding="async" />
+          {coverSrc ? (
+            <img src={coverSrc} alt={title} width={800} height={500} loading="lazy" decoding="async" />
+          ) : null}
         </div>
         <div className="blog-card__body">
           <div className="blog-card__meta">

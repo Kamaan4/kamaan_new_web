@@ -6,6 +6,7 @@ import { Helmet } from 'react-helmet-async';
 import { useEffect, useParams } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, type BlogPostRow } from '@/lib/api';
+import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { formatDate } from '@/lib/blogUtils';
 
 export function BlogPostPage() {
@@ -97,17 +98,22 @@ export function BlogPostPage() {
             <h1 className="blog-post-title" id="blog-post-title">
               {post.title}
             </h1>
-            <div className="blog-post-media">
-              <img
-                id="blog-post-image"
-                src={post.image_url || ''}
-                alt={post.title || ''}
-                width={1200}
-                height={675}
-                loading="eager"
-                decoding="async"
-              />
-            </div>
+            {(() => {
+              const coverSrc = resolveMediaUrl(String(post.image_url || ''));
+              return coverSrc ? (
+                <div className="blog-post-media">
+                  <img
+                    id="blog-post-image"
+                    src={coverSrc}
+                    alt={post.title || ''}
+                    width={1200}
+                    height={675}
+                    loading="eager"
+                    decoding="async"
+                  />
+                </div>
+              ) : null;
+            })()}
             <div className="blog-post-meta">
               <span id="blog-post-author">{post.author ? `Author: ${post.author}` : ''}</span>
               <span id="blog-post-date">

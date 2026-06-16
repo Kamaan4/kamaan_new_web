@@ -3069,7 +3069,7 @@ export function initKamaanMainPage(): () => void {
     initConfessionsMarquee();
   }
 
-  // Trust by Founders: fan cards are static media in HomePage.tsx (`TRUSTED_FOUNDER_FAN_MEDIA` — images and optional video).
+  // Trust by Founders: fan videos from GET /api/trusted-founders.php (admin CMS → Supabase bucket).
 
   // --- Homepage: dynamic team intro orbit ---
   const teamIntroSection = document.getElementById('team-intro-section');

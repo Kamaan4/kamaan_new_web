@@ -439,16 +439,7 @@ function defaultTrustedSettings() {
 }
 
 function defaultTrustedVideos() {
-  const urls: Record<number, string> = {
-    1: './media/showreel-120fps.mp4',
-    2: './media/buisnessmeeting.mp4',
-    3: './media/showreel-120fps.mp4',
-    4: './media/buisnessmeeting.mp4',
-    5: './media/showreel-120fps.mp4',
-    6: './media/buisnessmeeting.mp4',
-    7: './media/showreel-120fps.mp4',
-  };
-  return Object.entries(urls).map(([slot, video_url]) => ({ slot: Number(slot), video_url }));
+  return Array.from({ length: 7 }, (_, i) => ({ slot: i + 1, video_url: '' }));
 }
 
 async function loadTrustedPayload() {
@@ -472,7 +463,9 @@ async function loadTrustedPayload() {
     }
     videos = defaultTrustedVideos().map((item) => ({
       slot: item.slot,
-      video_url: bySlot[item.slot] ?? item.video_url,
+      video_url: Object.prototype.hasOwnProperty.call(bySlot, item.slot)
+        ? bySlot[item.slot]
+        : item.video_url,
     }));
   } catch {
     /* defaults */
