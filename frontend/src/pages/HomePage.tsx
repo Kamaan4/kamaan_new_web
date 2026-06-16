@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type WorksProject } from '@/lib/api';
@@ -412,6 +412,7 @@ function TickerItems() {
 
 export function HomePage() {
   usePurgeSpaScrollOnUnmount();
+  const navigate = useNavigate();
   const orbitRef = useRef<HTMLDivElement>(null);
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
@@ -466,19 +467,19 @@ export function HomePage() {
   const line1 = teamSettings?.headline_line_1 ?? 'Over';
   const line2 = teamSettings?.headline_line_2 ?? 'Volume';
   const ctaLabel = teamSettings?.cta_label ?? 'Know more about us';
-  const ctaHref = (teamSettings?.cta_href ?? '/services').trim() || '/services';
+  const ctaHref = (teamSettings?.cta_href ?? '/team').trim() || '/team';
 
   return (
     <>
       <Helmet>
         <title>Kamaan · The design partner for top-tier companies</title>
       </Helmet>
-      <div className="sidebar">
-        <div className="sidebar-dot active" />
-        <div className="sidebar-dot" />
-        <div className="sidebar-dot" />
-        <div className="sidebar-dot" />
-        <div className="sidebar-dot" />
+      <div className="sidebar" role="navigation" aria-label="Page sections">
+        <button type="button" className="sidebar-dot active" aria-label="Hero section" />
+        <button type="button" className="sidebar-dot" aria-label="Showreel section" />
+        <button type="button" className="sidebar-dot" aria-label="Works section" />
+        <button type="button" className="sidebar-dot" aria-label="Services section" />
+        <button type="button" className="sidebar-dot" aria-label="Team section" />
       </div>
 
       <section className="hero">
@@ -515,7 +516,6 @@ export function HomePage() {
         <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="hero-cta reveal">
           Book an intro call
           <span className="icon">📞</span>
-          <span className="icon">🎥</span>
         </a>
       </section>
 
@@ -527,7 +527,6 @@ export function HomePage() {
             </video>
             <div className="scroll-video-overlay">
               <p>120fps showreel</p>
-              <p>hello</p>
             </div>
           </div>
         </div>
@@ -639,7 +638,7 @@ export function HomePage() {
                 </div>
               ))}
             </div>
-            <button className="spinning-cta" type="button" aria-label="See more work">
+            <button className="spinning-cta" type="button" aria-label="See more work" onClick={() => navigate('/works')}>
               <span className="center-text">
                 See more
                 <br />
@@ -674,7 +673,7 @@ export function HomePage() {
             <div className="trusted-cards-wrap" aria-label="Founder stories">
               <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
                 {TRUSTED_FOUNDER_FAN_MEDIA.map((item, i) => (
-                  <div key={`trusted-founder-${i}`} className="stacked-card social-fan__card" role="listitem" tabIndex={0}>
+                  <div key={`trusted-founder-${i}`} className="stacked-card social-fan__card" role="listitem">
                     {item.kind === 'video' ? (
                       <TrustedFounderFanVideo file={item.file} title={item.title} />
                     ) : (
