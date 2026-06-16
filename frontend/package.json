@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.59.0",
+    "@types/dompurify": "^3.0.5",
+    "dompurify": "^3.4.10",
     "gsap": "^3.12.5",
     "kamaan-site": "file:..",
     "lenis": "^1.1.18",

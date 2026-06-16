@@ -82,8 +82,9 @@ app.use(
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ limit: "5mb", extended: true }));
 
-// Serve uploaded images (logo, signature) - stored in server/uploads
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+// NOTE: Do NOT add express.static for the uploads directory — all file access is
+// authenticated via the API routes (invoices PDF, direct-message attachments, etc.).
+// A public static mount would expose uploaded files without any auth check.
 
 app.use("/api/auth", authRouter);
 app.use("/api", clientsRouter);

@@ -408,6 +408,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
   if (req.method === 'GET') {
     const slug = String(req.query.slug ?? '').trim();
     const includeUnpublished = String(req.query.admin ?? '') === '1';
+    if (includeUnpublished && !requireAdminSession(req, res)) return;
     const where = includeUnpublished ? 'TRUE' : 'is_published = 1';
 
     if (slug) {
