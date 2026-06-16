@@ -31,9 +31,12 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { group: "Tasks", key: "tasks.kanban", label: "Kanban boards" },
   { group: "Tasks", key: "tasks.chat", label: "Team chat & direct messages" },
   { group: "Tasks", key: "tasks.assign", label: "Assign tasks to other people" },
+  { group: "Tasks", key: "departments.view", label: "Departments view — see & allocate every person's tasks" },
   { group: "Projects", key: "projects.view", label: "View projects" },
   { group: "Projects", key: "projects.manage", label: "Create / edit projects & allocate work" },
   { group: "Projects", key: "requests.triage", label: "Receive & triage incoming client requests" },
+  { group: "Marketing", key: "marketing.view", label: "View marketing (SEO, Meta, Google Ads)" },
+  { group: "Marketing", key: "marketing.manage", label: "Manage marketing campaigns & settings" },
   { group: "Admin", key: "admin.users", label: "Manage user accounts" },
   { group: "Admin", key: "admin.roles", label: "Manage roles & permissions" },
   { group: "Settings", key: "settings.company", label: "Company settings" },
@@ -41,7 +44,13 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
 
 export const ALL_PERMISSION_KEYS: string[] = PERMISSION_CATALOG.map((p) => p.key);
 
-/** Keys granted to legacy `USER` rows with no custom role (backward compatible). */
+/** Keys granted to legacy `USER` rows with no custom role (backward compatible).
+ * Manager/admin-only sections (departments, marketing, supervise, admin) are opt-in
+ * via roles, so they're excluded here. */
 export const LEGACY_USER_DEFAULT_PERMISSION_KEYS: string[] = ALL_PERMISSION_KEYS.filter(
-  (k) => !k.startsWith("admin.") && !k.startsWith("ems.supervise")
+  (k) =>
+    !k.startsWith("admin.") &&
+    !k.startsWith("marketing.") &&
+    k !== "ems.supervise" &&
+    k !== "departments.view"
 );

@@ -20,7 +20,7 @@ export function ContactPage() {
   return (
     <>
       <Helmet>
-        <title>Contact — Kamaan | Start a project</title>
+        <title>Contact · Kamaan | Start a project</title>
       </Helmet>
       <div className="sidebar">
         <div className="sidebar-dot active" />
@@ -66,7 +66,7 @@ export function ContactPage() {
               id="message"
               name="message"
               autoComplete="off"
-              placeholder="Goals, timeline, budget — whatever helps us understand how we can help."
+              placeholder="Goals, timeline, budget, whatever helps us understand how we can help."
               required
             />
           </div>
@@ -75,7 +75,7 @@ export function ContactPage() {
           </button>
         </form>
         <p className="contact-extra reveal">
-          Prefer to talk? <a href="mailto:hello@kamaan.com">hello@kamaan.com</a> · We typically reply within 24 hours.
+          Prefer to talk? <a href="mailto:Hello@kamaansolutions.com">Hello@kamaansolutions.com</a> · We typically reply within 24 hours.
         </p>
       </section>
     </>

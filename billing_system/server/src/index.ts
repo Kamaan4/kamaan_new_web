@@ -33,6 +33,7 @@ import projectsRouter from "./projects";
 import requestsRouter from "./requests";
 import clientPortalRouter from "./client-portal";
 import timeTrackingRouter from "./time-tracking";
+import departmentsRouter from "./departments";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 
 const app = express();
@@ -81,8 +82,9 @@ app.use(
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ limit: "5mb", extended: true }));
 
-// Serve uploaded images (logo, signature) - stored in server/uploads
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+// NOTE: Do NOT add express.static for the uploads directory — all file access is
+// authenticated via the API routes (invoices PDF, direct-message attachments, etc.).
+// A public static mount would expose uploaded files without any auth check.
 
 app.use("/api/auth", authRouter);
 app.use("/api", clientsRouter);
@@ -112,6 +114,7 @@ app.use("/api", projectsRouter);
 app.use("/api", requestsRouter);
 app.use("/api", clientPortalRouter);
 app.use("/api", timeTrackingRouter);
+app.use("/api", departmentsRouter);
 
 app.get("/health", async (_req, res) => {
   try {

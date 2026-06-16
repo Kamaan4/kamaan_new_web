@@ -1,0 +1,2 @@
+ALTER TABLE team_intro_members
+  ADD COLUMN IF NOT EXISTS profile_url VARCHAR(512) NOT NULL DEFAULT '';

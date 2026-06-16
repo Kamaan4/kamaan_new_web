@@ -7,10 +7,14 @@ import pg from 'pg';
 
 async function main() {
   const url = process.env.DATABASE_URL;
-  const password = process.env.ADMIN_PASSWORD || 'Admin@12345';
+  const password = process.env.ADMIN_PASSWORD;
   const username = process.env.ADMIN_USERNAME || 'admin';
   if (!url) {
     console.error('DATABASE_URL required');
+    process.exit(1);
+  }
+  if (!password) {
+    console.error('ADMIN_PASSWORD env var is required — refusing to set a default password.');
     process.exit(1);
   }
   const client = new pg.Client({ connectionString: url });

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState, useCallback } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RootLayout } from '@/components/RootLayout';
 import { HomePage } from '@/pages/HomePage';
@@ -13,34 +13,59 @@ import { CaseStudyPage } from '@/pages/CaseStudyPage';
 import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
 import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
+import { Preloader, shouldShowPreloader } from '@/components/Preloader';
 
 const AdminLanding = lazy(() => import('@/pages/AdminLanding'));
+// Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
+const WhiteLabelPage = lazy(() =>
+  import('@/pages/white-label/WhiteLabelPage').then((m) => ({ default: m.WhiteLabelPage })),
+);
 
 export default function App() {
+  const [showPreloader, setShowPreloader] = useState(() => shouldShowPreloader());
+  const handlePreloaderDone = useCallback(() => setShowPreloader(false), []);
+
   return (
-    <Routes>
-      <Route path="/booking" element={<BookingPage />} />
-      <Route path="/case-study" element={<LegacyCaseStudyQueryRedirect />} />
-      <Route path="/case-study/:slug" element={<CaseStudyPage />} />
-      <Route
-        path="/admin/*"
-        element={
-          <Suspense fallback={null}>
-            <AdminLanding />
-          </Suspense>
-        }
-      />
-      <Route path="/" element={<RootLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="works" element={<WorksPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
-        <Route path="blog" element={<BlogPage />} />
-        <Route path="blog/post/:slug" element={<BlogPostPage />} />
-        <Route path="contact" element={<ContactPage />} />
-        <Route path="team" element={<TeamPage />} />
-        <Route path="team/founder" element={<TeamMarketingPage />} />
-      </Route>
-    </Routes>
+    <>
+      {showPreloader && <Preloader onDone={handlePreloaderDone} />}
+      <Routes>
+        {/* The CMS keeps its own chrome — no marketing header/footer. */}
+        <Route
+          path="/admin/*"
+          element={
+            <Suspense fallback={null}>
+              <AdminLanding />
+            </Suspense>
+          }
+        />
+
+        {/* Everything else shares the site header + footer (including 404). */}
+        <Route path="/" element={<RootLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="works" element={<WorksPage />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
+          <Route path="blog" element={<BlogPage />} />
+          <Route path="blog/post/:slug" element={<BlogPostPage />} />
+          <Route path="contact" element={<ContactPage />} />
+          <Route path="team" element={<TeamPage />} />
+          <Route path="team/aubi" element={<TeamMarketingPage />} />
+          <Route path="team/founder" element={<TeamMarketingPage />} />
+          <Route path="booking" element={<BookingPage />} />
+          <Route
+            path="white-label"
+            element={
+              <Suspense fallback={null}>
+                <WhiteLabelPage />
+              </Suspense>
+            }
+          />
+          <Route path="case-study" element={<LegacyCaseStudyQueryRedirect />} />
+          <Route path="case-study/:slug" element={<CaseStudyPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </>
   );
 }

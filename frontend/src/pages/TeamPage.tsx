@@ -6,24 +6,29 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch } from '@/lib/api';
 import { tmAsset } from '@/pages/team-marketing/teamMarketingAssets';
 
-type TeamIntroMember = {
+type TeamPageMember = {
   id: string;
   image_url: string;
   alt_text?: string;
   member_name: string;
   member_role?: string;
+  is_active?: boolean | number;
 };
 
-type TeamIntroPayload = {
-  members?: TeamIntroMember[];
+type TeamPagePayload = {
+  members?: TeamPageMember[];
 };
 
-const FOUNDER_HREF = '/team/founder';
-const FOUNDER_FALLBACK = {
-  title: 'Aubi Khan',
-  role: 'Founder · Operator · Builder',
-  image: tmAsset('/images/hero-photo.png'),
-};
+const AUBI_HREF = '/team/aubi';
+
+const FALLBACK_MEMBERS: TeamPageMember[] = [
+  {
+    id: 'aubi',
+    image_url: tmAsset('/images/hero-photo.png'),
+    member_name: 'Aubi Khan',
+    member_role: 'Founder · Operator · Builder',
+  },
+];
 
 export function TeamPage() {
   usePurgeSpaScrollOnUnmount();
@@ -36,22 +41,18 @@ export function TeamPage() {
   }, []);
 
   const { data } = useQuery({
-    queryKey: ['team-intro'],
-    queryFn: () => apiFetch<TeamIntroPayload>('/api/team-intro.php'),
+    queryKey: ['team-page'],
+    queryFn: () => apiFetch<TeamPagePayload>('/api/team-page.php'),
   });
 
   const members = useMemo(() => {
     const rows = Array.isArray(data?.members) ? data.members : [];
-    const active = rows.filter((m) => String(m.image_url || '').trim() && String(m.member_name || '').trim());
-    if (active.length) return active;
-    return [
-      {
-        id: 'founder',
-        image_url: FOUNDER_FALLBACK.image,
-        member_name: FOUNDER_FALLBACK.title,
-        member_role: FOUNDER_FALLBACK.role,
-      },
-    ];
+    const active = rows.filter(
+      (m) => m.is_active !== false && m.is_active !== 0
+        && String(m.image_url || '').trim()
+        && String(m.member_name || '').trim()
+    );
+    return active.length ? active : FALLBACK_MEMBERS;
   }, [data]);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function TeamPage() {
   return (
     <>
       <Helmet>
-        <title>Team — Kamaan</title>
+        <title>Team · Kamaan</title>
       </Helmet>
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">
@@ -69,7 +70,7 @@ export function TeamPage() {
             <h1 className="works-playground-title">Our Team</h1>
             <div className="works-playground-meta">
               <p className="works-header-sub">
-                Founders, operators, and builders behind Kamaan — the people who turn strategy into shipped work.
+                Founders, operators, and builders behind Kamaan, the people who turn strategy into shipped work.
               </p>
             </div>
           </header>
@@ -77,7 +78,7 @@ export function TeamPage() {
           <p className="works-playground-section-label reveal">Meet the team</p>
 
           <div className="works-playground-grid">
-            {members.map((member) => {
+            {members.map((member, index) => {
               const name = String(member.member_name || '').trim();
               const image = String(member.image_url || '').trim();
               if (!name || !image) return null;
@@ -85,9 +86,9 @@ export function TeamPage() {
               return (
                 <PlaygroundHoverCard
                   key={String(member.id)}
-                  to={FOUNDER_HREF}
+                  to={index === 0 ? AUBI_HREF : undefined}
                   title={name}
-                  categories={role || 'View founder profile'}
+                  categories={role || undefined}
                   mediaType="image"
                   mediaUrl={image}
                 />

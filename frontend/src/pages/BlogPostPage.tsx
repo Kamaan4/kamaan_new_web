@@ -1,3 +1,6 @@
+import '../../../css/blog.css';
+import '../../../css/blog-post.css';
+import DOMPurify from 'dompurify';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useParams } from 'react';
@@ -66,7 +69,7 @@ export function BlogPostPage() {
   return (
     <>
       <Helmet>
-        <title>{post ? `${post.meta_title || post.title || 'Blog'} — Kamaan` : 'Blog — Kamaan'}</title>
+        <title>{post ? `${post.meta_title || post.title || 'Blog'} · Kamaan` : 'Blog · Kamaan'}</title>
         {post ? <meta name="description" content={post.meta_excerpt || post.meta_title || post.title || ''} /> : null}
       </Helmet>
       <div
@@ -114,7 +117,7 @@ export function BlogPostPage() {
             <div
               className="blog-post-body"
               id="blog-post-body"
-              dangerouslySetInnerHTML={{ __html: post.content_html || '' }}
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content_html || '') }}
             />
             <p className="blog-post-back">
               <Link to="/blog">← All blogs</Link>

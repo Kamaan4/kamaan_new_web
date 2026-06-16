@@ -1,3 +1,4 @@
+import '../../../css/blog.css';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -203,7 +204,7 @@ export function BlogPage() {
   return (
     <>
       <Helmet>
-        <title>Blog — Kamaan</title>
+        <title>Blog · Kamaan</title>
       </Helmet>
       <main className="blog-main">
         <div className="blog-hero">

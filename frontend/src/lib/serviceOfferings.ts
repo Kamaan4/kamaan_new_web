@@ -49,7 +49,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'brand-identity',
     title: 'Brand Identity',
     summary: 'Visual identity systems that make your brand easier to recognize and trust.',
-    intro: 'We shape how your brand looks, sounds, and shows up — so people understand who you are at a glance.',
+    intro: 'We shape how your brand looks, sounds, and shows up, so people understand who you are at a glance.',
     body: [
       'From logos and typography to colour, voice, and usage rules, we build identity systems that work across decks, websites, social, and product.',
       'You get clear guidelines and flexible assets so your team and partners can stay consistent as you grow.',
@@ -107,7 +107,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Interfaces and experiences that are clear, intentional, and ready to build.',
     intro: 'We design websites, products, and flows that feel aligned with your brand and easy for people to use.',
     body: [
-      'Wireframes through high-fidelity UI — with responsive layouts, interaction notes, and specs your developers can trust.',
+      'Wireframes through high-fidelity UI, with responsive layouts, interaction notes, and specs your developers can trust.',
       'Every screen is structured for clarity, conversion, and consistency across marketing and product.',
     ],
     deliverables: [
@@ -151,7 +151,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Decks and presentations that make your story easy to follow and hard to forget.',
     intro: 'We turn your narrative into slides that work in the room and still read well when forwarded.',
     body: [
-      'Tight structure, strong visuals, and messaging that supports how you actually pitch — investors, partners, or sales.',
+      'Tight structure, strong visuals, and messaging that supports how you actually pitch: investors, partners, or sales.',
       'Editable masters so your team can update numbers and stories without breaking the design.',
     ],
     deliverables: [
@@ -168,7 +168,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
         {
           label: 'STRUCTURE BEFORE SLIDES',
           description:
-            'A great pitch deck is a story with a spine. We work with you to define the narrative arc — the problem, the insight, the solution, the traction, and the ask — before designing a single slide.',
+            'A great pitch deck is a story with a spine. We work with you to define the narrative arc (the problem, the insight, the solution, the traction, and the ask) before designing a single slide.',
         },
         {
           label: 'VISUALS THAT SUPPORT THE ARGUMENT',
@@ -195,7 +195,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Campaign and feed creative that stays on-brand across every channel.',
     intro: 'We design social assets and templates that make your message consistent wherever you show up.',
     body: [
-      'Carousels, stories, ads, and post systems built for your platforms and formats — not one-off graphics that drift from the brand.',
+      'Carousels, stories, ads, and post systems built for your platforms and formats, not one-off graphics that drift from the brand.',
       'Reusable kits so your team can publish faster without losing quality.',
     ],
     deliverables: [
@@ -347,7 +347,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Shopify stores that are fast, on-brand, and straightforward to operate.',
     intro: 'We build and customize Shopify experiences so merchandising, checkout, and content stay under your control.',
     body: [
-      'Theme customization or headless setups — with product templates, collections, and apps chosen for maintainability.',
+      'Theme customization or headless setups, with product templates, collections, and apps chosen for maintainability.',
       'We focus on speed, conversion paths, and admin workflows your team will use daily.',
     ],
     deliverables: [
@@ -391,7 +391,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Web applications that stay clean, scalable, and aligned with approved design.',
     intro: 'We turn product designs into reliable web apps with clear architecture and room to grow.',
     body: [
-      'Component-based front ends, sensible API integration, and auth flows built for real users — not demo paths only.',
+      'Component-based front ends, sensible API integration, and auth flows built for real users, not demo paths only.',
       'Code structured so the next feature doesn’t require a rewrite.',
     ],
     deliverables: [
@@ -413,7 +413,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
         {
           label: 'ARCHITECTURE THAT LASTS',
           description:
-            'We build on clean, documented code with a structure that holds up as requirements change. No spaghetti, no black boxes — just well-reasoned decisions your next developer can understand.',
+            'We build on clean, documented code with a structure that holds up as requirements change. No spaghetti, no black boxes, just well-reasoned decisions your next developer can understand.',
         },
         {
           label: 'FROM SCOPE TO LAUNCH',
@@ -433,7 +433,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'mobile-app-development',
     title: 'Mobile App Development',
     summary: 'Mobile experiences that match your product vision and ship maintainably.',
-    intro: 'We build mobile apps — native or cross-platform — with performance and usability as defaults.',
+    intro: 'We build mobile apps (native or cross-platform) with performance and usability as defaults.',
     body: [
       'From onboarding to core flows, we implement UI that matches design specs and behaves well on real devices.',
       'Release-ready builds with clear separation between app logic, API, and presentation layers.',
@@ -462,7 +462,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
         {
           label: 'LAUNCH AND BEYOND',
           description:
-            'Submitting to the App Store and Play Store, setting up analytics, monitoring crashes, and planning updates — we handle the operational side of mobile so you can focus on the product.',
+            'Submitting to the App Store and Play Store, setting up analytics, monitoring crashes, and planning updates: we handle the operational side of mobile so you can focus on the product.',
         },
       ],
       related: [
@@ -524,7 +524,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'maintenance-support',
     title: 'Maintenance & Support',
     summary: 'Ongoing care so your site or app stays secure, fast, and up to date.',
-    intro: 'We handle updates, fixes, and small improvements after launch — so you’re not stuck maintaining alone.',
+    intro: 'We handle updates, fixes, and small improvements after launch, so you’re not stuck maintaining alone.',
     body: [
       'Security patches, dependency updates, content support, and performance checks on a predictable rhythm.',
       'Clear ticketing and response expectations so issues don’t get lost.',
@@ -574,7 +574,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Organic and paid social that carries a consistent message and offer.',
     intro: 'We plan and produce social content that helps people understand what you do and why it matters.',
     body: [
-      'Channel strategy, content calendars, and creative direction aligned with your brand — not random posts.',
+      'Channel strategy, content calendars, and creative direction aligned with your brand, not random posts.',
       'Templates and workflows so publishing stays sustainable for your team.',
     ],
     deliverables: [
@@ -623,7 +623,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     intro: 'We run and optimize paid media so budget goes toward creative and audiences that perform.',
     body: [
       'Campaign structure, ad creative pairs, landing alignment, and tracking so you know what’s working.',
-      'Iterative testing — not set-and-forget spends.',
+      'Iterative testing, not set-and-forget spends.',
     ],
     deliverables: [
       'Campaign structure & naming',
@@ -667,7 +667,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'seo-content',
     title: 'SEO Content',
     summary: 'Pages and content structured to earn visibility and explain your offer clearly.',
-    intro: 'We create SEO-informed content that still reads like a human wrote it — because it did.',
+    intro: 'We create SEO-informed content that still reads like a human wrote it, because it did.',
     body: [
       'Keyword-informed outlines, on-page structure, and articles or landing copy that support organic growth.',
       'Technical SEO basics paired with content so pages can actually rank and convert.',
@@ -713,7 +713,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Google Ads and paid search campaigns built to turn clicks into qualified leads.',
     intro: 'We build and optimise pay-per-click campaigns around search intent, conversion paths, and measurable return.',
     body: [
-      'Search, Shopping, Display, and Performance Max — chosen for your offer and funnel, not platform defaults.',
+      'Search, Shopping, Display, and Performance Max, chosen for your offer and funnel, not platform defaults.',
       'Landing pages aligned with ad messaging so spend converts after the click.',
     ],
     deliverables: [
@@ -738,7 +738,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
         {
           label: 'THE RIGHT FORMAT FOR THE RIGHT GOAL',
           description:
-            'Not every campaign belongs in the same place. Search, Shopping, Display, Performance Max, and Demand Gen each work differently. We choose the format based on your offer, audience, and sales journey — not because the platform suggests it by default.',
+            'Not every campaign belongs in the same place. Search, Shopping, Display, Performance Max, and Demand Gen each work differently. We choose the format based on your offer, audience, and sales journey, not because the platform suggests it by default.',
         },
         {
           label: 'FROM AD TO LANDING PAGE',
@@ -760,7 +760,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Articles, guides, and assets that build authority and bring customers to you.',
     intro: 'We plan and produce content with a distribution strategy across SEO, social, email, and partnerships.',
     body: [
-      'Blog posts, case studies, whitepapers, and newsletters planned as one system — not one-off pieces.',
+      'Blog posts, case studies, whitepapers, and newsletters planned as one system, not one-off pieces.',
       'Every format tied to funnel stage and measurable outcomes.',
     ],
     deliverables: [
@@ -802,7 +802,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'campaign-strategy',
     title: 'Campaign Strategy',
     summary: 'Go-to-market plans that tie message, channels, and timing together.',
-    intro: 'We define how a launch or season should run — who you reach, what you say, and when it ships.',
+    intro: 'We define how a launch or season should run: who you reach, what you say, and when it ships.',
     body: [
       'Positioning, channel mix, asset list, and milestones so creative and paid teams work from one plan.',
       'Built for clarity: fewer last-minute pivots, less duplicated work.',
@@ -820,7 +820,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'launch-campaigns',
     title: 'Launch Campaigns',
     summary: 'Coordinated launch beats across web, social, email, and paid.',
-    intro: 'We plan and produce the assets needed for a product or brand launch — teaser through sustain.',
+    intro: 'We plan and produce the assets needed for a product or brand launch, teaser through sustain.',
     body: [
       'One story told across touchpoints: landing pages, social, email, and ads that match message and timing.',
       'Checklists so nothing critical ships the day after go-live.',
@@ -840,7 +840,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Email flows and campaigns that nurture leads and keep customers informed.',
     intro: 'We design and write email systems that support sales, onboarding, and retention.',
     body: [
-      'Templates, sequences, and campaigns aligned with your brand — with deliverability and tracking in mind.',
+      'Templates, sequences, and campaigns aligned with your brand, with deliverability and tracking in mind.',
       'Automation hooks where they save time without over-engineering.',
     ],
     deliverables: [
@@ -885,7 +885,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Automations that remove repetitive steps between tools and teams.',
     intro: 'We connect your apps and processes so work moves without someone re-entering the same data.',
     body: [
-      'Zapier, Make, native automations, or custom scripts — chosen for reliability and who will maintain them.',
+      'Zapier, Make, native automations, or custom scripts, chosen for reliability and who will maintain them.',
       'Documented flows so changes don’t break silently when someone leaves.',
     ],
     deliverables: [
@@ -927,9 +927,9 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'ai-workflows',
     title: 'AI Workflows',
     summary: 'Practical AI setups that speed up work without losing quality control.',
-    intro: 'We design AI-assisted workflows for content, ops, and support — with clear human review points.',
+    intro: 'We design AI-assisted workflows for content, ops, and support, with clear human review points.',
     body: [
-      'Tool selection, prompts, guardrails, and integration into how your team already works — not novelty for its own sake.',
+      'Tool selection, prompts, guardrails, and integration into how your team already works, not novelty for its own sake.',
       'Measured against time saved and output quality, not hype.',
     ],
     deliverables: [
@@ -973,7 +973,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Pipelines and CRM structure so leads don’t get lost or duplicated.',
     intro: 'We organize how leads enter, get qualified, and move through your sales process.',
     body: [
-      'CRM configuration, stages, fields, and automations that match how you actually sell — not a generic template.',
+      'CRM configuration, stages, fields, and automations that match how you actually sell, not a generic template.',
       'Reporting views so leadership sees pipeline health without spreadsheet exports.',
     ],
     deliverables: [
@@ -1020,7 +1020,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     summary: 'Lightweight tools and dashboards built for how your team operates.',
     intro: 'We build internal apps when off-the-shelf software doesn’t fit your workflow.',
     body: [
-      'Dashboards, admin panels, and small web tools that replace spreadsheets and email chains — scoped to solve real bottlenecks.',
+      'Dashboards, admin panels, and small web tools that replace spreadsheets and email chains, scoped to solve real bottlenecks.',
       'Structured for maintainability so IT isn’t stuck supporting a fragile hack.',
     ],
     deliverables: [
@@ -1062,7 +1062,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'sop-documentation',
     title: 'SOP Documentation',
     summary: 'Clear SOPs so work doesn’t depend on one person’s memory.',
-    intro: 'We document how critical work gets done — step by step, with owners and checkpoints.',
+    intro: 'We document how critical work gets done, step by step, with owners and checkpoints.',
     body: [
       'Interview-driven SOPs with screenshots and checklists your team will actually use.',
       'Organized in Notion, Confluence, or your wiki of choice.',
@@ -1106,10 +1106,10 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     slug: 'operations-setup',
     title: 'Operations Setup',
     summary: 'Foundational ops: tools, folders, rhythms, and ownership.',
-    intro: 'We set up how your team runs projects — tools, naming, permissions, and meeting rhythms.',
+    intro: 'We set up how your team runs projects: tools, naming, permissions, and meeting rhythms.',
     body: [
       'From file structure to task boards and status rituals, we reduce chaos when headcount or clients increase.',
-      'Practical setup — not bureaucracy for its own sake.',
+      'Practical setup, not bureaucracy for its own sake.',
     ],
     deliverables: [
       'Tool stack recommendation',
@@ -1120,7 +1120,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     ],
     page: {
       headline: 'Build the operational backbone your business needs to scale cleanly.',
-      sublines: ['Systems, structure, and tools — set up right from the start.', ''],
+      sublines: ['Systems, structure, and tools, set up right from the start.', ''],
       pillars: [
         {
           label: 'BUILT TO SCALE, NOT JUST SURVIVE',
@@ -1196,7 +1196,7 @@ export function getServiceOfferingPageContent(offering: ServiceOffering): Servic
       label: 'BUILT TO LAST',
       description:
         offering.body[1] ??
-        `You get ${offering.deliverables.slice(0, 2).join(', ').toLowerCase()}, and more — scoped to how you actually work.`,
+        `You get ${offering.deliverables.slice(0, 2).join(', ').toLowerCase()}, and more, scoped to how you actually work.`,
     },
   ];
 

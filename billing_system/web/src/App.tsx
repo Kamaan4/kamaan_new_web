@@ -27,6 +27,7 @@ import GroupChat from "./pages/GroupChat";
 import DirectChat from "./pages/DirectChat";
 import TasksHome from "./pages/TasksHome";
 import YourWork from "./pages/YourWork";
+import Departments from "./pages/Departments";
 import CrmOverview from "./pages/CrmOverview";
 import CrmContacts from "./pages/CrmContacts";
 import CrmPipeline from "./pages/CrmPipeline";
@@ -93,6 +94,7 @@ function App() {
               <Route path="tasks/overview" element={<Navigate to="/app/tasks/all-tasks" replace />} />
               <Route path="tasks/all-tasks" element={<TasksHome />} />
               <Route path="your-work" element={<YourWork />} />
+              <Route path="departments" element={<Departments />} />
               <Route path="tasks/group" element={<GroupChat />} />
               <Route path="tasks/dm/:peerUserId" element={<DirectChat />} />
               {/* Backward-compatible aliases for older deep links */}

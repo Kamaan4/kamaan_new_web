@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
 import { apiFetch, type WorksProject } from '@/lib/api';
 
 export function WorksPage() {
   usePurgeSpaScrollOnUnmount();
+  const [industry, setIndustry] = useState('all');
+
   useEffect(() => {
     document.body.classList.add('works-page-body', 'works-playground-body');
     return () => {
@@ -21,14 +23,19 @@ export function WorksPage() {
 
   const list = useMemo(() => (Array.isArray(items) ? items : []), [items]);
 
+  const filtered = useMemo(() => {
+    if (industry === 'all') return list;
+    return list.filter((it) => String(it.industry || '').trim().toLowerCase() === industry);
+  }, [list, industry]);
+
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('kamaan:works-rendered'));
-  }, [list]);
+  }, [filtered]);
 
   return (
     <>
       <Helmet>
-        <title>Our Work — Kamaan</title>
+        <title>Our Work · Kamaan</title>
       </Helmet>
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">
@@ -43,7 +50,13 @@ export function WorksPage() {
                 <label htmlFor="works-industry" className="works-filter-label">
                   Industry
                 </label>
-                <select id="works-industry" className="works-filter" aria-label="Filter by industry" defaultValue="all">
+                <select
+                  id="works-industry"
+                  className="works-filter"
+                  aria-label="Filter by industry"
+                  value={industry}
+                  onChange={(e) => setIndustry(e.target.value)}
+                >
                   <option value="all">All</option>
                   <option value="sport">Sport</option>
                   <option value="ecommerce">E-commerce</option>
@@ -61,7 +74,7 @@ export function WorksPage() {
           <p className="works-playground-section-label reveal">Explore case studies</p>
 
           <div className="works-playground-grid">
-            {list.map((it) => {
+            {filtered.map((it) => {
               const slug = String(it.slug || '').trim();
               const title = String(it.title || '').trim();
               if (!slug || !title) return null;
@@ -77,6 +90,11 @@ export function WorksPage() {
                 />
               );
             })}
+            {filtered.length === 0 && list.length > 0 && (
+              <p style={{ gridColumn: '1/-1', opacity: 0.5, fontFamily: 'var(--brand-font-body)' }}>
+                No projects in this category yet.
+              </p>
+            )}
           </div>
         </div>
       </main>

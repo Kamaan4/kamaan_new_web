@@ -2,6 +2,7 @@
 /**
  * Kamaan — Main JavaScript (ported from js/main.js for React SPA)
  */
+import 'lenis/dist/lenis.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';

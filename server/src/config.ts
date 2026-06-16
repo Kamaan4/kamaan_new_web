@@ -27,6 +27,8 @@ export const config = {
   sessionSecret: env('SESSION_SECRET', 'dev-only-change-me'),
   adminApiToken: env('ADMIN_API_TOKEN'),
   corsOrigin: env('CORS_ORIGIN', '*'),
+  supabaseUrl: env('SUPABASE_URL'),
+  supabaseServiceRoleKey: env('SUPABASE_SERVICE_ROLE_KEY'),
   port: Number.parseInt(env('KAMAAN_API_PORT', env('PORT', '3000')), 10) || 3000,
   /** Bind address: 0.0.0.0 = all IPv4 interfaces (phone / LAN). Use 127.0.0.1 for localhost-only. */
   listenHost: env('KAMAAN_API_HOST', '0.0.0.0'),

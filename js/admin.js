@@ -50,28 +50,33 @@
   var teamIntroSettingsForm = document.getElementById('team-intro-settings-form');
   var teamIntroMemberForm = document.getElementById('team-intro-member-form');
   var teamIntroTbody = document.getElementById('team-intro-tbody');
+  var teamPageMemberForm = document.getElementById('team-page-member-form');
+  var teamPageTbody = document.getElementById('team-page-tbody');
+  var teamPageEditWrap = document.getElementById('team-page-edit-wrap');
+  var teamPageEditForm = document.getElementById('team-page-edit-form');
+  var teamPageEditCancel = document.getElementById('team-page-edit-cancel');
   var footerThemeForm = document.getElementById('footer-theme-form');
 
   var pendingDeleteReviewId = null;
   var reviewsState = [];
   var teamIntroState = { settings: null, members: [] };
+  var teamPageState = { members: [] };
   var worksProjectsState = [];
   var activeWorksProjectId = '';
   var CONFESSIONS_API_URL = './api/confessions.php';
   var TEAM_INTRO_API_URL = './api/team-intro.php';
+  var TEAM_PAGE_API_URL = './api/team-page.php';
   var TRUSTED_FOUNDERS_API_URL = './api/trusted-founders.php';
   var WORKS_PROJECTS_API_URL = './api/works-projects.php';
   var CASE_TEMPLATE_API_URL = './api/case-study-admin.php';
   var FOOTER_THEME_API_URL = './api/footer-theme.php';
   var ADMIN_AUTH_API_URL = './api/admin-auth.php';
 
-  var videoForm = document.getElementById('video-upload-form');
-  var videoProgress = document.getElementById('video-progress');
-  var videoProgressFill = document.getElementById('video-progress-fill');
-  var videoProgressPct = document.getElementById('video-progress-pct');
-
   var modalBlog = document.getElementById('modal-delete-blog');
   var modalReview = document.getElementById('modal-delete-review');
+  var blockEditWrap = document.getElementById('block-edit-wrap');
+  var blockEditForm = document.getElementById('block-edit-form');
+  var blockEditCancel = document.getElementById('block-edit-cancel');
 
   function showDashboard(username) {
     if (welcomeName) welcomeName.textContent = username || 'Admin';
@@ -82,6 +87,7 @@
     loadCaseTemplateSlugs();
     loadReviewsFromApi();
     loadTeamIntroFromApi();
+    loadTeamPageFromApi();
     loadTrustedFoundersAdmin();
     loadFooterTheme();
   }
@@ -194,17 +200,20 @@
 
   function renderWorksProjectsList() {
     if (!blogList) return;
-    var items = Array.isArray(worksProjectsState) ? worksProjectsState : [];
+    var allItems = Array.isArray(worksProjectsState) ? worksProjectsState : [];
     var searchEl = document.getElementById('blog-search');
     var needle = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    var filteredItems = needle
+      ? allItems.filter(function (it) {
+          return (it.title + ' ' + it.slug + ' ' + (it.industry || '') + ' ' + (it.categories || '')).toLowerCase().indexOf(needle) !== -1;
+        })
+      : allItems;
     blogList.innerHTML = '';
-    var shown = 0;
     var i;
-    for (i = 0; i < items.length; i++) {
-      var it = items[i];
-      var textBag = (it.title + ' ' + it.slug + ' ' + it.industry + ' ' + it.categories).toLowerCase();
-      if (needle && textBag.indexOf(needle) === -1) continue;
-      shown += 1;
+    for (i = 0; i < filteredItems.length; i++) {
+      var it = filteredItems[i];
+      var isFirst = i === 0;
+      var isLast = i === filteredItems.length - 1;
       var mediaPreview = it.main_media_type === 'video'
         ? '<video src="' + escapeAttr(it.main_media_url || '') + '" muted playsinline preload="metadata" style="width:120px;height:80px;object-fit:cover;border-radius:4px;background:#000;"></video>'
         : '<img src="' + escapeAttr(it.main_media_url || '') + '" alt="" width="120" height="80" style="object-fit:cover;border-radius:4px;background:#000;" />';
@@ -219,13 +228,15 @@
         '<p class="admin-blog-excerpt">' + escapeHtml(truncate(it.summary || '', 140)) + '</p>' +
         '</div>' +
         '<div class="admin-blog-actions">' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-works-up" data-project-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button> ' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-works-down" data-project-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button> ' +
         '<button type="button" class="admin-btn-edit" data-action="edit-blog" data-project-id="' + escapeAttr(it.id) + '">Edit</button>' +
         '<button type="button" class="admin-btn-edit" data-action="template-blog" data-project-id="' + escapeAttr(it.id) + '">Template</button>' +
         '<button type="button" class="admin-btn-danger" data-action="delete-blog" data-project-id="' + escapeAttr(it.id) + '">Delete</button>' +
         '</div>';
       blogList.appendChild(node);
     }
-    if (!shown) {
+    if (!filteredItems.length) {
       blogList.innerHTML = '<p class="admin-placeholder">No projects found.</p>';
     }
   }
@@ -420,8 +431,11 @@
     var i;
     for (i = 0; i < items.length; i++) {
       var it = items[i];
+      var isFirst = i === 0;
+      var isLast = i === items.length - 1;
       var tr = document.createElement('tr');
       var statusLabel = Number(it.is_active) === 0 ? 'Hidden' : 'Visible';
+      var profileDisplay = it.profile_url ? '<a href="' + escapeAttr(it.profile_url) + '" target="_blank" rel="noopener" style="word-break:break-all;">' + escapeHtml(truncate(it.profile_url, 40)) + '</a>' : '<span style="opacity:0.4;">—</span>';
       tr.innerHTML =
         '<td><img src="' +
         escapeAttr(it.image_url || '') +
@@ -431,7 +445,10 @@
         '</td><td>' +
         escapeHtml(truncate(it.member_role || '', 50)) +
         '</td><td>' +
-        escapeHtml(String(it.sort_order || 0)) +
+        profileDisplay +
+        '</td><td style="white-space:nowrap;">' +
+        '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-member-up" data-member-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
+        ' <button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-member-down" data-member-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button>' +
         '</td><td>' +
         escapeHtml(statusLabel) +
         '</td><td class="admin-table-actions">' +
@@ -449,6 +466,59 @@
         '</td>';
       teamIntroTbody.appendChild(tr);
     }
+  }
+
+  function renderTeamPageTable() {
+    if (!teamPageTbody) return;
+    var items = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+    teamPageTbody.innerHTML = '';
+    if (!items.length) {
+      var empty = document.createElement('tr');
+      empty.innerHTML = '<td colspan="6" style="text-align:center;opacity:0.5;padding:24px;">No members yet — add one above.</td>';
+      teamPageTbody.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var isFirst = i === 0;
+      var isLast = i === items.length - 1;
+      var tr = document.createElement('tr');
+      var linkBadge = isFirst
+        ? '<span style="font-size:11px;background:#1a6e3c;color:#fff;padding:2px 6px;border-radius:4px;margin-left:4px;">→ /team/aubi</span>'
+        : '<span style="font-size:11px;opacity:0.4;">no link</span>';
+      tr.innerHTML =
+        '<td><img src="' + escapeAttr(it.image_url || '') + '" alt="" width="52" height="68" style="object-fit:cover;border-radius:8px;" /></td>' +
+        '<td>' + escapeHtml(truncate(it.member_name || '', 50)) + ' ' + linkBadge + '</td>' +
+        '<td>' + escapeHtml(truncate(it.member_role || '', 50)) + '</td>' +
+        '<td style="white-space:nowrap;">' +
+          '<button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-page-up" data-member-id="' + escapeAttr(it.id) + '"' + (isFirst ? ' disabled' : '') + '>▲</button>' +
+          ' <button type="button" class="admin-btn-edit" style="padding:2px 6px;font-size:13px;" data-action="move-team-page-down" data-member-id="' + escapeAttr(it.id) + '"' + (isLast ? ' disabled' : '') + '>▼</button>' +
+        '</td>' +
+        '<td>' + escapeHtml(Number(it.is_active) === 0 ? 'Hidden' : 'Visible') + '</td>' +
+        '<td class="admin-table-actions">' +
+          '<button type="button" class="admin-btn-edit" data-action="edit-team-page-member" data-member-id="' + escapeAttr(it.id) + '">Edit</button> ' +
+          '<button type="button" class="admin-btn-edit" data-action="toggle-team-page-member" data-member-id="' + escapeAttr(it.id) + '">' + (Number(it.is_active) === 0 ? 'Show' : 'Hide') + '</button> ' +
+          '<button type="button" class="admin-btn-danger" data-action="delete-team-page-member" data-member-id="' + escapeAttr(it.id) + '">Delete</button>' +
+        '</td>';
+      teamPageTbody.appendChild(tr);
+    }
+  }
+
+  function loadTeamPageFromApi() {
+    if (!teamPageTbody) return;
+    fetch(TEAM_PAGE_API_URL, { credentials: 'same-origin' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('Failed to load team page data.');
+        return res.json();
+      })
+      .then(function (payload) {
+        teamPageState.members = Array.isArray(payload && payload.members) ? payload.members : [];
+        renderTeamPageTable();
+      })
+      .catch(function () {
+        teamPageState = { members: [] };
+        renderTeamPageTable();
+      });
   }
 
   var TRUSTED_FOUNDERS_DEFAULT_URLS = [
@@ -1030,14 +1100,98 @@
     });
   }
 
+  if (teamPageMemberForm) {
+    teamPageMemberForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(teamPageMemberForm);
+      fetch(TEAM_PAGE_API_URL, { method: 'POST', credentials: 'same-origin', body: fd })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not upload member.'); });
+          return res.json();
+        })
+        .then(function () {
+          teamPageMemberForm.reset();
+          loadTeamPageFromApi();
+        })
+        .catch(function (err) { alert(err.message || 'Could not upload member.'); });
+    });
+  }
+
+  if (teamPageEditForm) {
+    teamPageEditForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(teamPageEditForm);
+      fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: fd })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not save changes.'); });
+          return res.json();
+        })
+        .then(function () {
+          if (teamPageEditWrap) teamPageEditWrap.classList.add('is-hidden');
+          teamPageEditForm.reset();
+          loadTeamPageFromApi();
+        })
+        .catch(function (err) { alert(err.message || 'Could not save changes.'); });
+    });
+  }
+
+  if (teamPageEditCancel) {
+    teamPageEditCancel.addEventListener('click', function () {
+      if (teamPageEditWrap) teamPageEditWrap.classList.add('is-hidden');
+      if (teamPageEditForm) teamPageEditForm.reset();
+    });
+  }
+
+  if (blockEditForm) {
+    blockEditForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var bid = document.getElementById('block-edit-id').value;
+      var mediaType = document.getElementById('block-edit-media-type').value;
+      var layoutType = document.getElementById('block-edit-layout-type').value;
+      var caption = document.getElementById('block-edit-caption').value;
+      var sortOrder = parseInt(document.getElementById('block-edit-sort-order').value, 10);
+      if (!isFinite(sortOrder)) sortOrder = 0;
+      fetch(WORKS_PROJECTS_API_URL, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update-block', id: Number(bid), media_type: mediaType, layout_type: layoutType, caption: caption, sort_order: sortOrder }),
+      })
+        .then(function (res) {
+          return res.json().then(function (j) {
+            if (!res.ok) throw new Error((j && j.error) || 'Update failed.');
+            return j;
+          });
+        })
+        .then(function () {
+          if (blockEditWrap) blockEditWrap.classList.add('is-hidden');
+          if (activeWorksProjectId) openBlogTemplateEditor(activeWorksProjectId);
+        })
+        .catch(function (err) { alert(err.message || 'Could not update media block.'); });
+    });
+  }
+
+  if (blockEditCancel) {
+    blockEditCancel.addEventListener('click', function () {
+      if (blockEditWrap) blockEditWrap.classList.add('is-hidden');
+    });
+  }
+
   if (footerThemeForm) {
     footerThemeForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var fd = new FormData(footerThemeForm);
+      var params = new URLSearchParams({
+        gradient_start: footerThemeForm.elements.gradient_start.value,
+        gradient_end: footerThemeForm.elements.gradient_end.value,
+        glow_color: footerThemeForm.elements.glow_color.value,
+        surface_color: footerThemeForm.elements.surface_color.value,
+        text_color: footerThemeForm.elements.text_color.value,
+      });
       fetch(FOOTER_THEME_API_URL, {
         method: 'POST',
         credentials: 'same-origin',
-        body: fd,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
       })
         .then(function (res) {
           if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Could not save footer theme.'); });
@@ -1140,16 +1294,15 @@
       if (!nextName) return;
       var nextRole = window.prompt('Member role', foundMember.member_role || '');
       if (nextRole === null) return;
-      var nextOrderRaw = window.prompt('Sort order', String(foundMember.sort_order || 0));
-      if (nextOrderRaw === null) return;
-      var nextOrder = parseInt(nextOrderRaw, 10);
-      if (!isFinite(nextOrder)) nextOrder = 0;
+      var nextUrl = window.prompt('Profile URL (leave blank to make card non-clickable)', foundMember.profile_url || '');
+      if (nextUrl === null) return;
       var payload = {
         id: Number(foundMember.id),
         member_name: nextName,
         member_role: String(nextRole || '').trim(),
+        profile_url: String(nextUrl || '').trim(),
         alt_text: foundMember.alt_text || '',
-        sort_order: nextOrder,
+        sort_order: foundMember.sort_order || 0,
         is_active: Number(foundMember.is_active) === 0 ? 0 : 1,
       };
       fetch(TEAM_INTRO_API_URL, {
@@ -1200,11 +1353,6 @@
     });
   }
 
-  document.getElementById('seo-form') &&
-    document.getElementById('seo-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-    });
-
   function openModal(el) {
     if (!el) return;
     el.classList.add('is-open');
@@ -1252,6 +1400,38 @@
       openModal(modalReview);
     }
 
+    btn = e.target.closest('[data-action="move-team-member-up"],[data-action="move-team-member-down"]');
+    if (btn) {
+      var moveId = btn.getAttribute('data-member-id');
+      var moveDir = btn.getAttribute('data-action') === 'move-team-member-up' ? -1 : 1;
+      var members = Array.isArray(teamIntroState.members) ? teamIntroState.members : [];
+      var moveIdx = -1;
+      var i;
+      for (i = 0; i < members.length; i++) {
+        if (String(members[i].id) === String(moveId)) { moveIdx = i; break; }
+      }
+      var swapIdx = moveIdx + moveDir;
+      if (moveIdx < 0 || swapIdx < 0 || swapIdx >= members.length) return;
+      var mA = members[moveIdx];
+      var mB = members[swapIdx];
+      var orderA = Number(mA.sort_order) || 0;
+      var orderB = Number(mB.sort_order) || 0;
+      if (orderA === orderB) { orderA = moveIdx; orderB = swapIdx; }
+      Promise.all([
+        fetch(TEAM_INTRO_API_URL, {
+          method: 'PUT', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(mA.id), member_name: mA.member_name || '', member_role: mA.member_role || '', profile_url: mA.profile_url || '', alt_text: mA.alt_text || '', sort_order: orderB, is_active: Number(mA.is_active) === 0 ? 0 : 1 }),
+        }),
+        fetch(TEAM_INTRO_API_URL, {
+          method: 'PUT', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: Number(mB.id), member_name: mB.member_name || '', member_role: mB.member_role || '', profile_url: mB.profile_url || '', alt_text: mB.alt_text || '', sort_order: orderA, is_active: Number(mB.is_active) === 0 ? 0 : 1 }),
+        }),
+      ]).then(function () { loadTeamIntroFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+    }
+
     btn = e.target.closest('[data-action="toggle-team-member"]');
     if (btn) {
       var memberId = btn.getAttribute('data-member-id');
@@ -1273,6 +1453,7 @@
           id: Number(found.id),
           member_name: found.member_name || '',
           member_role: found.member_role || '',
+          profile_url: found.profile_url || '',
           alt_text: found.alt_text || '',
           sort_order: Number(found.sort_order) || 0,
           is_active: Number(found.is_active) === 0 ? 1 : 0,
@@ -1312,51 +1493,123 @@
         });
     }
 
+    btn = e.target.closest('[data-action="move-team-page-up"],[data-action="move-team-page-down"]');
+    if (btn) {
+      var tpMoveId = btn.getAttribute('data-member-id');
+      var tpDir = btn.getAttribute('data-action') === 'move-team-page-up' ? -1 : 1;
+      var tpMembers = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+      var tpIdx = -1;
+      for (var tpi = 0; tpi < tpMembers.length; tpi++) {
+        if (String(tpMembers[tpi].id) === String(tpMoveId)) { tpIdx = tpi; break; }
+      }
+      var tpSwap = tpIdx + tpDir;
+      if (tpIdx < 0 || tpSwap < 0 || tpSwap >= tpMembers.length) return;
+      var tpA = tpMembers[tpIdx];
+      var tpB = tpMembers[tpSwap];
+      var tpOrdA = Number(tpA.sort_order) || 0;
+      var tpOrdB = Number(tpB.sort_order) || 0;
+      if (tpOrdA === tpOrdB) { tpOrdA = tpIdx; tpOrdB = tpSwap; }
+      Promise.all([
+        (function () { var fdA = new FormData(); fdA.append('id', String(tpA.id)); fdA.append('member_name', tpA.member_name || ''); fdA.append('member_role', tpA.member_role || ''); fdA.append('alt_text', tpA.alt_text || ''); fdA.append('sort_order', String(tpOrdB)); fdA.append('is_active', Number(tpA.is_active) !== 0 ? 'true' : 'false'); return fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: fdA }); }()),
+        (function () { var fdB = new FormData(); fdB.append('id', String(tpB.id)); fdB.append('member_name', tpB.member_name || ''); fdB.append('member_role', tpB.member_role || ''); fdB.append('alt_text', tpB.alt_text || ''); fdB.append('sort_order', String(tpOrdA)); fdB.append('is_active', Number(tpB.is_active) !== 0 ? 'true' : 'false'); return fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: fdB }); }()),
+      ]).then(function () { loadTeamPageFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+    }
+
+    btn = e.target.closest('[data-action="edit-team-page-member"]');
+    if (btn) {
+      var tpEditId = btn.getAttribute('data-member-id');
+      var tpMembersList = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+      var tpFound = null;
+      for (var tpei = 0; tpei < tpMembersList.length; tpei++) {
+        if (String(tpMembersList[tpei].id) === String(tpEditId)) { tpFound = tpMembersList[tpei]; break; }
+      }
+      if (!tpFound) return;
+      document.getElementById('team-page-edit-id').value = String(tpFound.id);
+      document.getElementById('team-page-edit-sort').value = String(tpFound.sort_order || 0);
+      document.getElementById('team-page-edit-active').value = Number(tpFound.is_active) !== 0 ? 'true' : 'false';
+      document.getElementById('team-page-edit-name').value = tpFound.member_name || '';
+      document.getElementById('team-page-edit-role').value = tpFound.member_role || '';
+      document.getElementById('team-page-edit-alt').value = tpFound.alt_text || '';
+      document.getElementById('team-page-edit-image').value = '';
+      if (teamPageEditWrap) teamPageEditWrap.classList.remove('is-hidden');
+      if (teamPageEditWrap) teamPageEditWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    btn = e.target.closest('[data-action="toggle-team-page-member"]');
+    if (btn) {
+      var tpToggleId = btn.getAttribute('data-member-id');
+      var tpToggleList = Array.isArray(teamPageState.members) ? teamPageState.members : [];
+      var tpToggleFound = null;
+      for (var tpti = 0; tpti < tpToggleList.length; tpti++) {
+        if (String(tpToggleList[tpti].id) === String(tpToggleId)) { tpToggleFound = tpToggleList[tpti]; break; }
+      }
+      if (!tpToggleFound) return;
+      var tpToggleFd = new FormData();
+      tpToggleFd.append('id', String(tpToggleFound.id));
+      tpToggleFd.append('member_name', tpToggleFound.member_name || '');
+      tpToggleFd.append('member_role', tpToggleFound.member_role || '');
+      tpToggleFd.append('alt_text', tpToggleFound.alt_text || '');
+      tpToggleFd.append('sort_order', String(tpToggleFound.sort_order || 0));
+      tpToggleFd.append('is_active', Number(tpToggleFound.is_active) === 0 ? 'true' : 'false');
+      fetch(TEAM_PAGE_API_URL, { method: 'PUT', credentials: 'same-origin', body: tpToggleFd })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Update failed.'); });
+          return res.json();
+        }).then(function () { loadTeamPageFromApi(); })
+          .catch(function (err) { alert(err.message || 'Could not update member.'); });
+    }
+
+    btn = e.target.closest('[data-action="delete-team-page-member"]');
+    if (btn) {
+      var tpDelId = btn.getAttribute('data-member-id');
+      if (!tpDelId) return;
+      if (!window.confirm('Delete this team member?')) return;
+      fetch(TEAM_PAGE_API_URL + '?id=' + encodeURIComponent(tpDelId), { method: 'DELETE', credentials: 'same-origin' })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (j) { throw new Error(j.error || 'Delete failed.'); });
+          return res.json();
+        }).then(function () { loadTeamPageFromApi(); })
+          .catch(function (err) { alert(err.message || 'Could not delete member.'); });
+    }
+
+    btn = e.target.closest('[data-action="move-works-up"],[data-action="move-works-down"]');
+    if (btn) {
+      var wMoveId = btn.getAttribute('data-project-id');
+      var wDir = btn.getAttribute('data-action') === 'move-works-up' ? -1 : 1;
+      var wItems = Array.isArray(worksProjectsState) ? worksProjectsState : [];
+      var wIdx = -1;
+      var wi;
+      for (wi = 0; wi < wItems.length; wi++) {
+        if (String(wItems[wi].id) === String(wMoveId)) { wIdx = wi; break; }
+      }
+      var wSwap = wIdx + wDir;
+      if (wIdx < 0 || wSwap < 0 || wSwap >= wItems.length) return;
+      var wA = wItems[wIdx];
+      var wB = wItems[wSwap];
+      var wOrdA = Number(wA.sort_order) || wIdx;
+      var wOrdB = Number(wB.sort_order) || wSwap;
+      Promise.all([
+        fetch(WORKS_PROJECTS_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update-project', id: Number(wA.id), title: wA.title, slug: wA.slug, industry: wA.industry || '', categories: wA.categories || '', summary: wA.summary || '', sort_order: wOrdB, is_published: wA.is_published }) }),
+        fetch(WORKS_PROJECTS_API_URL, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update-project', id: Number(wB.id), title: wB.title, slug: wB.slug, industry: wB.industry || '', categories: wB.categories || '', summary: wB.summary || '', sort_order: wOrdA, is_published: wB.is_published }) }),
+      ]).then(function () { loadWorksProjectsFromApi(); })
+        .catch(function (err) { alert(err.message || 'Could not reorder.'); });
+      return;
+    }
+
     btn = e.target.closest('[data-action="edit-blog-block"]');
     if (btn) {
       var ebId = btn.getAttribute('data-block-id');
       if (!ebId) return;
-      var curType = btn.getAttribute('data-media-type') || 'image';
-      var curLayout = btn.getAttribute('data-layout') || 'short';
-      var curCaption = btn.getAttribute('data-caption') || '';
-      var curOrder = btn.getAttribute('data-sort-order') || '0';
-      var nextType = window.prompt('Media type (image/video):', curType);
-      if (nextType === null) return;
-      nextType = String(nextType).trim().toLowerCase() === 'video' ? 'video' : 'image';
-      var nextLayout = window.prompt('Layout type (long/short):', curLayout);
-      if (nextLayout === null) return;
-      nextLayout = String(nextLayout).trim().toLowerCase() === 'long' ? 'long' : 'short';
-      var nextCaption = window.prompt('Caption:', curCaption);
-      if (nextCaption === null) return;
-      var nextOrderRaw = window.prompt('Sort order:', curOrder);
-      if (nextOrderRaw === null) return;
-      var nextOrder = parseInt(nextOrderRaw, 10);
-      if (!isFinite(nextOrder)) nextOrder = 0;
-      fetch(WORKS_PROJECTS_API_URL, {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update-block',
-          id: Number(ebId),
-          media_type: nextType,
-          layout_type: nextLayout,
-          caption: String(nextCaption || ''),
-          sort_order: nextOrder,
-        }),
-      })
-        .then(function (res) {
-          return res.json().then(function (j) {
-            if (!res.ok) throw new Error((j && j.error) || 'Update failed.');
-            return j;
-          });
-        })
-        .then(function () {
-          if (activeWorksProjectId) openBlogTemplateEditor(activeWorksProjectId);
-        })
-        .catch(function (err) {
-          alert(err.message || 'Could not update media block.');
-        });
+      document.getElementById('block-edit-id').value = ebId;
+      document.getElementById('block-edit-media-type').value = btn.getAttribute('data-media-type') || 'image';
+      document.getElementById('block-edit-layout-type').value = btn.getAttribute('data-layout') || 'short';
+      document.getElementById('block-edit-caption').value = btn.getAttribute('data-caption') || '';
+      document.getElementById('block-edit-sort-order').value = btn.getAttribute('data-sort-order') || '0';
+      if (blockEditWrap) blockEditWrap.classList.remove('is-hidden');
+      if (blockEditWrap) blockEditWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -1397,29 +1650,6 @@
       if (e.target === m) closeModal(m.id);
     });
   });
-
-  if (videoForm && videoProgress && videoProgressFill && videoProgressPct) {
-    videoForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      videoProgress.classList.remove('is-hidden');
-      var p = 0;
-      var t = setInterval(function () {
-        p += Math.random() * 18 + 5;
-        if (p >= 100) {
-          p = 100;
-          clearInterval(t);
-          setTimeout(function () {
-            videoProgress.classList.add('is-hidden');
-            videoProgressFill.style.width = '0%';
-            videoProgressPct.textContent = '0%';
-            videoForm.reset();
-          }, 400);
-        }
-        videoProgressFill.style.width = p + '%';
-        videoProgressPct.textContent = Math.round(p) + '%';
-      }, 200);
-    });
-  }
 
   // Initial panel state: only blogs visible
   activateTab('blogs');

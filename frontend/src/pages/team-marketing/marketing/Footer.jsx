@@ -9,7 +9,7 @@ export default function Footer() {
           </div>
           <div className="footer-brand-address">
             Islamabad, Pakistan<br />
-            hello@kamaansolutions.com<br />
+            Hello@kamaansolutions.com<br />
             +92 XXX XXX XXXX
           </div>
         </div>
@@ -28,7 +28,7 @@ export default function Footer() {
         <div className="footer-col">
           <span className="footer-col-title">Contact</span>
           <ul className="footer-links">
-            <li><a href="mailto:hello@kamaansolutions.com">hello@kamaansolutions.com</a></li>
+            <li><a href="mailto:Hello@kamaansolutions.com">Hello@kamaansolutions.com</a></li>
             <li><a href="https://kamaansolutions.com" target="_blank" rel="noreferrer">kamaansolutions.com</a></li>
             <li><a href="https://linkedin.com/in/aubi" target="_blank" rel="noreferrer">LinkedIn</a></li>
             <li><a href="https://upwork.com" target="_blank" rel="noreferrer">Upwork</a></li>
@@ -47,8 +47,8 @@ export default function Footer() {
       </div>
 
       <div className="footer-bottom">
-        <div className="footer-copy">© 2025 Aubi — Kamaan Solutions. All rights reserved.</div>
-        <div className="footer-copy">Islamabad, Pakistan — Remote-First</div>
+        <div className="footer-copy">© 2025 Aubi, Kamaan Solutions. All rights reserved.</div>
+        <div className="footer-copy">Islamabad, Pakistan · Remote-First</div>
       </div>
     </footer>
   );

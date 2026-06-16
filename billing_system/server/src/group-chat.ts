@@ -85,8 +85,10 @@ router.get("/group-messages/attachments/:messageId", authQueryToken, requireAuth
     if (!fs.existsSync(abs)) return res.status(404).json({ message: "File missing on server" });
 
     const name = safeBaseName(row.attachmentOriginalName || "download");
-    res.setHeader("Content-Type", row.attachmentMimeType || "application/octet-stream");
-    res.setHeader("Content-Disposition", `inline; filename="${name}"`);
+    const mime = row.attachmentMimeType || "application/octet-stream";
+    const disposition = mime.startsWith("image/") ? "inline" : "attachment";
+    res.setHeader("Content-Type", mime);
+    res.setHeader("Content-Disposition", `${disposition}; filename="${name}"`);
     fs.createReadStream(abs).pipe(res);
   } catch (err) {
     console.error(err);

@@ -7,7 +7,11 @@ import { buildAuthSessionForUserId } from "./auth-session";
 
 const router = Router();
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error("FATAL: JWT_SECRET environment variable is not set. Refusing to start.");
+  process.exit(1);
+}
 
 export interface AuthRequest extends Request {
   user?: { id: string; companyId: string; role: string; email: string };
@@ -16,16 +20,39 @@ export interface AuthRequest extends Request {
 function createToken(user: { id: string; companyId: string; role: string; email: string }) {
   return jwt.sign(
     { sub: user.id, companyId: user.companyId, role: user.role, email: user.email },
-    JWT_SECRET,
+    JWT_SECRET!,
     { expiresIn: "7d" }
   );
 }
 
-/** Copy ?token= to Authorization header so simple GET (e.g. PDF download) avoids CORS preflight */
-export function authQueryToken(req: AuthRequest, _res: Response, next: NextFunction) {
+/** Issue a short-lived (90s) download-scoped token so full session JWTs never appear in URLs. */
+function createDownloadToken(userId: string, companyId: string): string {
+  return jwt.sign(
+    { sub: userId, companyId, kind: "download" },
+    JWT_SECRET!,
+    { expiresIn: "90s" }
+  );
+}
+
+/**
+ * Copy ?token= to Authorization header for simple GETs (PDF/attachment downloads, SSE streams).
+ * Only accepts tokens with kind:"download" — full session tokens are rejected so they never
+ * leak into server logs or Referer headers via a URL.
+ */
+export function authQueryToken(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const queryToken = req.query?.token;
   if (!authHeader?.startsWith("Bearer ") && typeof queryToken === "string" && queryToken) {
+    try {
+      const decoded = jwt.verify(queryToken, JWT_SECRET!) as { kind?: string };
+      if (decoded.kind !== "download") {
+        res.status(401).json({ message: "URL token must be a download token. Use POST /api/auth/download-token." });
+        return;
+      }
+    } catch {
+      res.status(401).json({ message: "Invalid or expired download token" });
+      return;
+    }
     req.headers.authorization = `Bearer ${queryToken}`;
   }
   next();
@@ -40,7 +67,7 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
 
   const token = authHeader.substring("Bearer ".length);
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { sub?: string };
+    const decoded = jwt.verify(token, JWT_SECRET!) as { sub?: string; kind?: string };
     const userId = typeof decoded.sub === "string" ? decoded.sub : "";
     if (!userId) {
       return res.status(401).json({ message: "Invalid token" });
@@ -69,6 +96,14 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
     return res.status(500).json({ message: "Authentication check failed" });
   }
 }
+
+/** POST /api/auth/download-token — exchange a valid session JWT for a 90-second download token.
+ *  The frontend calls this before opening a PDF/attachment URL so the full session JWT
+ *  never appears in URL query strings, server logs, or Referer headers. */
+router.post("/download-token", requireAuth, (req: AuthRequest, res: Response) => {
+  const u = req.user!;
+  res.json({ token: createDownloadToken(u.id, u.companyId) });
+});
 
 router.get("/me", requireAuth, async (req: AuthRequest, res: Response) => {
   try {
