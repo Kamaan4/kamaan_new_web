@@ -7,7 +7,8 @@ import bcrypt from 'bcryptjs';
 import { pool } from './db.js';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession, requireAdminSessionOrBearer } from './auth.js';
-import { detectMime, randomSuffix, repoPathFromMediaUrl, writeMediaFile } from './uploads.js';
+import { detectMime, randomSuffix, repoPathFromMediaUrl } from './uploads.js';
+import { uploadTeamImage, deleteTeamImage } from './supabaseStorage.js';
 
 const uploadMem = multer({
   storage: multer.memoryStorage(),
@@ -252,7 +253,7 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
       return;
     }
     const filename = `team-${randomSuffix()}.${allowed[mime]}`;
-    const imageUrl = await writeMediaFile('team', filename, file.buffer);
+    const imageUrl = await uploadTeamImage(filename, file.buffer, mime);
     const ins = await pool.query(
       `INSERT INTO team_intro_members (image_url, alt_text, member_name, member_role, profile_url, sort_order, is_active)
        VALUES ($1, $2, $3, $4, $5, $6, 1) RETURNING id`,
@@ -327,12 +328,9 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     const imageUrl = String(sel.rows[0].image_url ?? '');
     if (imageUrl.startsWith('./media/team/') || imageUrl.startsWith('/media/team/')) {
       const fsPath = repoPathFromMediaUrl(imageUrl);
-      if (fsPath)
-        try {
-          await fs.unlink(fsPath);
-        } catch {
-          /* ignore */
-        }
+      if (fsPath) try { await fs.unlink(fsPath); } catch { /* ignore */ }
+    } else {
+      await deleteTeamImage(imageUrl);
     }
     res.json({ ok: true, id: String(id) });
     return;
@@ -375,7 +373,7 @@ async function teamPageHandler(req: Request, res: Response): Promise<void> {
     const allowed: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
     if (!mime || !allowed[mime]) { res.status(400).json({ error: 'Only JPG, PNG, WEBP or GIF allowed.' }); return; }
     const filename = `team-page-${randomSuffix()}.${allowed[mime]}`;
-    const imageUrl = await writeMediaFile('team', filename, file.buffer);
+    const imageUrl = await uploadTeamImage(filename, file.buffer, mime);
     const ins = await pool.query(
       `INSERT INTO team_page_members (image_url, alt_text, member_name, member_role, sort_order, is_active)
        VALUES ($1, $2, $3, $4, $5, TRUE) RETURNING id`,
@@ -407,7 +405,7 @@ async function teamPageHandler(req: Request, res: Response): Promise<void> {
       const mime = await detectMime(file.buffer);
       const allowed: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
       if (!mime || !allowed[mime]) { res.status(400).json({ error: 'Only JPG, PNG, WEBP or GIF allowed.' }); return; }
-      newImageUrl = await writeMediaFile('team', `team-page-${randomSuffix()}.${allowed[mime]}`, file.buffer);
+      newImageUrl = await uploadTeamImage(`team-page-${randomSuffix()}.${allowed[mime]}`, file.buffer, mime);
     }
     const up = newImageUrl
       ? await pool.query(
@@ -434,6 +432,8 @@ async function teamPageHandler(req: Request, res: Response): Promise<void> {
     if (imageUrl.startsWith('./media/team/') || imageUrl.startsWith('/media/team/')) {
       const fsPath = repoPathFromMediaUrl(imageUrl);
       if (fsPath) try { await fs.unlink(fsPath); } catch { /* ignore */ }
+    } else {
+      await deleteTeamImage(imageUrl);
     }
     res.json({ ok: true, id: String(id) });
     return;

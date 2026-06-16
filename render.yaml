@@ -60,6 +60,14 @@ services:
       - key: FRONTEND_URL
         sync: false
 
+      # Supabase Storage — for team image uploads (survives redeploys).
+      # Value: https://keqchaexlimwbjferzqu.supabase.co
+      - key: SUPABASE_URL
+        sync: false
+      # Service role key from Supabase dashboard → Settings → API → service_role.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
       # Optional Google OAuth (leave blank to disable).
       - key: GOOGLE_CLIENT_ID
         sync: false
