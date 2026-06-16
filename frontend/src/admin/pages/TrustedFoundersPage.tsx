@@ -1,0 +1,166 @@
+import { FormEvent, useEffect, useState } from 'react';
+import { trustedFoundersApi } from '../api';
+import type { TrustedFoundersData } from '../types';
+import {
+  AdminActions,
+  AdminButton,
+  AdminCard,
+  AdminField,
+  AdminPageHeader,
+} from '../components/ui';
+
+const SLOT_COUNT = 7;
+
+export function TrustedFoundersPage() {
+  const [data, setData] = useState<TrustedFoundersData>({});
+  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState({ main_title: '', stat_line: '' });
+  const [slots, setSlots] = useState<{ url: string; file: File | null }[]>(
+    Array.from({ length: SLOT_COUNT }, () => ({ url: '', file: null })),
+  );
+
+  const load = () => {
+    setLoading(true);
+    trustedFoundersApi
+      .get()
+      .then((d) => {
+        setData(d);
+        setSettings({
+          main_title: d.settings?.main_title || d.main_title || '',
+          stat_line: d.settings?.stat_line || d.stat_line || '',
+        });
+        const videos = d.videos || [];
+        setSlots(
+          Array.from({ length: SLOT_COUNT }, (_, i) => {
+            const slot = videos.find((v) => Number(v.slot) === i + 1);
+            return { url: slot?.video_url || '', file: null };
+          }),
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const saveSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append('main_title', settings.main_title);
+    fd.append('stat_line', settings.stat_line);
+    try {
+      await trustedFoundersApi.saveSettings(fd);
+      load();
+      window.alert('Title and stat saved.');
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not save.');
+    }
+  };
+
+  const saveVideos = async (e: FormEvent) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append('action', 'save_videos');
+    slots.forEach((slot, i) => {
+      const n = i + 1;
+      fd.append(`video_url_${n}`, slot.url);
+      if (slot.file) fd.append(`video_file_${n}`, slot.file);
+    });
+    try {
+      await trustedFoundersApi.saveVideos(fd);
+      load();
+      window.alert('Videos saved.');
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not save videos.');
+    }
+  };
+
+  if (loading) return <p className="k-admin__loading">Loading…</p>;
+
+  return (
+    <>
+      <AdminPageHeader
+        title="Trust by founders"
+        hint="Homepage fan layout — slot 4 is the center card. Use paths like ./media/your-video.mp4 or upload MP4/WEBM/MOV."
+      />
+      <AdminCard title="Section text">
+        <form onSubmit={(e) => void saveSettings(e)}>
+          <AdminField label="Main title">
+            <input
+              value={settings.main_title}
+              onChange={(e) => setSettings((s) => ({ ...s, main_title: e.target.value }))}
+              required
+            />
+          </AdminField>
+          <AdminField label="Stat line">
+            <input
+              value={settings.stat_line}
+              onChange={(e) => setSettings((s) => ({ ...s, stat_line: e.target.value }))}
+              required
+            />
+          </AdminField>
+          <AdminActions>
+            <AdminButton type="submit">Save title & stat</AdminButton>
+          </AdminActions>
+        </form>
+      </AdminCard>
+
+      <AdminCard title="Seven video slots">
+        <form onSubmit={(e) => void saveVideos(e)}>
+          <div className="k-admin__table-wrap">
+            <table className="k-admin__table">
+              <thead>
+                <tr>
+                  <th>Slot</th>
+                  <th>Video URL</th>
+                  <th>Replace with file</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slots.map((slot, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td>
+                      <input
+                        value={slot.url}
+                        onChange={(e) =>
+                          setSlots((prev) => {
+                            const next = [...prev];
+                            next[i] = { ...next[i], url: e.target.value };
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] || null;
+                          setSlots((prev) => {
+                            const next = [...prev];
+                            next[i] = { ...next[i], file: f };
+                            return next;
+                          });
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <AdminActions>
+            <AdminButton type="submit">Save all videos</AdminButton>
+          </AdminActions>
+        </form>
+      </AdminCard>
+      {data.settings?.main_title || data.main_title ? (
+        <p className="k-admin__hint">Current title: {data.settings?.main_title || data.main_title}</p>
+      ) : null}
+    </>
+  );
+}

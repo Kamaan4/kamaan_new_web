@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { useLayoutEffect, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import caseStudyRootHtml from '@/markup/case-study-root.html?raw';
+import { initCaseStudyPage } from '@/motion/caseStudyPage';
 import { loadScript } from '@/lib/loadScript';
 
 function wireCaseStudySlug(slug: string) {
@@ -106,17 +107,13 @@ export function CaseStudyPage() {
 
     let cancelled = false;
     let rippleTimer = 0;
-    const run = async () => {
+    const cleanupCaseStudy = initCaseStudyPage(slug);
+
+    const runRipples = async () => {
       try {
         await loadScript('https://code.jquery.com/jquery-3.6.0.min.js');
         if (cancelled) return;
         await loadScript('https://cdn.jsdelivr.net/gh/sirxemic/jquery.ripples/dist/jquery.ripples-min.js');
-        if (cancelled) return;
-        await loadScript('https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js');
-        if (cancelled) return;
-        await loadScript('/js/spotlight-track.js?v=5');
-        if (cancelled) return;
-        await loadScript(`/js/case-study.js?cb=${Date.now()}`);
         if (cancelled) return;
         rippleTimer = window.setTimeout(() => {
           if (!cancelled) initRipples();
@@ -125,11 +122,12 @@ export function CaseStudyPage() {
         /* ignore */
       }
     };
-    void run();
+    void runRipples();
 
     return () => {
       cancelled = true;
       if (rippleTimer) window.clearTimeout(rippleTimer);
+      cleanupCaseStudy();
       document.documentElement.classList.remove('case-study-lock');
       document.body.className = '';
       try {

@@ -4,7 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, type BlogPostRow } from '@/lib/api';
-import { loadScript } from '@/lib/loadScript';
+import { setupSpotlightTrack } from '@/motion/spotlightTrack';
 import {
   collectTopics,
   excerptOf,
@@ -17,17 +17,6 @@ import {
   sortPosts,
 } from '@/lib/blogUtils';
 
-
-declare global {
-  interface Window {
-    kamaanSetupSpotlightTrack?: (
-      track: Element,
-      prev: Element | null,
-      next: Element | null,
-      opts?: { horizontalFlow?: boolean; enableHoverAutoAdvance?: boolean }
-    ) => void;
-  }
-}
 
 const SPOTLIGHT_INDEX_EV = 'kamaan-spotlight-index';
 
@@ -108,7 +97,6 @@ function BlogGridCard({ post }: { post: BlogPostRow }) {
 
 export function BlogPage() {
   const [activeTopic, setActiveTopic] = useState('all');
-  const [spotlightReady, setSpotlightReady] = useState(false);
   const [spotNav, setSpotNav] = useState({ index: 0, total: 1 });
   const skipFilterScroll = useRef(true);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -142,10 +130,17 @@ export function BlogPage() {
   }, []);
 
   useEffect(() => {
-    loadScript('/js/spotlight-track.js?v=5')
-      .then(() => setSpotlightReady(true))
-      .catch(() => setSpotlightReady(false));
-  }, []);
+    const tr = trackRef.current;
+    if (!tr || isPending || !posts.length) return;
+    const onIdx = (ev: Event) => {
+      const ce = ev as CustomEvent<{ index: number; total: number }>;
+      const d = ce.detail;
+      if (!d || typeof d.index !== 'number') return;
+      setSpotNav({ index: d.index, total: typeof d.total === 'number' && d.total > 0 ? d.total : 1 });
+    };
+    tr.addEventListener(SPOTLIGHT_INDEX_EV, onIdx as EventListener);
+    return () => tr.removeEventListener(SPOTLIGHT_INDEX_EV, onIdx as EventListener);
+  }, [isPending, posts.length, spotlightKey, activeTopic]);
 
   useEffect(() => {
     if (skipFilterScroll.current) {
@@ -155,32 +150,17 @@ export function BlogPage() {
     document.getElementById('all-blogs')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [activeTopic]);
 
-  /** Sync arrow disabled state from spotlight script (script cannot rely on native onclick on React buttons). */
   useEffect(() => {
-    const tr = trackRef.current;
-    if (!tr || !spotlightReady) return;
-    const onIdx = (ev: Event) => {
-      const ce = ev as CustomEvent<{ index: number; total: number }>;
-      const d = ce.detail;
-      if (!d || typeof d.index !== 'number') return;
-      setSpotNav({ index: d.index, total: typeof d.total === 'number' && d.total > 0 ? d.total : 1 });
-    };
-    tr.addEventListener(SPOTLIGHT_INDEX_EV, onIdx as EventListener);
-    return () => tr.removeEventListener(SPOTLIGHT_INDEX_EV, onIdx as EventListener);
-  }, [spotlightReady, isPending, posts.length, spotlightKey, activeTopic]);
-
-  useEffect(() => {
-    if (!spotlightReady || isPending || !posts.length) return;
+    if (isPending || !posts.length) return;
     const track = trackRef.current;
-    if (!track || !window.kamaanSetupSpotlightTrack) return;
+    if (!track) return;
 
     let id1 = 0;
     let id2 = 0;
     id1 = requestAnimationFrame(() => {
       id2 = requestAnimationFrame(() => {
         /* Pass null for prev/next: React owns button clicks via _kamaanSpotlightStep on the track. */
-        window.kamaanSetupSpotlightTrack?.(track, null, null, {
-          /* Blog: snap + wheel lerp. Case study passes horizontalFlow: true for free-scroll gallery. */
+        setupSpotlightTrack(track, null, null, {
           horizontalFlow: false,
           enableHoverAutoAdvance: true,
         });
@@ -191,7 +171,7 @@ export function BlogPage() {
       cancelAnimationFrame(id1);
       cancelAnimationFrame(id2);
     };
-  }, [spotlightReady, isPending, posts.length, spotlightKey, activeTopic]);
+  }, [isPending, posts.length, spotlightKey, activeTopic]);
 
   const showSpotlight = !isPending && posts.length > 0;
   const showEmpty = !isPending && !posts.length;

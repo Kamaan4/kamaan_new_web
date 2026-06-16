@@ -11,9 +11,8 @@ Nothing here changes how the site looks — it's just a guide.
 | `frontend/` | The **live website** — the React app visitors see. This is the main front end. |
 | `server/` | The website's **content API** (blog, case studies, bookings, admin login). |
 | `css/` | Stylesheets the live site loads (brand tokens, page styles). **Load-bearing — don't move.** |
-| `js/` | Small scripts the live site loads at runtime (case-study, spotlight, admin). **Load-bearing.** |
 | `media/` | Images and video served on the site at `/media/`. |
-| `admin.html` | The **legacy admin dashboard** (still live; the React app links to it). |
+| `admin.html` | Legacy URL — redirects to `/admin` (React CMS). |
 | `sql/` | Database table definitions for the website (blogs, case studies, etc.). |
 
 ## The glue that runs & deploys everything
@@ -26,7 +25,7 @@ Nothing here changes how the site looks — it's just a guide.
 | `package.json` | Top-level scripts that build and start all the pieces together. |
 | `.htaccess` | Apache fallback rules (for Apache-style hosting). |
 
-> ⚠️ The folder **names** above (`frontend`, `server`, `css`, `js`, `media`, `billing_system`)
+> ⚠️ The folder **names** above (`frontend`, `server`, `css`, `media`, `billing_system`)
 > are written into `gateway.cjs`, `render.yaml`, `package.json`, and `frontend/vite.config.ts`.
 > Renaming any of them requires updating those files too — otherwise the deploy breaks.
 
@@ -42,10 +41,8 @@ Nothing here changes how the site looks — it's just a guide.
 | Folder / file | What it is |
 |---|---|
 | `docs/` | Written guides and reports (deploy notes, sitemap, roadmaps, dashboards). |
-| `dev/` | One-off developer scripts (e.g. brand-palette generator). |
 | `BRAND.md`, `BRAND-palette.png` | The official brand guide (colours, fonts). See also `css/brand-tokens.css`. |
 | `CLAUDE.md` | Instructions for AI assistants working in this repo. |
-| `_archive/` | **Old, unused code kept for reference only** — not part of the live site. Safe to ignore. See `_archive/README.md`. |
 
 ## Where things get built (not in git)
 

@@ -1,0 +1,332 @@
+/* Kamaan CMS — React admin (uses brand tokens from css/brand-tokens.css) */
+
+.k-admin {
+  min-height: 100vh;
+  background: var(--brand-ink, #0a0a0a);
+  color: var(--brand-ivory, #f5f0e8);
+  font-family: var(--brand-font-body, 'DM Sans', system-ui, sans-serif);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.k-admin *,
+.k-admin *::before,
+.k-admin *::after {
+  box-sizing: border-box;
+}
+
+.k-admin a {
+  color: var(--brand-orange, #e85d04);
+}
+
+.k-admin__login {
+  max-width: 400px;
+  margin: 5rem auto;
+  padding: 2rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.k-admin__login h1 {
+  margin: 0 0 1.25rem;
+  font-family: var(--brand-font-heading, 'Playfair Display', serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.k-admin__shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.k-admin__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.k-admin__header h1 {
+  margin: 0;
+  font-family: var(--brand-font-heading, 'Playfair Display', serif);
+  font-size: 1.5rem;
+}
+
+.k-admin__user {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+.k-admin__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.k-admin__tab {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.k-admin__tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.k-admin__tab.is-active {
+  background: var(--brand-orange, #e85d04);
+  border-color: var(--brand-orange, #e85d04);
+  color: var(--brand-ink, #0a0a0a);
+  font-weight: 600;
+}
+
+.k-admin__panel-title {
+  margin: 0 0 0.5rem;
+  font-family: var(--brand-font-heading, 'Playfair Display', serif);
+  font-size: 1.35rem;
+}
+
+.k-admin__hint {
+  margin: 0 0 1.25rem;
+  font-size: 0.9rem;
+  opacity: 0.72;
+}
+
+.k-admin__hint code {
+  font-family: var(--brand-font-label, monospace);
+  font-size: 0.85em;
+}
+
+.k-admin__card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.k-admin__card h3 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+}
+
+.k-admin__field {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.k-admin__field > span,
+.k-admin__field > label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.k-admin__field input,
+.k-admin__field select,
+.k-admin__field textarea {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font: inherit;
+}
+
+.k-admin__field textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.k-admin__field input[type='color'] {
+  height: 2.5rem;
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.k-admin__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.k-admin__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 1rem;
+  border: none;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.k-admin__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.k-admin__btn--primary {
+  background: var(--brand-orange, #e85d04);
+  color: var(--brand-ink, #0a0a0a);
+}
+
+.k-admin__btn--secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+}
+
+.k-admin__btn--danger {
+  background: #8b2635;
+  color: #fff;
+}
+
+.k-admin__btn--ghost {
+  background: transparent;
+  color: var(--brand-orange, #e85d04);
+  padding: 0.25rem 0;
+  font-weight: 500;
+}
+
+.k-admin__btn--sm {
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.k-admin__alert {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.k-admin__alert--error {
+  background: rgba(139, 38, 53, 0.25);
+  border: 1px solid rgba(139, 38, 53, 0.5);
+}
+
+.k-admin__alert--success {
+  background: rgba(46, 125, 50, 0.2);
+  border: 1px solid rgba(46, 125, 50, 0.45);
+}
+
+.k-admin__table-wrap {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.k-admin__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.k-admin__table th,
+.k-admin__table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.k-admin__table th {
+  font-family: var(--brand-font-label, monospace);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.k-admin__table-actions {
+  white-space: nowrap;
+}
+
+.k-admin__list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.k-admin__list-item strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.k-admin__thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.k-admin__search {
+  flex: 1;
+  min-width: 200px;
+  max-width: 360px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font: inherit;
+}
+
+.k-admin__loading {
+  opacity: 0.65;
+  padding: 1rem 0;
+}
+
+.k-admin__inline-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.k-admin__inline-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.k-admin__highlight-card {
+  border: 2px solid var(--brand-orange, #e85d04);
+}
+
+.k-admin__preview-img {
+  max-width: 240px;
+  max-height: 160px;
+  border-radius: 8px;
+  margin-top: 0.5rem;
+}

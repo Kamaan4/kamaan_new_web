@@ -4,10 +4,8 @@ import { defineConfig, loadEnv, type Plugin, type PreviewServer, type ViteDevSer
 import react from '@vitejs/plugin-react';
 import sirv from 'sirv';
 
-const ADMIN_JS_ASSETS = ['js/admin.js', 'js/blog-articles-admin.js', 'js/confession-reviews-store.js'] as const;
-
 /**
- * Repo-root static assets: `admin.html` (vanilla admin), `css/`, `media/`, `js/`.
+ * Repo-root static assets: `admin.html` redirect stub, `css/`, `media/`.
  * Vite root is `frontend/`, so these paths are not on disk under the dev root without this plugin.
  */
 function repoRootStatics(siteRoot: string, opts: { logApiHint: boolean }): Plugin {
@@ -17,12 +15,6 @@ function repoRootStatics(siteRoot: string, opts: { logApiHint: boolean }): Plugi
     server.middlewares.use((req, res, next) => {
       try {
         const clean = (req.url || '').split('?')[0];
-        if (clean === '/admin' && fs.existsSync(adminPath)) {
-          res.statusCode = 302;
-          res.setHeader('Location', '/admin.html');
-          res.end();
-          return;
-        }
         if (clean === '/admin.html' && fs.existsSync(adminPath)) {
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           fs.createReadStream(adminPath).pipe(res);
@@ -42,11 +34,6 @@ function repoRootStatics(siteRoot: string, opts: { logApiHint: boolean }): Plugi
     const mediaDir = path.join(siteRoot, 'media');
     if (fs.existsSync(mediaDir)) {
       server.middlewares.use('/media', sirv(mediaDir, { dev: true, etag: true, maxAge: 0 }));
-    }
-
-    const jsDir = path.join(siteRoot, 'js');
-    if (fs.existsSync(jsDir)) {
-      server.middlewares.use('/js', sirv(jsDir, { dev: true, etag: true, maxAge: 0 }));
     }
 
     if (opts.logApiHint) {
@@ -72,20 +59,8 @@ function repoRootStatics(siteRoot: string, opts: { logApiHint: boolean }): Plugi
       if (!fs.existsSync(adminHtml) || !fs.existsSync(distDir)) return;
       try {
         fs.copyFileSync(adminHtml, path.join(distDir, 'admin.html'));
-        const adminCss = path.join(siteRoot, 'css', 'admin.css');
-        if (fs.existsSync(adminCss)) {
-          fs.mkdirSync(path.join(distDir, 'css'), { recursive: true });
-          fs.copyFileSync(adminCss, path.join(distDir, 'css', 'admin.css'));
-        }
-        fs.mkdirSync(path.join(distDir, 'js'), { recursive: true });
-        for (const rel of ADMIN_JS_ASSETS) {
-          const src = path.join(siteRoot, rel);
-          if (fs.existsSync(src)) {
-            fs.copyFileSync(src, path.join(distDir, rel));
-          }
-        }
       } catch (e) {
-        console.warn('[vite] Could not copy legacy admin assets into dist:', e);
+        console.warn('[vite] Could not copy admin.html into dist:', e);
       }
     },
   };
