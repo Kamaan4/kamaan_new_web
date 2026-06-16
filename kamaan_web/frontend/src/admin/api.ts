@@ -4,6 +4,8 @@ import type {
   CaseStudyAdmin,
   ConfessionReview,
   FooterTheme,
+  ServiceOfferingAdmin,
+  SiteSettingsPayload,
   TeamIntroPayload,
   TeamPagePayload,
   TrustedFoundersData,
@@ -145,6 +147,50 @@ export const blogApi = {
     }),
 };
 
+export const siteSettingsApi = {
+  get: () => adminJson<SiteSettingsPayload>('/api/site-settings.php'),
+  save: (payload: SiteSettingsPayload) =>
+    adminJson<SiteSettingsPayload>('/api/site-settings.php', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const servicesLandingApi = {
+  get: () => adminJson<{ html_content: string }>('/api/services-landing.php'),
+  save: (html_content: string) =>
+    adminJson('/api/services-landing.php', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ html_content }),
+    }),
+};
+
+export const serviceOfferingsApi = {
+  list: () => adminJson<ServiceOfferingAdmin[]>('/api/service-offerings.php?admin=1'),
+  create: (payload: ServiceOfferingAdmin) =>
+    adminJson('/api/service-offerings.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  update: (payload: ServiceOfferingAdmin & { id: number | string }) =>
+    adminJson('/api/service-offerings.php', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  delete: (id: string | number) =>
+    adminJson(`/api/service-offerings.php?id=${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
+  seedDefaults: (items: ServiceOfferingAdmin[]) =>
+    adminJson('/api/service-offerings.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'seed-defaults', items }),
+    }),
+};
+
 export const footerThemeApi = {
   get: () => adminJson<FooterTheme>('/api/footer-theme.php'),
   save: (theme: FooterTheme) => {
@@ -202,12 +248,16 @@ export const teamIntroApi = {
     form.append('action', 'member');
     return adminForm('/api/team-intro.php', form);
   },
-  updateMember: (payload: Record<string, unknown>) =>
-    adminJson('/api/team-intro.php', {
+  updateMember: (payload: Record<string, unknown> | FormData) => {
+    if (payload instanceof FormData) {
+      return adminForm('/api/team-intro.php', payload, 'PUT');
+    }
+    return adminJson('/api/team-intro.php', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    }),
+    });
+  },
   deleteMember: (id: string | number) =>
     adminJson(`/api/team-intro.php?id=${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
 };

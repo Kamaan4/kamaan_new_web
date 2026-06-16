@@ -17,20 +17,27 @@ const EMPTY_CASE: CaseStudyAdmin = {
   year: new Date().getFullYear(),
   industry: '',
   hero_color: '#0a0a0a',
+  hero_initials: '',
   tagline: '',
   hero_intro: '',
   promo_badge: '',
   promo_kicker: '',
+  promo_headline: '',
   promo_video_poster_url: '',
   launch_project_url: '',
   launch_project_label: '',
   book_call_url: '',
+  client_name: '',
+  client_country_code: '',
+  location_label: '',
+  timezone: 'UTC',
   case_study_video_title: '',
   case_study_video_title_color: '#ffffff',
   promo_overlay_label: '',
   promo_video_url: '',
   post_video_heading: '',
   post_video_description: '',
+  is_published: 1,
 };
 
 export function WorksAdminPage() {
@@ -525,7 +532,9 @@ export function WorksAdminPage() {
                 ['hero_intro', 'Intro paragraph'],
                 ['promo_badge', 'Services (comma-separated)'],
                 ['promo_kicker', 'Optional kicker'],
+                ['promo_headline', 'Promo headline'],
                 ['tagline', 'Short tagline'],
+                ['hero_initials', 'Hero initials (2 chars, optional)'],
                 ['launch_project_url', 'Launch project URL'],
                 ['launch_project_label', 'Launch button text'],
                 ['book_call_url', "Let's talk URL"],
@@ -577,6 +586,63 @@ export function WorksAdminPage() {
                 }
               />
             </AdminField>
+
+            <AdminCard title="Promo video">
+              {(
+                [
+                  ['promo_video_url', 'Video URL'],
+                  ['promo_overlay_label', 'Video overlay label'],
+                  ['case_study_video_title', 'Video section title'],
+                ] as const
+              ).map(([key, label]) => (
+                <AdminField key={key} label={label}>
+                  <input
+                    value={String(caseStudy[key] ?? '')}
+                    onChange={(e) => setCaseStudy((c) => ({ ...c, [key]: e.target.value }))}
+                  />
+                </AdminField>
+              ))}
+              <AdminField label="Video title color">
+                <input
+                  type="color"
+                  value={caseStudy.case_study_video_title_color || '#ffffff'}
+                  onChange={(e) =>
+                    setCaseStudy((c) => ({ ...c, case_study_video_title_color: e.target.value }))
+                  }
+                />
+              </AdminField>
+            </AdminCard>
+
+            <AdminCard title="Client & location">
+              {(
+                [
+                  ['client_name', 'Client name'],
+                  ['client_country_code', 'Country code (e.g. US)'],
+                  ['location_label', 'Location label'],
+                  ['timezone', 'Timezone'],
+                ] as const
+              ).map(([key, label]) => (
+                <AdminField key={key} label={label}>
+                  <input
+                    value={String(caseStudy[key] ?? '')}
+                    onChange={(e) => setCaseStudy((c) => ({ ...c, [key]: e.target.value }))}
+                  />
+                </AdminField>
+              ))}
+            </AdminCard>
+
+            <AdminField label="Case study published">
+              <select
+                value={Number(caseStudy.is_published) ? '1' : '0'}
+                onChange={(e) =>
+                  setCaseStudy((c) => ({ ...c, is_published: e.target.value === '1' ? 1 : 0 }))
+                }
+              >
+                <option value="1">Yes — visible at /case-study/:slug</option>
+                <option value="0">No — hidden from public</option>
+              </select>
+            </AdminField>
+
             <AdminActions>
               <AdminButton type="submit">Save case study</AdminButton>
             </AdminActions>

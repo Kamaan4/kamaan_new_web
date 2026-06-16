@@ -144,7 +144,7 @@ export function TeamPageAdmin() {
     <>
       <AdminPageHeader
         title="Team page"
-        hint="Members on /team. First person links to /team/founder; others are display only."
+        hint="Members on /team. First person links to /team/aubi; others are display only."
       />
 
       {editMember ? (

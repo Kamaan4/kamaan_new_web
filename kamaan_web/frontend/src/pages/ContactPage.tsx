@@ -2,25 +2,29 @@ import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { useEffect } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 
 export function ContactPage() {
   usePurgeSpaScrollOnUnmount();
+  const { data: settings } = useSiteSettings();
+
   useEffect(() => {
     const form = document.getElementById('contact-form');
     if (!form) return;
     const onSubmit = (e: Event) => {
       e.preventDefault();
-      alert('Thanks for reaching out. We’ll get back to you within 24 hours.');
+      alert(settings.contact_success_message);
       (form as HTMLFormElement).reset();
     };
     form.addEventListener('submit', onSubmit);
     return () => form.removeEventListener('submit', onSubmit);
-  }, []);
+  }, [settings.contact_success_message]);
 
   return (
     <>
       <Helmet>
-        <title>Contact · Kamaan | Start a project</title>
+        <title>Contact {settings.seo_site_title_suffix} | Start a project</title>
+        <meta name="description" content={settings.seo_default_description} />
       </Helmet>
       <div className="sidebar">
         <div className="sidebar-dot active" />
@@ -28,10 +32,8 @@ export function ContactPage() {
       </div>
 
       <section className="page-hero contact-hero">
-        <h1 className="reveal">Let’s build something.</h1>
-        <p className="reveal">
-          Tell us about your project, timeline, and goals. We’ll reply within 24 hours to see if we’re a fit.
-        </p>
+        <h1 className="reveal">{settings.contact_hero_title}</h1>
+        <p className="reveal">{settings.contact_hero_subcopy}</p>
       </section>
 
       <section className="contact-section">
@@ -75,7 +77,8 @@ export function ContactPage() {
           </button>
         </form>
         <p className="contact-extra reveal">
-          Prefer to talk? <a href="mailto:Hello@kamaansolutions.com">Hello@kamaansolutions.com</a> · We typically reply within 24 hours.
+          Prefer to talk?{' '}
+          <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a> · {settings.contact_reply_sla}.
         </p>
       </section>
     </>

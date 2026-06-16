@@ -8,7 +8,7 @@ import { apiFetch, type TrustedFoundersPayload, type WorksProject } from '@/lib/
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { SiteCta } from '@/components/SiteCta';
-import { BOOKING_URL } from '@/lib/booking';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 
 const ORBIT_CARD_COUNT = 10;
@@ -394,6 +394,7 @@ function TickerItems() {
 
 export function HomePage() {
   usePurgeSpaScrollOnUnmount();
+  const { data: siteSettings } = useSiteSettings();
   const navigate = useNavigate();
   const orbitRef = useRef<HTMLDivElement>(null);
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
@@ -475,7 +476,13 @@ export function HomePage() {
   return (
     <>
       <Helmet>
-        <title>Kamaan · The design partner for top-tier companies</title>
+        <title>
+          Kamaan {siteSettings.seo_site_title_suffix} | The design partner for top-tier companies
+        </title>
+        <meta name="description" content={siteSettings.seo_default_description} />
+        {siteSettings.seo_og_image_url ? (
+          <meta property="og:image" content={siteSettings.seo_og_image_url} />
+        ) : null}
       </Helmet>
       <div className="sidebar" role="navigation" aria-label="Page sections">
         <button type="button" className="sidebar-dot active" aria-label="Hero section" />
@@ -487,11 +494,16 @@ export function HomePage() {
 
       <section className="hero">
         <h1 className="reveal">
-          The <span className="copyright-c">©</span>reative
-          <br />
-          partner brands trust
-          <br />
-          to scale
+          {siteSettings.home_hero_title.split('©').map((part, i, arr) =>
+            i < arr.length - 1 ? (
+              <span key={i}>
+                {part}
+                <span className="copyright-c">©</span>
+              </span>
+            ) : (
+              <span key={i}>{part}</span>
+            ),
+          )}
         </h1>
 
         <div className="ticker-wrap reveal">
@@ -511,13 +523,15 @@ export function HomePage() {
           </div>
         </div>
 
-        <p className="reveal">
-          Strategy-led design and development for early-stage startups to scaling businesses, that care about growth,
-          not just aesthetics.
-        </p>
+        <p className="reveal">{siteSettings.home_hero_subcopy}</p>
 
-        <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="hero-cta reveal">
-          Book an intro call
+        <a
+          href={siteSettings.home_hero_cta_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hero-cta reveal"
+        >
+          {siteSettings.home_hero_cta_label}
           <span className="icon">📞</span>
         </a>
       </section>

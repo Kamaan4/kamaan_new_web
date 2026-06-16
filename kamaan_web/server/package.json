@@ -8,7 +8,8 @@
     "build": "tsc",
     "migrate": "tsx src/migrate.ts",
     "seed:works-orbit": "tsx scripts/seed-works-orbit.ts",
-    "seed:admin": "tsx scripts/seed-admin-password.ts"
+    "seed:admin": "tsx scripts/seed-admin-password.ts",
+    "seed:services": "tsx scripts/seed-services.ts"
   },
   "dependencies": {
     "@supabase/storage-js": "^2.7.0",

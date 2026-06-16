@@ -1,19 +1,38 @@
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useLayoutEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
+import { apiFetch } from '@/lib/api';
 import {
   getRelatedServiceOfferings,
   getServiceOffering,
   getServiceOfferingPageContent,
   getServiceOfferingPath,
+  type ServiceOffering,
 } from '@/lib/serviceOfferings';
+
+async function fetchOffering(category: string, slug: string): Promise<ServiceOffering | null> {
+  try {
+    const data = await apiFetch<ServiceOffering>(
+      `/api/service-offerings.php?category=${encodeURIComponent(category)}&slug=${encodeURIComponent(slug)}`,
+    );
+    if (data?.title) return data;
+  } catch {
+    /* fallback */
+  }
+  return getServiceOffering(category, slug) ?? null;
+}
 
 export function ServiceOfferingPage() {
   usePurgeSpaScrollOnUnmount();
   const { category = '', slug = '' } = useParams();
-  const offering = getServiceOffering(category, slug);
+  const { data: offering, isLoading } = useQuery({
+    queryKey: ['service-offering', category, slug],
+    queryFn: () => fetchOffering(category, slug),
+    enabled: Boolean(category && slug),
+  });
   const relatedRows = offering ? getRelatedServiceOfferings(offering) : [];
 
   useEffect(() => {
@@ -26,6 +45,16 @@ export function ServiceOfferingPage() {
   useLayoutEffect(() => {
     purgeSpaScrollSurface();
   }, [category, slug]);
+
+  if (isLoading) {
+    return (
+      <main className="service-offering-page">
+        <div className="service-offering-page__inner">
+          <p className="service-offering-error">Loading…</p>
+        </div>
+      </main>
+    );
+  }
 
   if (!offering) {
     return (
@@ -78,38 +107,31 @@ export function ServiceOfferingPage() {
           </section>
 
           {relatedRows.length > 0 ? (
-            <section className="service-offering-related reveal" aria-labelledby="related-heading">
-              <h2 id="related-heading" className="service-offering-related__heading">
-                RELATED SERVICES
-              </h2>
+            <section className="service-offering-related reveal" aria-label="Related services">
+              <h2 className="service-offering-related__title">RELATED SERVICES</h2>
               <div className="service-offering-related__grid">
-                {relatedRows.map(({ offering: s, title, summary }) => {
-                  const cardTitle = title ?? s.title;
-                  const cardSummary = summary ?? s.summary;
-                  const path = getServiceOfferingPath(s);
-                  return (
-                    <Link
-                      key={`${s.category}-${s.slug}`}
-                      to={path}
-                      className="service-offering-related-card"
-                      aria-label={`${cardTitle}: ${cardSummary}`}
-                    >
-                      <h3>{cardTitle}</h3>
-                      <p>{cardSummary}</p>
-                      <span className="service-offering-related-card__explore">
-                        Explore <span aria-hidden="true">↗</span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-              <div className="service-offering-related__cta">
-                <Link to="/contact" className="service-offering-cta-primary">
-                  Start a Project <span aria-hidden="true">↗</span>
-                </Link>
+                {relatedRows.map((row) => (
+                  <Link
+                    key={getServiceOfferingPath(row.category, row.slug)}
+                    to={getServiceOfferingPath(row.category, row.slug)}
+                    className="service-offering-related__card"
+                  >
+                    <span className="service-offering-related__card-title">
+                      {row.title ?? row.slug.replace(/-/g, ' ')}
+                    </span>
+                    {row.summary ? (
+                      <span className="service-offering-related__card-summary">{row.summary}</span>
+                    ) : null}
+                    <span className="service-offering-related__card-cta">Explore ↗</span>
+                  </Link>
+                ))}
               </div>
             </section>
           ) : null}
+
+          <Link to="/services" className="service-offering-back reveal">
+            ← Back to Services
+          </Link>
           </div>
         </div>
       </main>

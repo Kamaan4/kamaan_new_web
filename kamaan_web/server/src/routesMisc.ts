@@ -33,7 +33,7 @@ function defaultFooterPayload() {
 export function installMiscRoutes(app: Express): void {
   app.all('/api/footer-theme.php', express.urlencoded({ extended: true }), footerThemeHandler);
   app.all('/api/agency-hero.php', agencyHeroHandler);
-  app.all('/api/team-intro.php', uploadMem.any(), teamIntroHandler);
+  app.all('/api/team-intro.php', express.json({ limit: '1mb' }), uploadMem.any(), teamIntroHandler);
   app.all('/api/team-page.php', uploadMem.any(), teamPageHandler);
   app.all('/api/trusted-founders.php', uploadMem.any(), trustedFoundersHandler);
   app.all('/api/confessions.php', express.json(), confessionsHandler);
@@ -272,18 +272,18 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
 
   if (req.method === 'PUT') {
     if (!requireAdminSessionOrBearer(req, res)) return;
-    const data = req.body as Record<string, unknown>;
-    const id = Number(data.id);
+    const body = req.body as Record<string, unknown>;
+    const id = Number(body.id);
     if (!id || id <= 0) {
       res.status(400).json({ error: 'Valid numeric "id" is required.' });
       return;
     }
-    const memberName = String(data.member_name ?? '').trim();
-    const memberRole = String(data.member_role ?? '').trim();
-    const altText = String(data.alt_text ?? '').trim();
-    const profileUrl = String(data.profile_url ?? '').trim();
-    const sortOrder = Number(data.sort_order ?? 0);
-    const isActiveRaw = data.is_active;
+    const memberName = String(body.member_name ?? '').trim();
+    const memberRole = String(body.member_role ?? '').trim();
+    const altText = String(body.alt_text ?? '').trim();
+    const profileUrl = String(body.profile_url ?? '').trim();
+    const sortOrder = Number(body.sort_order ?? 0);
+    const isActiveRaw = body.is_active;
     const isActive = isActiveRaw === undefined ? 1 : (isActiveRaw !== 'false' && isActiveRaw !== '0' && isActiveRaw !== false && isActiveRaw !== 0) ? 1 : 0;
     if (!memberName) {
       res.status(400).json({ error: 'Member name is required.' });
@@ -297,17 +297,39 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
       res.status(400).json({ error: 'Profile URL is too long.' });
       return;
     }
-    const up = await pool.query(
-      `UPDATE team_intro_members
-       SET member_name = $1, member_role = $2, alt_text = $3, profile_url = $4, sort_order = $5, is_active = $6
-       WHERE id = $7`,
-      [memberName, memberRole, altText, profileUrl, sortOrder, isActive, id]
-    );
+    const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === 'image' && f.size > 0);
+    let newImageUrl = '';
+    if (file) {
+      if (file.size > 6 * 1024 * 1024) {
+        res.status(400).json({ error: 'Image too large (max 6 MB).' });
+        return;
+      }
+      const mime = await detectMime(file.buffer);
+      const allowed: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+      if (!mime || !allowed[mime]) {
+        res.status(400).json({ error: 'Only JPG, PNG, WEBP or GIF allowed.' });
+        return;
+      }
+      newImageUrl = await uploadTeamImage(`team-intro-${randomSuffix()}.${allowed[mime]}`, file.buffer, mime);
+    }
+    const up = newImageUrl
+      ? await pool.query(
+          `UPDATE team_intro_members
+           SET member_name = $1, member_role = $2, alt_text = $3, profile_url = $4, sort_order = $5, is_active = $6, image_url = $7
+           WHERE id = $8`,
+          [memberName, memberRole, altText, profileUrl, sortOrder, isActive, newImageUrl, id]
+        )
+      : await pool.query(
+          `UPDATE team_intro_members
+           SET member_name = $1, member_role = $2, alt_text = $3, profile_url = $4, sort_order = $5, is_active = $6
+           WHERE id = $7`,
+          [memberName, memberRole, altText, profileUrl, sortOrder, isActive, id]
+        );
     if (up.rowCount === 0) {
       res.status(404).json({ error: 'Team member not found.' });
       return;
     }
-    res.json({ ok: true, id: String(id) });
+    res.json({ ok: true, id: String(id), ...(newImageUrl ? { image_url: newImageUrl } : {}) });
     return;
   }
 

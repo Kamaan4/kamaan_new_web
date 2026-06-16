@@ -166,7 +166,7 @@ export function renderConfessionsIntoMarquee(
       renderItemsIntoTrack(track, items);
     })
     .catch(() => {
-      renderItemsIntoTrack(track, loadConfessions());
+      renderItemsIntoTrack(track, getDefaults());
     });
 }
 

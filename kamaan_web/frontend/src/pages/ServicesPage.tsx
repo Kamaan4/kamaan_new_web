@@ -1,11 +1,22 @@
 import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import servicesMainHtml from '@/markup/services-main.html?raw';
 import { renderConfessionsIntoMarquee } from '@/lib/confessionReviewsStore';
+import { apiFetch } from '@/lib/api';
 
 export function ServicesPage() {
   usePurgeSpaScrollOnUnmount();
+  const { data: landingHtml = servicesMainHtml } = useQuery({
+    queryKey: ['services-landing'],
+    queryFn: async () => {
+      const data = await apiFetch<{ html_content: string }>('/api/services-landing.php');
+      return data.html_content?.trim() ? data.html_content : servicesMainHtml;
+    },
+    placeholderData: servicesMainHtml,
+  });
+
   useEffect(() => {
     document.body.classList.add('services-page-body');
     return () => document.body.classList.remove('services-page-body');
@@ -14,14 +25,14 @@ export function ServicesPage() {
   useEffect(() => {
     const el = document.getElementById('client-confessions-marquee');
     if (el) renderConfessionsIntoMarquee(el as HTMLElement);
-  }, []);
+  }, [landingHtml]);
 
   return (
     <>
       <Helmet>
         <title>Services · Kamaan | Brand, Web & Pitch Decks</title>
       </Helmet>
-      <div dangerouslySetInnerHTML={{ __html: servicesMainHtml }} />
+      <div dangerouslySetInnerHTML={{ __html: landingHtml }} />
     </>
   );
 }

@@ -1,12 +1,7 @@
 /**
- * Aubi's live Google Calendar appointment-scheduling page.
- *
- * There is nothing to maintain here when availability changes: edit your hours,
- * meeting length, description, or form questions inside Google Calendar and this
- * same link automatically reflects them everywhere it's used on the site.
+ * Booking URLs — defaults match site settings; prefer useSiteSettings() in React pages.
  */
-export const BOOKING_URL = 'https://calendar.app.google/iiEgTzZgiza6uzX38';
+import { DEFAULT_SITE_SETTINGS } from '@/lib/siteSettings';
 
-/** The same booking page in Google's embeddable view, for showing it inside our own /booking page. */
-export const BOOKING_EMBED_URL =
-  'https://calendar.google.com/calendar/appointments/schedules/AcZssZ21LE-1-kdBUvmPY1SblyoeIcvGGmsPnMEdgmriNgIMks6_3oQHEwpHy_qrjmZAf_tHDQpbCoo_?gv=true';
+export const BOOKING_URL = DEFAULT_SITE_SETTINGS.booking_url;
+export const BOOKING_EMBED_URL = DEFAULT_SITE_SETTINGS.booking_embed_url;

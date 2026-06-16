@@ -100,10 +100,12 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
       return;
     }
     const { rows } = await pool.query(
-      `SELECT slug, title, year, industry, hero_color, tagline, hero_intro,
-              promo_kicker, promo_badge, promo_video_poster_url, book_call_url, launch_project_url, launch_project_label,
+      `SELECT slug, title, year, industry, hero_color, hero_initials, tagline, hero_intro,
+              promo_kicker, promo_headline, promo_badge, promo_video_poster_url, book_call_url,
+              launch_project_url, launch_project_label,
+              client_name, client_country_code, location_label, timezone,
               case_study_video_title, case_study_video_title_color, promo_overlay_label, promo_video_url,
-              post_video_heading, post_video_description
+              post_video_heading, post_video_description, is_published
        FROM case_studies WHERE slug = $1 LIMIT 1`,
       [slug]
     );
@@ -126,17 +128,24 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
       tagline: '',
       hero_intro: '',
       promo_kicker: '',
+      promo_headline: '',
       promo_badge: '',
       promo_video_poster_url: '',
       book_call_url: '',
       launch_project_url: '',
       launch_project_label: '',
+      client_name: '',
+      client_country_code: '',
+      location_label: '',
+      timezone: 'UTC',
       case_study_video_title: '',
       case_study_video_title_color: '#ffffff',
       promo_overlay_label: '',
       promo_video_url: '',
       post_video_heading: '',
       post_video_description: '',
+      hero_initials: '',
+      is_published: 1,
     });
     return;
   }
@@ -155,6 +164,7 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
     const tagline = String(data.tagline ?? '').trim();
     const heroIntro = String(data.hero_intro ?? '').trim();
     const promoKicker = String(data.promo_kicker ?? '').trim();
+    const promoHeadline = String(data.promo_headline ?? '').trim();
     const promoBadge = String(data.promo_badge ?? '').trim();
     const posterUrl = String(data.promo_video_poster_url ?? '').trim();
     const videoTitle = String(data.case_study_video_title ?? '').trim();
@@ -166,17 +176,26 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
     const bookCallUrl = String(data.book_call_url ?? '').trim();
     const launchUrl = String(data.launch_project_url ?? '').trim();
     const launchLabel = String(data.launch_project_label ?? '').trim();
+    const clientName = String(data.client_name ?? '').trim();
+    const clientCountryCode = String(data.client_country_code ?? '').trim();
+    const locationLabel = String(data.location_label ?? '').trim();
+    const timezone = String(data.timezone ?? 'UTC').trim() || 'UTC';
+    const heroInitials = String(data.hero_initials ?? '').trim();
+    const isPublished = Number(data.is_published) === 0 ? 0 : 1;
 
     try {
       await pool.query(
         `UPDATE case_studies SET
            title = $1, year = $2, industry = $3, hero_color = $4, tagline = $5, hero_intro = $6,
-           promo_kicker = $7, promo_badge = $8, promo_video_poster_url = $9, book_call_url = $10,
-           launch_project_url = $11, launch_project_label = $12,
-           case_study_video_title = $13, case_study_video_title_color = $14,
-           promo_overlay_label = $15, promo_video_url = $16,
-           post_video_heading = $17, post_video_description = $18
-         WHERE slug = $19`,
+           promo_kicker = $7, promo_headline = $8, promo_badge = $9, promo_video_poster_url = $10, book_call_url = $11,
+           launch_project_url = $12, launch_project_label = $13,
+           case_study_video_title = $14, case_study_video_title_color = $15,
+           promo_overlay_label = $16, promo_video_url = $17,
+           post_video_heading = $18, post_video_description = $19,
+           client_name = $20, client_country_code = $21, location_label = $22, timezone = $23,
+           hero_initials = COALESCE(NULLIF($24, ''), hero_initials),
+           is_published = $25
+         WHERE slug = $26`,
         [
           title,
           year,
@@ -185,6 +204,7 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
           tagline,
           heroIntro,
           promoKicker,
+          promoHeadline,
           promoBadge,
           posterUrl,
           bookCallUrl,
@@ -196,6 +216,12 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
           videoUrl,
           descHeading,
           descText,
+          clientName,
+          clientCountryCode,
+          locationLabel,
+          timezone,
+          heroInitials,
+          isPublished,
           slug,
         ]
       );
@@ -204,7 +230,7 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
         const baseTitle = title || slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
         const baseYear = year > 0 ? year : new Date().getFullYear();
         const baseColor = heroColor || '#0a0a0a';
-        const initials = (() => {
+        const initials = heroInitials || (() => {
           const s = baseTitle.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 2);
           return s || 'cs';
         })();
@@ -213,16 +239,16 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
              slug, title, year, industry, tagline, hero_intro, hero_color, hero_initials,
              client_name, client_country_code, location_label, timezone, book_call_url,
              launch_project_url, launch_project_label,
-             promo_kicker, promo_badge, promo_video_poster_url,
+             promo_kicker, promo_headline, promo_badge, promo_video_poster_url,
              case_study_video_title, case_study_video_title_color, promo_overlay_label, promo_video_url,
              post_video_heading, post_video_description, is_published
            ) VALUES (
              $1, $2, $3, $4, $5, $6, $7, $8,
-             '', '', '', 'UTC', $9,
-             $10, $11,
-             $12, $13, $14,
-             $15, $16, $17, $18,
-             $19, $20, 1
+             $9, $10, $11, $12, $13,
+             $14, $15,
+             $16, $17, $18, $19,
+             $20, $21, $22, $23,
+             $24, $25, $26
            )`,
           [
             slug,
@@ -233,10 +259,15 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
             heroIntro,
             baseColor,
             initials,
+            clientName,
+            clientCountryCode,
+            locationLabel,
+            timezone,
             bookCallUrl,
             launchUrl,
             launchLabel,
             promoKicker,
+            promoHeadline,
             promoBadge,
             posterUrl,
             videoTitle,
@@ -245,6 +276,7 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
             videoUrl,
             descHeading,
             descText,
+            isPublished,
           ]
         );
       }

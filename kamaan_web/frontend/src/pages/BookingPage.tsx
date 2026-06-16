@@ -1,9 +1,11 @@
 import '@/css/booking.css';
 import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
-import { BOOKING_URL, BOOKING_EMBED_URL } from '@/lib/booking';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 
 export function BookingPage() {
+  const { data: settings } = useSiteSettings();
+
   useEffect(() => {
     document.body.classList.add('booking-body');
     return () => document.body.classList.remove('booking-body');
@@ -12,17 +14,18 @@ export function BookingPage() {
   return (
     <>
       <Helmet>
-        <title>Book a call · Kamaan</title>
+        <title>
+          {settings.booking_page_title} {settings.seo_site_title_suffix}
+        </title>
+        <meta name="description" content={settings.seo_default_description} />
       </Helmet>
       <main
         aria-label="Book a call"
         style={{ maxWidth: 1040, margin: '0 auto', padding: '140px 20px 80px' }}
       >
         <header style={{ marginBottom: 28 }}>
-          <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4vw, 44px)' }}>Book a call</h1>
-          <p style={{ margin: 0, opacity: 0.7, fontSize: 17 }}>
-            Pick a time that works for you. Times are shown in your own timezone automatically.
-          </p>
+          <h1 style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 4vw, 44px)' }}>{settings.booking_page_title}</h1>
+          <p style={{ margin: 0, opacity: 0.7, fontSize: 17 }}>{settings.booking_page_subcopy}</p>
         </header>
 
         <div
@@ -36,7 +39,7 @@ export function BookingPage() {
           }}
         >
           <iframe
-            src={BOOKING_EMBED_URL}
+            src={settings.booking_embed_url}
             title="Booking calendar"
             width="100%"
             height="720"
@@ -46,8 +49,8 @@ export function BookingPage() {
         </div>
 
         <p style={{ marginTop: 18, fontSize: 14, opacity: 0.65 }}>
-          Calendar not loading?{' '}
-          <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer">
+          {settings.booking_fallback_text}{' '}
+          <a href={settings.booking_url} target="_blank" rel="noopener noreferrer">
             Open the booking page in a new tab
           </a>
           .

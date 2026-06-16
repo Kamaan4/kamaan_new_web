@@ -5,6 +5,8 @@ import { sessionMiddleware } from './sessionMiddleware.js';
 import { installMiscRoutes } from './routesMisc.js';
 import { installCaseStudyRoutes } from './routesCaseStudy.js';
 import { installContentRoutes } from './routesContent.js';
+import { installSiteSettingsRoutes } from './routesSiteSettings.js';
+import { installServicesRoutes } from './routesServices.js';
 const app = express();
 app.set('trust proxy', config.trustProxy);
 
@@ -45,6 +47,8 @@ app.get('/healthz/db', async (_req, res) => {
 installMiscRoutes(app);
 installCaseStudyRoutes(app);
 installContentRoutes(app);
+installSiteSettingsRoutes(app);
+installServicesRoutes(app);
 
 app.use((_req, res) => {
   res.status(404).setHeader('Content-Type', 'application/json; charset=utf-8');

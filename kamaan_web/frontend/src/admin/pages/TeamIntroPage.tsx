@@ -28,6 +28,7 @@ export function TeamIntroPage() {
     image: null as File | null,
   });
   const [editMember, setEditMember] = useState<TeamMember | null>(null);
+  const [editImage, setEditImage] = useState<File | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -98,16 +99,30 @@ export function TeamIntroPage() {
     e.preventDefault();
     if (!editMember) return;
     try {
-      await teamIntroApi.updateMember({
-        id: Number(editMember.id),
-        member_name: editMember.member_name || '',
-        member_role: editMember.member_role || '',
-        profile_url: editMember.profile_url || '',
-        alt_text: editMember.alt_text || '',
-        sort_order: editMember.sort_order || 0,
-        is_active: Number(editMember.is_active) === 0 ? 0 : 1,
-      });
+      if (editImage) {
+        const fd = new FormData();
+        fd.append('id', String(editMember.id));
+        fd.append('member_name', editMember.member_name || '');
+        fd.append('member_role', editMember.member_role || '');
+        fd.append('profile_url', editMember.profile_url || '');
+        fd.append('alt_text', editMember.alt_text || '');
+        fd.append('sort_order', String(editMember.sort_order ?? 0));
+        fd.append('is_active', Number(editMember.is_active) === 0 ? '0' : '1');
+        fd.append('image', editImage);
+        await teamIntroApi.updateMember(fd);
+      } else {
+        await teamIntroApi.updateMember({
+          id: Number(editMember.id),
+          member_name: editMember.member_name || '',
+          member_role: editMember.member_role || '',
+          profile_url: editMember.profile_url || '',
+          alt_text: editMember.alt_text || '',
+          sort_order: editMember.sort_order || 0,
+          is_active: Number(editMember.is_active) === 0 ? 0 : 1,
+        });
+      }
       setEditMember(null);
+      setEditImage(null);
       load();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Could not update member.');
@@ -243,9 +258,26 @@ export function TeamIntroPage() {
                 }
               />
             </AdminField>
+            <AdminField label="Image alt text">
+              <input
+                value={editMember.alt_text || ''}
+                onChange={(e) =>
+                  setEditMember((m) => (m ? { ...m, alt_text: e.target.value } : m))
+                }
+              />
+            </AdminField>
+            <AdminField label="Replace photo">
+              <input type="file" accept="image/*" onChange={(e) => setEditImage(e.target.files?.[0] ?? null)} />
+            </AdminField>
             <AdminActions>
               <AdminButton type="submit">Save</AdminButton>
-              <AdminButton variant="secondary" onClick={() => setEditMember(null)}>
+              <AdminButton
+                variant="secondary"
+                onClick={() => {
+                  setEditMember(null);
+                  setEditImage(null);
+                }}
+              >
                 Cancel
               </AdminButton>
             </AdminActions>

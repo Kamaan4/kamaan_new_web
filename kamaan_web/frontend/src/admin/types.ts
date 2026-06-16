@@ -32,20 +32,27 @@ export type CaseStudyAdmin = {
   year?: number;
   industry?: string;
   hero_color?: string;
+  hero_initials?: string;
   tagline?: string;
   hero_intro?: string;
   promo_badge?: string;
   promo_kicker?: string;
+  promo_headline?: string;
   promo_video_poster_url?: string;
   launch_project_url?: string;
   launch_project_label?: string;
   book_call_url?: string;
+  client_name?: string;
+  client_country_code?: string;
+  location_label?: string;
+  timezone?: string;
   case_study_video_title?: string;
   case_study_video_title_color?: string;
   promo_overlay_label?: string;
   promo_video_url?: string;
   post_video_heading?: string;
   post_video_description?: string;
+  is_published?: number | boolean;
 };
 
 export type BlogArticle = {
@@ -79,6 +86,8 @@ export type FooterTheme = {
   surface_color?: string;
   text_color?: string;
 };
+
+export type { SiteSettingsPayload } from '@/lib/siteSettings';
 
 export type TrustedFoundersData = {
   settings?: { main_title?: string; stat_line?: string };
@@ -117,12 +126,26 @@ export type TeamPagePayload = {
 
 export const BLOG_CATEGORIES = ['design', 'develop', 'market', 'manage', 'hosting', 'service'] as const;
 
+export type ServiceOfferingAdmin = {
+  id?: number | string;
+  category: string;
+  slug: string;
+  title: string;
+  summary: string;
+  intro: string;
+  body: string[];
+  deliverables: string[];
+  page?: Record<string, unknown>;
+  sort_order?: number;
+  is_published?: number;
+};
+
 export const ADMIN_TABS = [
   { id: 'works', label: 'Works portfolio', path: '/admin/works' },
   { id: 'blog', label: 'Blog posts', path: '/admin/blog' },
   { id: 'settings', label: 'Site settings', path: '/admin/settings' },
-  { id: 'reviews', label: 'Reviews', path: '/admin/reviews' },
-  { id: 'video', label: 'Video reviews', path: '/admin/video' },
+  { id: 'services', label: 'Services', path: '/admin/services' },
+  { id: 'confessions', label: 'Client confessions', path: '/admin/confessions' },
   { id: 'founders', label: 'Trust by founders', path: '/admin/founders' },
   { id: 'team-intro', label: 'Team intro', path: '/admin/team-intro' },
   { id: 'team-page', label: 'Team page', path: '/admin/team-page' },
