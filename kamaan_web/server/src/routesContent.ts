@@ -6,6 +6,11 @@ import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession } from './auth.js';
 import { detectMime, randomSuffix, writeMediaFile } from './uploads.js';
 import { pgDateString, pgTimestampString } from './format.js';
+import {
+  normalizeBlogCategoriesCsv,
+  normalizeCategoriesFromPost,
+  readingMinutesFromHtml,
+} from './blogCategories.js';
 
 const uploadMem = multer({
   storage: multer.memoryStorage(),
@@ -26,22 +31,16 @@ function normalizeSlug(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function normalizeCategoriesFromPost(body: Record<string, unknown>): string {
-  const allowed = ['design', 'develop', 'market', 'manage', 'hosting', 'service'];
-  const out: string[] = [];
-  for (const a of allowed) {
-    if (String(body[`cat_${a}`] ?? '') === '1') out.push(a);
-  }
-  return out.join(',');
-}
-
 function rowToPublic(row: Record<string, unknown>): Record<string, unknown> {
   const r = { ...row };
   r.id = String(r.id);
   r.is_featured = Number(r.is_featured);
   r.is_published = Number(r.is_published);
   r.sort_order = Number(r.sort_order);
-  const cats = String(r.categories ?? '');
+  const html = String(r.content_html ?? '');
+  if (html) r.reading_minutes = readingMinutesFromHtml(html);
+  const cats = normalizeBlogCategoriesCsv(String(r.categories ?? ''));
+  r.categories = cats;
   r.categories_list = cats === '' ? [] : cats.split(',').map((x) => x.trim()).filter(Boolean);
   if ('published_at' in r && r.published_at != null) r.published_at = pgDateString(r.published_at);
   if ('created_at' in r && r.created_at != null) r.created_at = pgTimestampString(r.created_at);

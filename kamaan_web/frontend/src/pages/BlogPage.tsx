@@ -3,14 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BlogSearchModal } from '@/components/BlogSearchModal';
 import { apiFetch, type BlogPostRow } from '@/lib/api';
+import { BLOG_FILTER_PILLS } from '@/lib/blogCategories';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { setupSpotlightTrack } from '@/motion/spotlightTrack';
 import {
-  collectTopics,
   excerptOf,
   formatCategory,
-  formatDate,
   formatDateLong,
   hasCat,
   postPath,
@@ -71,8 +71,9 @@ function BlogGridCard({ post }: { post: BlogPostRow }) {
   const ex = excerptOf(post);
   const tags = Array.isArray(post.categories_list) ? post.categories_list : [];
   const tag = tags.length ? formatCategory(String(tags[0])) : 'Blog';
+  const extraCats = Math.max(0, tags.length - 1);
   const time = readingTimeLabel(post) || '5 min';
-  const date = formatDate(post.published_at);
+  const date = formatDateLong(post.published_at);
   const href = postPath(String(post.slug || ''));
   const title = String(post.title || 'Blog post').trim() || 'Blog post';
   const coverSrc = resolveMediaUrl(String(post.image_url || ''));
@@ -88,7 +89,7 @@ function BlogGridCard({ post }: { post: BlogPostRow }) {
         <div className="blog-card__body">
           <div className="blog-card__meta">
             <span className="blog-card__tag">{tag}</span>
-            <span className="blog-card__count">+1</span>
+            {extraCats > 0 ? <span className="blog-card__count">+{extraCats}</span> : null}
           </div>
           <h3 className="blog-card__title">{post.title || ''}</h3>
           {ex ? <p className="blog-card__excerpt">{ex}</p> : null}
@@ -104,6 +105,7 @@ function BlogGridCard({ post }: { post: BlogPostRow }) {
 
 export function BlogPage() {
   const [activeTopic, setActiveTopic] = useState('all');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [spotNav, setSpotNav] = useState({ index: 0, total: 1 });
   const skipFilterScroll = useRef(true);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -115,8 +117,11 @@ export function BlogPage() {
 
   const posts = Array.isArray(rows) ? rows : [];
 
-  const topics = useMemo(() => collectTopics(posts), [posts]);
-  const topicSet = useMemo(() => new Set(topics), [topics]);
+  const hasEvents = useMemo(
+    () => posts.some((p) => hasCat(p, 'events')),
+    [posts],
+  );
+  const hasNews = useMemo(() => posts.some((p) => hasCat(p, 'news')), [posts]);
 
   const sortedPosts = useMemo(() => {
     const filtered = sortPosts(posts).filter((p) => hasCat(p, activeTopic));
@@ -184,8 +189,15 @@ export function BlogPage() {
   const showEmpty = !isPending && !posts.length;
 
   const setTopicIfPresent = (key: string) => {
-    if (topicSet.has(key)) setActiveTopic(key);
-    else setActiveTopic('all');
+    if (key === 'events' && !hasEvents) {
+      setActiveTopic('all');
+      return;
+    }
+    if (key === 'news' && !hasNews) {
+      setActiveTopic('all');
+      return;
+    }
+    setActiveTopic(key);
   };
 
   return (
@@ -284,21 +296,31 @@ export function BlogPage() {
         <section id="all-blogs" className="blog-all-blogs" aria-label="All blog posts">
           <h2 className="blog-section-title">Stay Ahead of Competition with Kamaan</h2>
           <div className="blog-all-blogs__filter-wrap">
-            <p className="blog-all-blogs__filter-label">Filter</p>
-            <div className="blog-all-blogs__filters" role="tablist" aria-label="Filter all blog posts">
-              {topics.map((topic) => (
-                <button
-                  key={topic}
-                  type="button"
-                  className={`blog-all-blogs__pill${activeTopic === topic ? ' is-active' : ''}`}
-                  role="tab"
-                  aria-selected={activeTopic === topic}
-                  onClick={() => setActiveTopic(topic)}
-                >
-                  {topic === 'all' ? 'All' : formatCategory(topic)}
-                </button>
-              ))}
+            <div className="blog-all-blogs__filter-main">
+              <p className="blog-all-blogs__filter-label">Filter</p>
+              <div className="blog-all-blogs__filters" role="tablist" aria-label="Filter all blog posts">
+                {BLOG_FILTER_PILLS.map((pill) => (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    className={`blog-all-blogs__pill${activeTopic === pill.key ? ' is-active' : ''}`}
+                    role="tab"
+                    aria-selected={activeTopic === pill.key}
+                    onClick={() => setActiveTopic(pill.key)}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
             </div>
+            <button
+              type="button"
+              className="blog-all-blogs__search-btn"
+              aria-label="Search blog posts"
+              onClick={() => setSearchOpen(true)}
+            >
+              ⌕
+            </button>
           </div>
           <div className="blog-grid">
             {gridPosts.map((p) => (
@@ -307,6 +329,7 @@ export function BlogPage() {
           </div>
         </section>
       </main>
+      <BlogSearchModal open={searchOpen} posts={posts} onClose={() => setSearchOpen(false)} />
     </>
   );
 }

@@ -124,7 +124,12 @@ export type TeamPagePayload = {
   members?: TeamMember[];
 };
 
-export const BLOG_CATEGORIES = ['design', 'develop', 'market', 'manage', 'hosting', 'service'] as const;
+export const BLOG_CATEGORIES = [
+  { key: 'design', label: 'Design' },
+  { key: 'development', label: 'Development' },
+  { key: 'marketing', label: 'Marketing' },
+  { key: 'management', label: 'Management' },
+] as const;
 
 export type ServiceOfferingAdmin = {
   id?: number | string;

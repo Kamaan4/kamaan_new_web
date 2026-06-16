@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { normalizeBlogCategorySlug } from '@/lib/blogCategories';
 import { blogApi } from '../api';
 import { BLOG_CATEGORIES, type BlogArticle } from '../types';
 import {
@@ -12,17 +13,19 @@ import {
 type View = 'list' | 'form';
 
 function categoriesToString(cats: Record<string, boolean>): string {
-  return BLOG_CATEGORIES.filter((c) => cats[c]).join(',');
+  return BLOG_CATEGORIES.filter((c) => cats[c.key])
+    .map((c) => c.key)
+    .join(',');
 }
 
 function parseCategories(raw?: string): Record<string, boolean> {
   const set = new Set(
     String(raw || '')
       .split(',')
-      .map((s) => s.trim().toLowerCase())
+      .map((s) => normalizeBlogCategorySlug(s))
       .filter(Boolean),
   );
-  return Object.fromEntries(BLOG_CATEGORIES.map((c) => [c, set.has(c)])) as Record<
+  return Object.fromEntries(BLOG_CATEGORIES.map((c) => [c.key, set.has(c.key)])) as Record<
     string,
     boolean
   >;
@@ -48,7 +51,7 @@ export function BlogAdminPage() {
     is_featured: false,
     is_published: '1',
     sort_order: '0',
-    categories: Object.fromEntries(BLOG_CATEGORIES.map((c) => [c, false])) as Record<
+    categories: Object.fromEntries(BLOG_CATEGORIES.map((c) => [c.key, false])) as Record<
       string,
       boolean
     >,
@@ -200,18 +203,18 @@ export function BlogAdminPage() {
           </AdminField>
           <div className="k-admin__inline-checks">
             {BLOG_CATEGORIES.map((cat) => (
-              <label key={cat}>
+              <label key={cat.key}>
                 <input
                   type="checkbox"
-                  checked={!!form.categories[cat]}
+                  checked={!!form.categories[cat.key]}
                   onChange={(e) =>
                     setForm((f) => ({
                       ...f,
-                      categories: { ...f.categories, [cat]: e.target.checked },
+                      categories: { ...f.categories, [cat.key]: e.target.checked },
                     }))
                   }
                 />
-                {cat}
+                {cat.label}
               </label>
             ))}
           </div>

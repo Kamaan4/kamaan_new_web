@@ -1,4 +1,5 @@
 import type { BlogPostRow } from '@/lib/api';
+import { formatBlogCategoryLabel, postMatchesBlogFilter } from '@/lib/blogCategories';
 
 export function formatDate(iso?: string) {
   if (!iso) return '';
@@ -16,9 +17,19 @@ export function formatDateLong(iso?: string) {
 }
 
 export function formatCategory(label: string) {
-  const text = String(label || '').trim();
-  if (!text) return 'General';
-  return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+  return formatBlogCategoryLabel(label);
+}
+
+export function readingMinutesFromHtml(html: string): number {
+  const stripped = String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!stripped) return 0;
+  const words = stripped.split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 200));
 }
 
 export function excerptOf(p: BlogPostRow) {
@@ -39,15 +50,17 @@ export function excerptOf(p: BlogPostRow) {
 }
 
 export function hasCat(p: BlogPostRow, key: string) {
-  if (String(key).toLowerCase() === 'all') return true;
-  const list = Array.isArray(p.categories_list) ? p.categories_list : [];
-  const k = String(key).toLowerCase();
-  return list.some((c) => String(c).toLowerCase() === k);
+  return postMatchesBlogFilter(
+    Array.isArray(p.categories_list) ? p.categories_list : [],
+    key,
+  );
 }
 
 export function readingTimeLabel(post: BlogPostRow) {
   const mins = Number(post.reading_minutes || post.read_time_minutes || 0);
   if (mins > 0) return `${mins} min`;
+  const computed = readingMinutesFromHtml(String(post.content_html || ''));
+  if (computed > 0) return `${computed} min`;
   return '';
 }
 
@@ -124,8 +137,12 @@ export function blogGridCardHtml(p: BlogPostRow) {
   const ex = excerptOf(p);
   const tags = Array.isArray(p.categories_list) ? p.categories_list : [];
   const tag = tags.length ? formatCategory(String(tags[0])) : 'Blog';
+  const extraCats = Math.max(0, tags.length - 1);
+  const countHtml = extraCats
+    ? `<span class="blog-card__count">+${extraCats}</span>`
+    : '';
   const time = readingTimeLabel(p) || '5 min';
-  const date = formatDate(p.published_at);
+  const date = formatDateLong(p.published_at);
   const href = postPath(String(p.slug || ''));
   return (
     `<a href="${escapeHtml(href)}" class="blog-card__link">` +
@@ -135,7 +152,7 @@ export function blogGridCardHtml(p: BlogPostRow) {
     '<div class="blog-card__body">' +
     '<div class="blog-card__meta">' +
     `<span class="blog-card__tag">${escapeHtml(tag)}</span>` +
-    '<span class="blog-card__count">+1</span>' +
+    countHtml +
     '</div>' +
     `<h3 class="blog-card__title">${escapeHtml(p.title || '')}</h3>` +
     (ex ? `<p class="blog-card__excerpt">${escapeHtml(ex)}</p>` : '') +
