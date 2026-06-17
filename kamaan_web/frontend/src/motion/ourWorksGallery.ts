@@ -122,7 +122,11 @@ export function initOurWorksGallery(): () => void {
       railWrap.clientHeight ||
       (isMobile() ? Math.round(window.innerHeight * 0.58) : Math.round(window.innerHeight * 0.72));
     const stackH = cardStackHeight(width);
-    const topPx = Math.round(Math.max(0, (wrapH - stackH) * 0.5));
+    // Center card lifts up on focus — reserve top space so overflow:hidden does not clip it.
+    const liftHeadroom = isMobile() ? 0 : liftMax();
+    const topPx = Math.round(
+      liftHeadroom + Math.max(0, (wrapH - stackH - liftHeadroom) * 0.5),
+    );
     (rail as HTMLElement).style.top = `${topPx}px`;
 
     if (force || key !== layoutKey) {
