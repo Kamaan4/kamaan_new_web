@@ -4,10 +4,10 @@ import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
-import { apiFetch, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
+import { apiFetch, type OurWorksGalleryPayload, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
-import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { ExpertiseSection } from '@/components/ExpertiseSection';
+import { OurWorksGallerySection } from '@/components/OurWorksGallerySection';
 import { SiteCta } from '@/components/SiteCta';
 import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -28,7 +28,7 @@ const ORBIT_CARD_COUNT = 10;
  * They are placed in **consecutive** slots first when both are set. Use `SEE_MORE_LOGO_EXCLUDE` to drop files (Logo-04 is excluded).
  *
  * Override the ring with `SEE_MORE_LOGO_SLOT_ORDER` (length = pool size, values from the pool), or set
- * `SEE_MORE_LOGO_COUNT` to `0` for portfolio thumbnails + wearable fallbacks.
+ * `SEE_MORE_LOGO_COUNT` to `0` for portfolio thumbnails from works API.
  */
 /** 1-based `Logo-NN` files to skip on the ring (e.g. `4` → no `Logo-04`). */
 const SEE_MORE_LOGO_EXCLUDE: readonly number[] = [4];
@@ -181,28 +181,18 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
       url: resolveMediaUrl(String(w.main_media_url).trim()),
     }));
   const out: OrbitItem[] = [...fromApi];
-  let wi = 0;
-  const wearableGalleryUrl = (slide: (typeof WEARABLE_GALLERY_IMAGES)[number]) =>
-    typeof slide === 'string' ? slide : slide.src;
-
-  while (out.length < ORBIT_CARD_COUNT && wi < WEARABLE_GALLERY_IMAGES.length) {
-    const url = wearableGalleryUrl(WEARABLE_GALLERY_IMAGES[wi]);
-    wi += 1;
-    out.push({ key: `fallback-${wi}`, kind: 'fallback', url });
-  }
   let w = 0;
-  while (out.length < ORBIT_CARD_COUNT) {
+  while (out.length < ORBIT_CARD_COUNT && fromApi.length > 0) {
+    const src = fromApi[w % fromApi.length];
     out.push({
       key: `fallback-pad-${w}`,
       kind: 'fallback',
-      url: wearableGalleryUrl(WEARABLE_GALLERY_IMAGES[w % WEARABLE_GALLERY_IMAGES.length]),
+      url: src.url,
     });
     w += 1;
   }
   return out.slice(0, ORBIT_CARD_COUNT);
 }
-
-const DEFAULT_WEARABLE_LINE = 'Our works';
 
 type TeamIntroSettings = {
   eyebrow?: string;
@@ -333,6 +323,10 @@ export function HomePage() {
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
 
+  const { data: ourWorksGallery } = useQuery({
+    queryKey: ['our-works-gallery'],
+    queryFn: () => apiFetch<OurWorksGalleryPayload>('/api/our-works-gallery.php'),
+  });
   const { data: worksProjects } = useQuery({
     queryKey: ['works-projects'],
     queryFn: () => apiFetch<WorksProject[]>('/api/works-projects.php'),
@@ -473,55 +467,7 @@ export function HomePage() {
 
       <ExpertiseSection />
 
-      <section
-        id="wearable"
-        className="wearable-scroll-section"
-        data-wearable-line={DEFAULT_WEARABLE_LINE}
-        aria-label="Wearable gallery showcase"
-      >
-        <div className="section__inner">
-          <div id="wearable-copy">
-            <div id="wearable-copy-motion">
-              <h4 id="wearable-title">
-                <span className="split-line" id="wearable-line1" aria-label={DEFAULT_WEARABLE_LINE}>
-                  <span className="sr-only">{DEFAULT_WEARABLE_LINE}</span>
-                  {DEFAULT_WEARABLE_LINE.split('').map((ch, i) => (
-                    <span key={i} className="char-clip" aria-hidden="true">
-                      <span className="char-inner">{ch === ' ' ? '\u00a0' : ch}</span>
-                    </span>
-                  ))}
-                </span>
-              </h4>
-            </div>
-          </div>
-
-          <div id="wearable-main">
-            <canvas id="wearable-main-canvas" width={850} height={1100} aria-hidden="true" />
-            <div id="wearable-gallery-wrapper">
-              <div id="wearable-gallery-move-container">
-                {WEARABLE_GALLERY_IMAGES.map((slide, i) => {
-                  const src = typeof slide === 'string' ? slide : slide.src;
-                  const alt =
-                    typeof slide === 'string'
-                      ? `Our work gallery image ${i + 1}`
-                      : slide.alt;
-                  return (
-                  <div
-                    key={src}
-                    className="wearable-gallery-item"
-                    style={{ '--i': String(i) } as CSSProperties}
-                  >
-                    <div className="wearable-gallery-item-inner">
-                      <img src={src} alt={alt} loading="lazy" decoding="async" />
-                    </div>
-                  </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <OurWorksGallerySection slots={ourWorksGallery?.slots ?? []} />
 
       <section
         className="work-see-more-spacer"

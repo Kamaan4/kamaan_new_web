@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from '@/lib/api';
+import { ApiError, apiFetch, type OurWorksGalleryPayload } from '@/lib/api';
 import type {
   BlogArticle,
   CaseStudyAdmin,
@@ -224,6 +224,11 @@ export const confessionsApi = {
     }),
   delete: (id: string) =>
     adminJson(`/api/confessions.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export const ourWorksGalleryApi = {
+  get: () => adminJson<OurWorksGalleryPayload>('/api/our-works-gallery.php'),
+  save: (form: FormData) => adminForm('/api/our-works-gallery.php', form),
 };
 
 export const trustedFoundersApi = {

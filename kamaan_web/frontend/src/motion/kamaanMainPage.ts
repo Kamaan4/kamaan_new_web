@@ -3,20 +3,17 @@
  * Kamaan — Main JavaScript (ported from js/main.js for React SPA)
  */
 import 'lenis/dist/lenis.css';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { gsap, ScrollTrigger, ensureGsapPlugins } from '@/motion/gsapSetup';
+import { markMotionCoreReady, resetMotionCoreReady } from '@/motion/motionCoreReady';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 import { registerLenisControl, unregisterLenisControl } from '@/motion/lenisControl';
-import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
-
+import { resetNativeScrollProxy } from '@/motion/spaScrollReset';
 if (typeof window !== 'undefined') {
+  ensureGsapPlugins();
   window.gsap = gsap;
   window.ScrollTrigger = ScrollTrigger;
 }
-gsap.registerPlugin(ScrollTrigger);
-/** Keep pinned nodes under their React parent so route changes don’t break React’s DOM teardown (removeChild errors). */
-ScrollTrigger.defaults({ pinReparent: false });
 
 /** ScrollTrigger / layout helpers must only call getBoundingClientRect on real DOM elements. */
 const isDomTarget = (el) =>
@@ -57,9 +54,14 @@ function setLandingPageBackground(rgb) {
  * Cream (#f5f0e8) for hero, expertise entry, We solve, team intro; dark (#0d0c0b) for Our Work, See more, and CTA band;
  * smooth lerp between bands while scrolling (see landingBgTick).
  */
+const LANDING_PAGE_BG_NOOP = {
+  measure: () => {},
+  dispose: () => {},
+};
+
 function setupLandingPageBackground() {
   const hero = document.querySelector('.hero');
-  if (!hero) return () => {};
+  if (!hero) return LANDING_PAGE_BG_NOOP;
 
   const CREAM = hexToRgb(LANDING_PAGE_COLORS.cream);
   const DARK = hexToRgb(LANDING_PAGE_COLORS.dark);
@@ -72,23 +74,39 @@ function setupLandingPageBackground() {
 
   const viewportCover = (r, vh) => visibleHeightInViewport(r, vh) / Math.max(vh, 1);
 
-  /** 0 = cream, 1 = dark — as Our Work enters (from expertise below or See more above). */
-  const getWearableDarkBlend = (vh) => {
-    const wearable =
-      document.querySelector('#wearable') || document.querySelector('.wearable-scroll-section');
-    if (!wearable) return 0;
-    const r = domRect(wearable);
+  /** 0 = cream, 1 = dark — Our works section (title intro vs gallery). */
+  const getOurWorksDarkBlend = (vh) => {
+    const section = document.querySelector('#our-works');
+    if (!section) return 0;
+
+    const scene = ScrollTrigger.getById('ourWorksScene');
+    if (scene?.isActive) {
+      const raw = section.style.getPropertyValue('--our-works-bg-blend').trim();
+      const fromStyle = raw ? Number(raw) : NaN;
+      if (Number.isFinite(fromStyle)) return Math.max(0, Math.min(1, fromStyle));
+      const fromData = Number(section.getAttribute('data-bg-blend'));
+      if (Number.isFinite(fromData)) return Math.max(0, Math.min(1, fromData));
+      return 0;
+    }
+
+    const r = domRect(section);
     if (!r) return 0;
     if (r.bottom <= 0 || r.top >= vh) return 0;
 
-    // Scroll up from See more: Our Work enters from the top — stay black immediately.
-    if (r.top < vh * 0.35) return 1;
+    // Entering from below (see-more): keep dark corridor if gallery phase was active.
+    const seeMore = document.querySelector('.see-more-section');
+    if (seeMore) {
+      const sr = seeMore.getBoundingClientRect();
+      if (sr.bottom > 0 && sr.top < vh * 0.72 && r.top < vh * 0.62) {
+        const fromData = Number(section.getAttribute('data-bg-blend'));
+        if (Number.isFinite(fromData) && fromData > 0.08) {
+          return Math.max(0, Math.min(1, fromData));
+        }
+      }
+    }
 
-    const blendStart = vh * 0.92;
-    const blendEnd = vh * 0.22;
-    if (r.top >= blendStart) return 0;
-    if (r.top <= blendEnd) return 1;
-    return 1 - (r.top - blendEnd) / (blendStart - blendEnd);
+    // Approaching from expertise above: stay cream until pin + handoff drive blend.
+    return 0;
   };
 
   /** Team intro band — cream page bg (scroll up from CTA). */
@@ -188,9 +206,20 @@ function setupLandingPageBackground() {
     return getWeSolveCreamBlend(vh) >= 0.42;
   };
 
-  /** See more and Our Work share one black band — no cream flash between them. */
-  const isInSeeMoreWearableCorridor = (vh) => {
+  /** See more and Our works share one black band — no cream flash between them (gallery phase only). */
+  const isInSeeMoreOurWorksCorridor = (vh) => {
     if (isWeSolvePageBgDominant(vh)) return false;
+
+    const ourWorks = document.querySelector('.our-works-section') || document.querySelector('#our-works');
+    const ourWorksSt = ScrollTrigger.getById('ourWorksScene');
+    if (ourWorksSt?.isActive && ourWorks) {
+      const blend = Number(
+        ourWorks.getAttribute('data-bg-blend') ||
+          ourWorks.style.getPropertyValue('--our-works-bg-blend') ||
+          0
+      );
+      if (blend < 0.5) return false;
+    }
 
     const spacer = document.querySelector('.work-see-more-spacer');
     if (spacer) {
@@ -199,20 +228,26 @@ function setupLandingPageBackground() {
     }
 
     const seeMore = document.querySelector('.see-more-section');
-    const wearable =
-      document.querySelector('.wearable-scroll-section') || document.querySelector('#wearable');
-    if (!seeMore || !wearable) return false;
+    if (!seeMore || !ourWorks) return false;
 
     const sr = seeMore.getBoundingClientRect();
-    const wr = wearable.getBoundingClientRect();
+    const wr = ourWorks.getBoundingClientRect();
     const seeIn = sr.bottom > 0 && sr.top < vh;
     const wearIn = wr.bottom > 0 && wr.top < vh;
 
     if (seeIn && wearIn) return true;
 
-    // Scroll up: See more leaving bottom, Our Work entering from top.
+    // Scroll up: See more leaving bottom, Our Work in gallery phase.
     if (seeIn && !wearIn && sr.top > vh * 0.35) return true;
-    if (wearIn && !seeIn && wr.top < vh * 0.55) return true;
+
+    if (wearIn && !seeIn && wr.top < vh * 0.55) {
+      const blend = Number(
+        ourWorks.getAttribute('data-bg-blend') ||
+          ourWorks.style.getPropertyValue('--our-works-bg-blend') ||
+          0
+      );
+      return blend >= 0.5;
+    }
 
     if (sr.bottom > 0 && sr.bottom < vh * 0.4 && wr.top < vh * 0.5 && wr.bottom > 0) return true;
 
@@ -230,8 +265,15 @@ function setupLandingPageBackground() {
   const isInUnifiedWorkBand = (vh) => {
     if (isWeSolvePageBgDominant(vh)) return false;
 
-    const wearableSt = ScrollTrigger.getById('wearableScene');
-    if (wearableSt?.isActive) return true;
+    const ourWorksSt = ScrollTrigger.getById('ourWorksScene');
+    if (ourWorksSt?.isActive) {
+      const section = document.querySelector('#our-works');
+      const blend = section
+        ? Number(section.style.getPropertyValue('--our-works-bg-blend') || section.getAttribute('data-bg-blend') || 0)
+        : 0;
+      if (blend >= 0.85) return true;
+      return false;
+    }
 
     const spacer = document.querySelector('.work-see-more-spacer');
     if (spacer) {
@@ -478,14 +520,22 @@ function setupLandingPageBackground() {
       return;
     }
 
-    if (isInUnifiedWorkBand(vh) || isInSeeMoreWearableCorridor(vh)) {
+    if (isInUnifiedWorkBand(vh) || isInSeeMoreOurWorksCorridor(vh)) {
       targetRgb = DARK.slice();
       return;
     }
 
-    const wearableSt = ScrollTrigger.getById('wearableScene');
-    if (wearableSt?.isActive) {
-      targetRgb = DARK.slice();
+    const ourWorksSt = ScrollTrigger.getById('ourWorksScene');
+    if (ourWorksSt?.isActive) {
+      const section = document.querySelector('#our-works');
+      const blend = section
+        ? Number(section.style.getPropertyValue('--our-works-bg-blend') || section.getAttribute('data-bg-blend') || 0)
+        : 0;
+      if (blend >= 0.85) {
+        targetRgb = DARK.slice();
+        return;
+      }
+      targetRgb = lerpRgb(CREAM, DARK, Math.max(0, Math.min(1, blend)));
       return;
     }
 
@@ -520,7 +570,7 @@ function setupLandingPageBackground() {
       } else if (
         isSeeMorePageBgDominant(vh) ||
         isLeavingWeSolveTowardSeeMore(vh) ||
-        isInSeeMoreWearableCorridor(vh) ||
+        isInSeeMoreOurWorksCorridor(vh) ||
         !isWeSolveBandInView(vh)
       ) {
         targetRgb = DARK.slice();
@@ -540,13 +590,13 @@ function setupLandingPageBackground() {
       return;
     }
 
-    const wearableDarkBlend = getWearableDarkBlend(vh);
-    if (wearableDarkBlend >= 1) {
+    const ourWorksDarkBlend = getOurWorksDarkBlend(vh);
+    if (ourWorksDarkBlend >= 1) {
       targetRgb = DARK.slice();
       return;
     }
-    if (wearableDarkBlend > 0) {
-      targetRgb = lerpRgb(CREAM, DARK, wearableDarkBlend);
+    if (ourWorksDarkBlend > 0) {
+      targetRgb = lerpRgb(CREAM, DARK, ourWorksDarkBlend);
       return;
     }
 
@@ -690,6 +740,12 @@ export function initKamaanMainPage(): () => void {
 
   ScrollTrigger.scrollerProxy(document.documentElement, {
     scrollTop(value) {
+      if (!lenisInstance) {
+        if (arguments.length) {
+          window.scrollTo(0, value);
+        }
+        return window.scrollY ?? document.documentElement.scrollTop ?? 0;
+      }
       if (arguments.length) {
         lenisInstance.scrollTo(value, { immediate: true });
       }
@@ -697,9 +753,10 @@ export function initKamaanMainPage(): () => void {
     },
   });
 
-  ScrollTrigger.addEventListener('refresh', () => {
+  const onLenisRefreshResize = () => {
     lenisInstance?.resize();
-  });
+  };
+  ScrollTrigger.addEventListener('refresh', onLenisRefreshResize);
 
   const bindAppScroll = (fn) => {
     lenisInstance.on('scroll', fn);
@@ -714,6 +771,8 @@ export function initKamaanMainPage(): () => void {
   gsap.ticker.add(lenisGsapTick);
 
   document.documentElement.classList.add('lenis');
+
+  markMotionCoreReady();
 
   const landingPageBg = setupLandingPageBackground();
   disposeLandingPageBg = landingPageBg.dispose;
@@ -1055,7 +1114,7 @@ export function initKamaanMainPage(): () => void {
   const sidebarAnchorSelectors = [
     '.hero',
     '#expertise',
-    '#wearable',
+    '#our-works',
     '.see-more-section',
     '.we-solve-trusted-band',
   ];
@@ -2093,770 +2152,6 @@ export function initKamaanMainPage(): () => void {
     syncRailProgress();
   }
 
-  // --- Homepage: wearable pinned scene ---
-  const wearableSection = document.getElementById('wearable');
-  if (wearableSection && gsap && ScrollTrigger) {
-    const copyRoot = document.getElementById('wearable-copy');
-    const copyMotion = document.getElementById('wearable-copy-motion');
-    const line1 = document.getElementById('wearable-line1');
-    const subtitle = document.querySelector('#wearable-title .subtitle');
-    const mainEl = document.getElementById('wearable-main');
-    const canvas = document.getElementById('wearable-main-canvas');
-    const galleryWrap = document.getElementById('wearable-gallery-wrapper');
-    const galleryMove = document.getElementById('wearable-gallery-move-container');
-    const inner = wearableSection.querySelector('.section__inner');
-
-    if (
-      copyRoot &&
-      copyMotion &&
-      line1 &&
-      mainEl &&
-      canvas &&
-      galleryWrap &&
-      galleryMove &&
-      inner
-    ) {
-      const splitLineToChars = (container, text, srLabel) => {
-        container.textContent = '';
-        const sr = document.createElement('span');
-        sr.className = 'sr-only';
-        sr.textContent = srLabel;
-        container.appendChild(sr);
-
-        for (const ch of text) {
-          const clip = document.createElement('span');
-          clip.className = 'char-clip';
-          clip.setAttribute('aria-hidden', 'true');
-          const innerChar = document.createElement('span');
-          innerChar.className = 'char-inner';
-          innerChar.textContent = ch === ' ' ? '\u00a0' : ch;
-          clip.appendChild(innerChar);
-          container.appendChild(clip);
-        }
-      };
-
-      const buildGalleryStrip = (moveEl, slides) => {
-        moveEl.innerHTML = '';
-        slides.forEach((slide, i) => {
-          const src = typeof slide === 'string' ? slide : slide.src;
-          const alt =
-            typeof slide === 'object' && slide.alt ? slide.alt : `Wearable demo gallery image ${i + 1}`;
-
-          const item = document.createElement('div');
-          item.className = 'wearable-gallery-item';
-          item.style.setProperty('--i', String(i));
-          const itemInner = document.createElement('div');
-          itemInner.className = 'wearable-gallery-item-inner';
-
-          const img = document.createElement('img');
-          img.src = src;
-          img.alt = alt;
-          img.loading = 'lazy';
-          img.decoding = 'async';
-
-          itemInner.appendChild(img);
-          item.appendChild(itemInner);
-          moveEl.appendChild(item);
-        });
-      };
-
-      const drawCanvas = () => {};
-      const scheduleDrawCanvas = () => {};
-
-      const isWearableMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
-
-      /** Window chrome (gradient / grain canvas) stays hidden at all times. */
-      const syncWearableWindowChrome = () => {
-        mainEl?.classList.add('is-window-at-full');
-      };
-      syncWearableWindowChrome();
-
-      const galleryGapPx = () => {
-        const ww = galleryWrap.clientWidth;
-        if (ww < 16) return 10;
-        return isWearableMobile()
-          ? Math.round(Math.min(16, Math.max(10, ww * 0.02)))
-          : Math.round(Math.min(28, Math.max(16, ww * 0.03)));
-      };
-
-      const galleryMaxTilePx = () => {
-        const w = galleryWrap.clientWidth;
-        const h = galleryWrap.clientHeight;
-        if (w < 16 || h < 16) return 120;
-        return isWearableMobile()
-          ? Math.min(w * 0.96, h * 0.99)
-          : Math.min(w * 0.9, h * 0.98);
-      };
-
-      const galleryMinTilePx = (maxTile) => {
-        const mobile = isWearableMobile();
-        return maxTile * (mobile ? 0.56 : 0.52);
-      };
-
-      /** Single max scale for the centered slide (no second jump at is-slide-full). */
-      const galleryFocusMaxScale = (maxTile, minTile) => {
-        const ratio = maxTile / Math.max(minTile, 1);
-        return isWearableMobile() ? Math.min(ratio, 1.55) : Math.min(ratio, 2.08);
-      };
-
-      const wearableGalleryLayoutMin = () => (isWearableMobile() ? 72 : 120);
-
-      const wearableIntroWindowSize = () => {
-        if (isWearableMobile()) {
-          const side = Math.min(
-            window.innerWidth * 0.82,
-            window.innerHeight * 0.48,
-            window.innerWidth - 48,
-            400
-          );
-          return { w: side, h: side };
-        }
-        const side = Math.min(window.innerWidth * 0.42, 280);
-        return { w: side, h: side };
-      };
-
-      let galleryLayoutReady = false;
-      let galleryScrollCacheKey = '';
-      let galleryScrollCache = { startX: 0, endX: 0 };
-      let lastGalleryWrapSizeKey = '';
-
-      const invalidateGalleryLayout = () => {
-        galleryLayoutReady = false;
-        galleryScrollCacheKey = '';
-        lastGalleryWrapSizeKey = '';
-      };
-
-      const galleryWrapSizeKey = () => {
-        const w = galleryWrap.clientWidth;
-        const h = galleryWrap.clientHeight;
-        return `${Math.round(w)}x${Math.round(h)}`;
-      };
-
-      /** Layout only after the docked window is large enough (avoids stacked slides after expand). */
-      const ensureGalleryStripLayout = () => {
-        const w = galleryWrap.clientWidth;
-        const h = galleryWrap.clientHeight;
-        const min = wearableGalleryLayoutMin();
-        if (w < min || h < min) return false;
-        const sizeKey = galleryWrapSizeKey();
-        if (!galleryLayoutReady || sizeKey !== lastGalleryWrapSizeKey) {
-          layoutGallerySlides();
-          lastGalleryWrapSizeKey = sizeKey;
-        }
-        return galleryLayoutReady;
-      };
-
-      /** x offset so slide `index` is centered in the gallery viewport. */
-      const galleryScrollXForSlideCenter = (index) => {
-        if (!ensureGalleryStripLayout()) return null;
-        const w = galleryWrap.clientWidth;
-        if (w < 16) return null;
-        const items = galleryMove.querySelectorAll('.wearable-gallery-item');
-        const n = items.length;
-        if (!n) return null;
-        const clamped = Math.max(0, Math.min(index, n - 1));
-        const gap = Number(galleryWrap.dataset.wearableGap) || galleryGapPx();
-        let slideCenter = 0;
-        for (let i = 0; i < clamped; i += 1) {
-          slideCenter += items[i].offsetWidth + gap;
-        }
-        slideCenter += items[clamped].offsetWidth * 0.5;
-        return w * 0.5 - slideCenter;
-      };
-
-      const galleryScrollXForFirstCentered = () => galleryScrollXForSlideCenter(0) ?? 0;
-
-      /** Mobile: strip starts off-screen right so slides peek in during the dock tween. */
-      const galleryScrollXPeekFromRight = () => {
-        const centered = galleryScrollXForFirstCentered();
-        if (!isWearableMobile()) return centered;
-        const w = galleryWrap.clientWidth || window.innerWidth;
-        return centered + Math.max(w * 0.58, 140);
-      };
-
-      const galleryScrollXForLastCentered = () => {
-        const items = galleryMove.querySelectorAll('.wearable-gallery-item');
-        const n = items.length;
-        if (!n) return 0;
-        return galleryScrollXForSlideCenter(n - 1) ?? 0;
-      };
-
-      /** Gallery scroll runs after the docked window finishes resizing (see timeline `dock` label). */
-      const galleryScrollTimelineStart = () => (isWearableMobile() ? 0.58 + 0.22 : 0.58 + 0.26);
-      const galleryScrollTimelineDuration = () => (isWearableMobile() ? 0.86 : 0.78);
-      const galleryPeekTimelineStart = () => 0.58;
-      const galleryPeekTimelineEnd = () => 0.58 + 0.26;
-
-      /**
-       * Map ScrollTrigger progress (0–1 over the full pin) to gallery strip progress (0–1).
-       * Uses timeline labels — do not gate on a fixed progress like 0.58 (that skips early slides).
-       */
-      const galleryScrollProgressFromScene = (sceneProgress) => {
-        const total = tl.duration();
-        if (total < 0.001) return 0;
-        const currentTime = sceneProgress * total;
-        const start =
-          typeof tl.labels.gallerySlideStart === 'number'
-            ? tl.labels.gallerySlideStart
-            : galleryScrollTimelineStart();
-        const end =
-          typeof tl.labels.gallerySlideComplete === 'number'
-            ? tl.labels.gallerySlideComplete
-            : start + galleryScrollTimelineDuration();
-        const span = Math.max(0.001, end - start);
-        if (currentTime <= start) return 0;
-        return Math.min(1, (currentTime - start) / span);
-      };
-
-      const readGalleryScrollEndpoints = () => {
-        if (!ensureGalleryStripLayout()) return { startX: 0, endX: 0 };
-        const key = `${galleryWrapSizeKey()}|${galleryWrap.dataset.wearableMinTile || ''}`;
-        if (key === galleryScrollCacheKey) return galleryScrollCache;
-        const startX = galleryScrollXForFirstCentered();
-        const endX = galleryScrollXForLastCentered();
-        galleryScrollCacheKey = key;
-        galleryScrollCache = { startX, endX };
-        return galleryScrollCache;
-      };
-
-      const syncGalleryStripScroll = (sceneProgress) => {
-        if (!ensureGalleryStripLayout()) return;
-        const { startX, endX } = readGalleryScrollEndpoints();
-        const total = tl.duration();
-        const currentTime = sceneProgress * total;
-
-        if (isWearableMobile()) {
-          const peekStart = galleryPeekTimelineStart();
-          const peekEnd = galleryPeekTimelineEnd();
-          if (currentTime < peekStart) {
-            gsap.set(galleryMove, { x: galleryScrollXPeekFromRight() });
-            return;
-          }
-          if (currentTime < peekEnd) {
-            const peekT = (currentTime - peekStart) / Math.max(0.001, peekEnd - peekStart);
-            gsap.set(galleryMove, {
-              x: gsap.utils.interpolate(galleryScrollXPeekFromRight(), startX, peekT),
-            });
-            return;
-          }
-        }
-
-        const t = galleryScrollProgressFromScene(sceneProgress);
-        gsap.set(galleryMove, { x: gsap.utils.interpolate(startX, endX, t) });
-      };
-
-      const resetWearableGalleryStrip = () => {
-        gsap.set(galleryMove, { x: galleryScrollXForFirstCentered() });
-        galleryMove.querySelectorAll('.wearable-gallery-item-inner').forEach((inner) => {
-          if (inner instanceof HTMLElement) {
-            gsap.set(inner, { clearProps: 'transform,filter,opacity' });
-          }
-        });
-        mainEl?.classList.remove('is-slide-full');
-      };
-
-      /** Centered 1:1 opener — avoids docked left + small width after scroll up/down. */
-      const applyWearableIntroWindow = () => {
-        const { w, h } = wearableIntroWindowSize();
-        gsap.set(mainEl, {
-          opacity: 0,
-          scale: 1,
-          transformOrigin: '50% 50%',
-          left: '50%',
-          top: wearableIntroCenterTop(),
-          xPercent: -50,
-          yPercent: -50,
-          width: w,
-          height: h
-        });
-        gsap.set(galleryWrap, { opacity: 0 });
-        resetWearableGalleryStrip();
-      };
-
-      const layoutGallerySlides = () => {
-        const ww = galleryWrap.clientWidth;
-        if (ww < 16) return;
-        const maxTile = galleryMaxTilePx();
-        const minTile = galleryMinTilePx(maxTile);
-        const gap = galleryGapPx();
-        galleryMove.style.gap = `${gap}px`;
-        galleryWrap.dataset.wearableMaxTile = String(maxTile);
-        galleryWrap.dataset.wearableMinTile = String(minTile);
-        galleryWrap.dataset.wearableGap = String(gap);
-        const tilePx = `${minTile}px`;
-        galleryMove.querySelectorAll('.wearable-gallery-item').forEach((el) => {
-          if (!(el instanceof HTMLElement)) return;
-          el.style.setProperty('--tile-size', tilePx);
-          el.style.width = tilePx;
-          el.style.minWidth = tilePx;
-          el.style.flexBasis = tilePx;
-          el.style.height = tilePx;
-        });
-        galleryLayoutReady = true;
-        galleryScrollCacheKey = '';
-        lastGalleryWrapSizeKey = galleryWrapSizeKey();
-      };
-
-      const readGalleryTileMetrics = () => {
-        const maxTile = Number(galleryWrap.dataset.wearableMaxTile) || galleryMaxTilePx();
-        const minTile = Number(galleryWrap.dataset.wearableMinTile) || galleryMinTilePx(maxTile);
-        const gap = Number(galleryWrap.dataset.wearableGap) || galleryGapPx();
-        const pitch = minTile + gap;
-        const maxScale = galleryFocusMaxScale(maxTile, minTile);
-        return { maxTile, minTile, gap, pitch, maxScale };
-      };
-
-      const measureGalleryTravel = () => {
-        const start = galleryScrollXForFirstCentered();
-        const end = galleryScrollXForLastCentered();
-        return Math.max(0, Math.abs(end - start));
-      };
-
-      const updateGallerySlideFocus = () => {
-        const items = galleryMove.querySelectorAll('.wearable-gallery-item');
-        if (!items.length) return;
-        if (parseFloat(getComputedStyle(galleryWrap).opacity) < 0.03) {
-          resetWearableGalleryStrip();
-          items.forEach((item) => {
-            item.classList.remove('is-active');
-          });
-          mainEl?.classList.remove('is-slide-full');
-          syncWearableWindowChrome({ repaint: false });
-          return;
-        }
-
-        syncWearableWindowChrome({ repaint: false });
-
-        if (!ensureGalleryStripLayout()) return;
-
-        const view = galleryWrap.getBoundingClientRect();
-        if (view.width < 8) return;
-        const centerX = view.left + view.width * 0.5;
-        const focusHalfWidth = isWearableMobile() ? view.width * 0.32 : view.width * 0.14;
-        const { maxScale } = readGalleryTileMetrics();
-
-        let bestIdx = 0;
-        let bestDist = Infinity;
-
-        items.forEach((item, i) => {
-          const ir = item.getBoundingClientRect();
-          const cx = ir.left + ir.width * 0.5;
-          const d = Math.abs(cx - centerX);
-          if (d < bestDist) {
-            bestDist = d;
-            bestIdx = i;
-          }
-        });
-
-        /** Chrome-only — does not change scale (avoids a second size jump). */
-        const isSlideFull = bestDist < focusHalfWidth * (isWearableMobile() ? 0.1 : 0.08);
-        mainEl?.classList.toggle('is-slide-full', isSlideFull);
-
-        items.forEach((item, i) => {
-          const ir = item.getBoundingClientRect();
-          const cx = ir.left + ir.width * 0.5;
-          const dist = Math.abs(cx - centerX);
-          const itemInner = item.querySelector('.wearable-gallery-item-inner');
-          if (!itemInner) return;
-
-          const t = Math.min(1, dist / Math.max(focusHalfWidth, 1));
-          const ease = t * t * t;
-          const focus = 1 - ease;
-          const smoothFocus = focus * focus * (3 - 2 * focus);
-          const scale = 1 + (maxScale - 1) * smoothFocus;
-
-          const opacity =
-            i === bestIdx ? 1 : Math.max(0, 1 - (isWearableMobile() ? 0.68 : 0.78) * ease);
-
-          itemInner.style.transform = `translate3d(0,0,0) scale(${scale.toFixed(4)})`;
-          itemInner.style.opacity = String(opacity);
-          item.classList.toggle('is-active', i === bestIdx);
-        });
-      };
-
-      const refreshGalleryStripAtFullWindow = () => {
-        invalidateGalleryLayout();
-        if (!ensureGalleryStripLayout()) return;
-        const wearableSt = ScrollTrigger.getById('wearableScene');
-        if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
-        updateGallerySlideFocus();
-      };
-
-      const pad = () =>
-        getComputedStyle(wearableSection).getPropertyValue('--wearable-pad').trim() || '24px';
-
-      const seeMoreHandoffEl = document.querySelector('.see-more-section');
-
-      const wearableSceneTrigger =
-        isWearableMobile() && isDomTarget(inner) ? inner : wearableSection;
-
-      /** Mobile: pin when the stage is centered in the viewport. */
-      const wearableSceneScrollStart = () =>
-        isWearableMobile()
-          ? 'center center'
-          : 'top top+=' + getSiteNavScrollTriggerInset();
-      const wearableSceneEndTrigger = isDomTarget(seeMoreHandoffEl)
-        ? seeMoreHandoffEl
-        : wearableSection;
-
-      /** Space reserved for docked “Our work” heading above the gallery */
-      const wearableGalleryTopChrome = () =>
-        isWearableMobile() ? 'clamp(76px, 12vh, 104px)' : 'clamp(112px, 18vh, 180px)';
-      const wearableMainDockTop = () => wearableGalleryTopChrome();
-      const wearableMainDockYPercent = () => 0;
-      const wearableMainDockHeight = () =>
-        isWearableMobile()
-          ? `calc(100dvh - ${wearableGalleryTopChrome()} - ${wearableMainBottomInset()} - ${pad()})`
-          : `calc(100% - ${wearableGalleryTopChrome()} - 2 * ${pad()} - ${wearableMainBottomInset()})`;
-      const wearableMainBottomInset = () =>
-        isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 3.8vh, 48px)';
-      const wearableIntroCenterTop = () => (isWearableMobile() ? '50%' : '54%');
-      const wearableDockCopyTop = () =>
-        isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 4vh, 56px)';
-      const wearableDockCopyScale = () => (isWearableMobile() ? 0.58 : 0.52);
-      const wearableDockProgress = () => (isWearableMobile() ? 0.72 : 0.52);
-      const wearableMobileGridProgress = () => galleryPeekTimelineEnd();
-
-      const syncWearableMobileLayout = (progress) => {
-        if (!isWearableMobile() || !(inner instanceof HTMLElement)) return;
-        const docked = progress >= wearableMobileGridProgress();
-        const wasDocked = inner.classList.contains('is-wearable-mobile-layout');
-        inner.classList.toggle('is-wearable-mobile-layout', docked);
-        if (docked && !wasDocked) {
-          copyRoot?.classList.remove('is-wearable-intro');
-          gsap.set(copyRoot, {
-            left: pad(),
-            top: wearableDockCopyTop(),
-            right: 'auto',
-            xPercent: 0,
-            yPercent: 0,
-            margin: 0,
-            clearProps: 'transform',
-          });
-          gsap.set(mainEl, {
-            clearProps:
-              'top,left,right,bottom,xPercent,yPercent,width,height,scale,transform',
-            scale: 1,
-            position: 'relative',
-          });
-          invalidateGalleryLayout();
-          layoutGallerySlides();
-          refreshGalleryStripAtFullWindow();
-          updateGallerySlideFocus();
-        } else if (!docked && wasDocked) {
-          gsap.set(mainEl, { clearProps: 'position' });
-        }
-      };
-
-      const revealWearableGalleryWhenReady = (attempt = 0) => {
-        invalidateGalleryLayout();
-        layoutGallerySlides();
-        if (!ensureGalleryStripLayout()) {
-          if (attempt < 16) {
-            requestAnimationFrame(() => revealWearableGalleryWhenReady(attempt + 1));
-          }
-          return;
-        }
-        refreshGalleryStripAtFullWindow();
-        if (isWearableMobile()) {
-          gsap.set(mainEl, { scale: 1, clearProps: 'scale' });
-        }
-        updateGallerySlideFocus();
-      };
-
-      const lineText = (wearableSection.getAttribute('data-wearable-line') || 'Our works').trim();
-      const subtitleText = (wearableSection.getAttribute('data-wearable-subtitle') || "it's wearable").trim();
-      if (subtitle && !subtitle.hasAttribute('data-react-wearable-subtitle')) {
-        subtitle.textContent = subtitleText;
-      }
-
-      if (!line1.querySelector('.char-clip')) {
-        splitLineToChars(line1, lineText, lineText);
-      }
-      if (!galleryMove.querySelector('.wearable-gallery-item')) {
-        buildGalleryStrip(galleryMove, WEARABLE_GALLERY_IMAGES);
-      }
-      const charInners = gsap.utils.toArray('#wearable-line1 .char-inner');
-
-      gsap.set(charInners, { y: '1.08em', opacity: 0 });
-      gsap.set(copyMotion, {
-        transformOrigin: isWearableMobile() ? '50% 50%' : '12% 100%',
-        scale: isWearableMobile() ? 1 : 0.82,
-        y: isWearableMobile() ? 0 : 48,
-      });
-      if (isWearableMobile()) {
-        copyRoot.classList.add('is-wearable-intro');
-        gsap.set(copyRoot, {
-          clearProps: 'left,top,right,bottom,xPercent,yPercent,transform,margin',
-        });
-      } else {
-        copyRoot.classList.remove('is-wearable-intro');
-        gsap.set(copyRoot, {
-          left: '50%',
-          top: '46%',
-          xPercent: -50,
-          yPercent: -50,
-        });
-      }
-
-      const { w: introW, h: introH } = wearableIntroWindowSize();
-      gsap.set(mainEl, {
-        opacity: 0,
-        scale: isWearableMobile() ? 1 : 0.55,
-        transformOrigin: '50% 50%',
-        left: '50%',
-        top: wearableIntroCenterTop(),
-        xPercent: -50,
-        yPercent: -50,
-        width: introW,
-        height: introH
-      });
-      gsap.set(galleryWrap, { opacity: 0 });
-
-      gsap.set(inner, { autoAlpha: 1 });
-
-      const setWearablePinStacking = (active) => {
-        if (inner instanceof HTMLElement) {
-          inner.style.zIndex = active ? '5' : '';
-        }
-      };
-
-      let wearableSceneRaf = 0;
-      let wearableSceneProgress = 0;
-      const runWearableSceneFrame = () => {
-        wearableSceneRaf = 0;
-        syncGalleryStripScroll(wearableSceneProgress);
-        syncWearableWindowChrome({ repaint: false });
-        updateGallerySlideFocus();
-      };
-      const scheduleWearableSceneFrame = (progress) => {
-        wearableSceneProgress = progress;
-        if (wearableSceneRaf) return;
-        wearableSceneRaf = requestAnimationFrame(runWearableSceneFrame);
-      };
-
-      const tl = gsap.timeline({
-        defaults: { ease: 'none' },
-        scrollTrigger: {
-          id: 'wearableScene',
-          trigger: wearableSceneTrigger,
-          start: () => wearableSceneScrollStart(),
-          // End pin as See more enters (thin .work-see-more-spacer is the only gap above it).
-          endTrigger: wearableSceneEndTrigger,
-          end: isDomTarget(seeMoreHandoffEl) ? 'top bottom' : '+=520%',
-          scrub: 0.45,
-          pin: inner,
-          pinSpacing: false,
-          anticipatePin: isWearableMobile() ? 0 : 1,
-          invalidateOnRefresh: true,
-          onEnter(self) {
-            setWearablePinStacking(true);
-            setGsapFullscreenNavHidden('wearableScene', true);
-            syncWearableMobileLayout(self.progress);
-            invalidateGalleryLayout();
-            requestAnimationFrame(() => {
-              scheduleDrawCanvas();
-              refreshGalleryStripAtFullWindow();
-            });
-          },
-          onEnterBack(self) {
-            setWearablePinStacking(true);
-            setGsapFullscreenNavHidden('wearableScene', true);
-            syncWearableMobileLayout(self.progress);
-            invalidateGalleryLayout();
-            requestAnimationFrame(() => {
-              scheduleDrawCanvas();
-              refreshGalleryStripAtFullWindow();
-            });
-          },
-          onLeave() {
-            if (inner instanceof HTMLElement) {
-              inner.classList.remove('is-wearable-mobile-layout');
-            }
-            setWearablePinStacking(false);
-            ensureSeeMoreVisible();
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                setGsapFullscreenNavHidden('wearableScene', false);
-                ScrollTrigger.refresh();
-              });
-            });
-          },
-          onUpdate(self) {
-            if (isWearableMobile()) {
-              copyRoot.classList.toggle('is-wearable-intro', self.progress < galleryPeekTimelineStart());
-            }
-            copyRoot.classList.toggle('is-docked', self.progress >= wearableDockProgress());
-            syncWearableMobileLayout(self.progress);
-            wearableSection.style.setProperty('--wearable-progress', String(self.progress.toFixed(4)));
-            scheduleWearableSceneFrame(self.progress);
-          },
-          onLeaveBack() {
-            if (inner instanceof HTMLElement) {
-              inner.classList.remove('is-wearable-mobile-layout');
-            }
-            setWearablePinStacking(true);
-            setGsapFullscreenNavHidden('wearableScene', false);
-            mainEl?.classList.remove('is-window-at-full', 'is-slide-full');
-            copyRoot?.classList.remove('is-docked');
-            if (isWearableMobile()) {
-              copyRoot?.classList.add('is-wearable-intro');
-              gsap.set(copyRoot, {
-                clearProps: 'left,top,right,bottom,xPercent,yPercent,transform,margin',
-              });
-            } else {
-              gsap.set(copyRoot, {
-                left: '50%',
-                top: '46%',
-                xPercent: -50,
-                yPercent: -50,
-                clearProps: 'transform',
-              });
-            }
-            gsap.set(copyMotion, {
-              scale: isWearableMobile() ? 1 : 0.82,
-              y: isWearableMobile() ? 0 : 48,
-              transformOrigin: isWearableMobile() ? '50% 50%' : '12% 100%',
-              clearProps: 'transform',
-            });
-            gsap.set(inner, { autoAlpha: 1, clearProps: 'visibility' });
-            applyWearableIntroWindow();
-            invalidateGalleryLayout();
-            layoutGallerySlides();
-            syncWearableWindowChrome({ repaint: true });
-          },
-        }
-      });
-
-      tl.to(
-        charInners,
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.2,
-          stagger: { each: 0.014, from: 'start' },
-          ease: 'power1.out'
-        },
-        0
-      );
-      if (!isWearableMobile()) {
-        tl.to(copyMotion, { scale: 1.06, y: -16, duration: 0.22, ease: 'power2.out' }, 0.12);
-        tl.to(copyMotion, { scale: 1.02, y: -12, duration: 0.1, ease: 'power1.out' }, 0.31);
-      }
-      if (subtitle) {
-        tl.to(subtitle, { opacity: 1, duration: 0.08, ease: 'power1.out' }, 0.28);
-      }
-      if (!isWearableMobile()) {
-        tl.to(mainEl, { opacity: 1, duration: 0.1 }, 0.32);
-        tl.to(mainEl, { scale: 0.92, duration: 0.16, ease: 'power2.out' }, 0.36);
-        tl.to(mainEl, { scale: 1, duration: 0.14, ease: 'power2.inOut' }, 0.5);
-      }
-
-      tl.addLabel('dock', 0.58);
-      tl.to(
-        copyRoot,
-        {
-          left: () => pad(),
-          right: 'auto',
-          top: () => wearableDockCopyTop(),
-          xPercent: 0,
-          yPercent: 0,
-          margin: 0,
-          clearProps: 'transform',
-          duration: 0.22,
-          ease: 'power2.inOut',
-        },
-        'dock'
-      );
-      tl.to(
-        copyMotion,
-        {
-          scale: () => wearableDockCopyScale(),
-          y: 0,
-          transformOrigin: 'left top',
-          duration: 0.22,
-          ease: 'power2.inOut'
-        },
-        'dock'
-      );
-      tl.to(
-        mainEl,
-        isWearableMobile()
-          ? {
-              opacity: 1,
-              left: () => pad(),
-              top: () => wearableMainDockTop(),
-              xPercent: 0,
-              yPercent: 0,
-              width: () => `calc(100% - 2 * ${pad()})`,
-              height: () => wearableMainDockHeight(),
-              scale: 1,
-              duration: 0.26,
-              ease: 'power2.inOut',
-            }
-          : {
-              left: () => pad(),
-              top: () => wearableMainDockTop(),
-              xPercent: 0,
-              yPercent: () => wearableMainDockYPercent(),
-              width: () => `calc(100% - 2 * ${pad()})`,
-              height: () => wearableMainDockHeight(),
-              scale: 1,
-              duration: 0.26,
-              ease: 'power2.inOut',
-            },
-        'dock'
-      );
-      if (isWearableMobile()) {
-        tl.call(revealWearableGalleryWhenReady, null, 'dock');
-        tl.to(galleryWrap, { opacity: 1, duration: 0.22 }, 'dock');
-        tl.addLabel('gallerySlideStart', 'dock+=0.22');
-      } else {
-        tl.call(revealWearableGalleryWhenReady, null, 'dock+=0.26');
-        tl.to(galleryWrap, { opacity: 1, duration: 0.08 }, 'dock+=0.26');
-        tl.addLabel('gallerySlideStart', 'dock+=0.26');
-      }
-      tl.to({}, { duration: galleryScrollTimelineDuration() }, 'gallerySlideStart');
-      tl.addLabel('gallerySlideComplete', '>');
-      tl.to({}, { duration: 0.28 });
-
-      drawCanvas(true);
-      requestAnimationFrame(() => {
-        layoutGallerySlides();
-        ScrollTrigger.refresh();
-        const wearableSt = ScrollTrigger.getById('wearableScene');
-        if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
-        syncWearableWindowChrome({ repaint: true });
-        updateGallerySlideFocus();
-        ensureSeeMoreVisible();
-        setWearablePinStacking(Boolean(wearableSt?.isActive));
-        const seeMoreEl = document.querySelector('.see-more-section');
-        if (seeMoreEl) {
-          const r = seeMoreEl.getBoundingClientRect();
-          const vh = window.innerHeight;
-          if (r.top < vh * 0.72 && r.bottom > vh * 0.14) {
-            activateSeeMoreSection();
-          }
-        }
-      });
-
-      let wearableResizeRaf = 0;
-      window.addEventListener('resize', () => {
-        if (wearableResizeRaf) return;
-        wearableResizeRaf = requestAnimationFrame(() => {
-          wearableResizeRaf = 0;
-          invalidateGalleryLayout();
-          layoutGallerySlides();
-          scheduleDrawCanvas();
-          const wearableSt = ScrollTrigger.getById('wearableScene');
-          if (wearableSt) syncGalleryStripScroll(wearableSt.progress);
-          ScrollTrigger.refresh();
-          updateGallerySlideFocus();
-        });
-      });
-    }
-  }
-
   // --- Services: client confessions — horizontal marquee (drag + wheel) ---
   const confessionsMarquee = document.getElementById('client-confessions-marquee');
   const confessionsCursor = document.getElementById('confessions-cursor');
@@ -3103,6 +2398,7 @@ export function initKamaanMainPage(): () => void {
   }
 
   return () => {
+    resetMotionCoreReady();
     disposeLandingPageBg?.();
     disposeLandingPageBg = null;
     disposeTeamIntroOrbit?.();
@@ -3141,6 +2437,8 @@ export function initKamaanMainPage(): () => void {
       window.removeEventListener('resize', onResizeNavHeight);
       window.removeEventListener('load', onLoadNavHeight);
       ScrollTrigger.removeEventListener('refreshInit', onScrollTriggerRefreshInit);
+      ScrollTrigger.removeEventListener('refresh', onLenisRefreshResize);
+      resetNativeScrollProxy();
       document.documentElement.style.removeProperty('--landing-page-bg');
       document.documentElement.removeAttribute('data-landing-page');
       document.documentElement.removeAttribute('data-landing-bg-dark');

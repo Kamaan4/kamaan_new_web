@@ -36,6 +36,7 @@ export function installMiscRoutes(app: Express): void {
   app.all('/api/team-intro.php', express.json({ limit: '1mb' }), uploadMem.any(), teamIntroHandler);
   app.all('/api/team-page.php', uploadMem.any(), teamPageHandler);
   app.all('/api/trusted-founders.php', uploadMem.any(), trustedFoundersHandler);
+  app.all('/api/our-works-gallery.php', uploadMem.any(), ourWorksGalleryHandler);
   app.all('/api/confessions.php', express.json(), confessionsHandler);
   app.all('/api/admin-auth.php', express.json({ limit: '1mb' }), adminAuthHandler);
 }
@@ -621,6 +622,174 @@ async function trustedFoundersHandler(req: Request, res: Response): Promise<void
     }
 
     res.status(400).json({ error: 'Unknown action.' });
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed.' });
+}
+
+function defaultOurWorksSlots() {
+  return Array.from({ length: 5 }, (_, i) => ({
+    slot: i + 1,
+    video_url: '',
+    client_name: '',
+    caption_body: '',
+    hashtag_1: '',
+    hashtag_2: '',
+    caption_text: '',
+  }));
+}
+
+function stripPlainText(raw: string, maxLen: number): string {
+  return raw.replace(/<[^>]*>/g, '').trim().slice(0, maxLen);
+}
+
+async function loadOurWorksGalleryPayload() {
+  try {
+    const { rows } = await pool.query(
+      `SELECT slot, video_url,
+              COALESCE(client_name, '') AS client_name,
+              COALESCE(caption_body, '') AS caption_body,
+              COALESCE(hashtag_1, '') AS hashtag_1,
+              COALESCE(hashtag_2, '') AS hashtag_2,
+              COALESCE(caption_text, '') AS caption_text
+       FROM our_works_gallery_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
+    );
+    const bySlot: Record<
+      number,
+      {
+        video_url: string;
+        client_name: string;
+        caption_body: string;
+        hashtag_1: string;
+        hashtag_2: string;
+        caption_text: string;
+      }
+    > = {};
+    for (const r of rows) {
+      const sl = Number(r.slot);
+      if (sl >= 1 && sl <= 5) {
+        const legacyBody = stripPlainText(String(r.caption_text ?? ''), 200);
+        const body = stripPlainText(String(r.caption_body ?? ''), 200) || legacyBody;
+        bySlot[sl] = {
+          video_url: String(r.video_url ?? ''),
+          client_name: stripPlainText(String(r.client_name ?? ''), 64),
+          caption_body: body,
+          hashtag_1: stripPlainText(String(r.hashtag_1 ?? ''), 40),
+          hashtag_2: stripPlainText(String(r.hashtag_2 ?? ''), 40),
+          caption_text: body,
+        };
+      }
+    }
+    return defaultOurWorksSlots().map((item) => ({
+      slot: item.slot,
+      video_url: bySlot[item.slot]?.video_url ?? '',
+      client_name: bySlot[item.slot]?.client_name ?? '',
+      caption_body: bySlot[item.slot]?.caption_body ?? '',
+      hashtag_1: bySlot[item.slot]?.hashtag_1 ?? '',
+      hashtag_2: bySlot[item.slot]?.hashtag_2 ?? '',
+      caption_text: bySlot[item.slot]?.caption_body ?? '',
+    }));
+  } catch {
+    return defaultOurWorksSlots();
+  }
+}
+
+async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void> {
+  applyJsonCors(res, 'GET, POST, OPTIONS', 'Content-Type, Authorization');
+  if (handleOptions(req, res, 'GET, POST, OPTIONS')) return;
+
+  if (req.method === 'GET') {
+    try {
+      res.json({ slots: await loadOurWorksGalleryPayload() });
+    } catch {
+      res.json({ slots: defaultOurWorksSlots() });
+    }
+    return;
+  }
+
+  if (req.method === 'POST') {
+    if (!requireAdminSession(req, res)) return;
+
+    const urls: Record<number, string> = {};
+    const clients: Record<number, string> = {};
+    const bodies: Record<number, string> = {};
+    const hashtags1: Record<number, string> = {};
+    const hashtags2: Record<number, string> = {};
+
+    for (let slot = 1; slot <= 5; slot++) {
+      const body = req.body as Record<string, string>;
+      const keyUrl = `video_url_${slot}`;
+      const keyClient = `client_name_${slot}`;
+      const keyBody = `caption_body_${slot}`;
+      const keyTag1 = `hashtag_1_${slot}`;
+      const keyTag2 = `hashtag_2_${slot}`;
+      let incoming = sanitizeVideoUrl(String(body[keyUrl] ?? ''));
+      const clientRaw = stripPlainText(String(body[keyClient] ?? ''), 64);
+      const bodyRaw = stripPlainText(String(body[keyBody] ?? ''), 200);
+      const tag1Raw = stripPlainText(String(body[keyTag1] ?? ''), 40);
+      const tag2Raw = stripPlainText(String(body[keyTag2] ?? ''), 40);
+
+      clients[slot] = clientRaw;
+      bodies[slot] = bodyRaw;
+      hashtags1[slot] = tag1Raw;
+      hashtags2[slot] = tag2Raw;
+
+      const file = (req.files as Express.Multer.File[] | undefined)?.find(
+        (f) => f.fieldname === `video_file_${slot}`
+      );
+      if (file && file.size > 0) {
+        if (file.size > 120 * 1024 * 1024) {
+          res.status(400).json({ error: 'Video too large (max 120MB).' });
+          return;
+        }
+        const mime = await detectMime(file.buffer);
+        const allowed: Record<string, string> = {
+          'video/mp4': 'mp4',
+          'video/webm': 'webm',
+          'video/quicktime': 'mov',
+        };
+        if (!mime || !allowed[mime]) {
+          res.status(400).json({ error: 'Allowed video types: MP4, WEBM, MOV.' });
+          return;
+        }
+        const filename = `slot${slot}-${randomSuffix()}.${allowed[mime]}`;
+        incoming = await writeMediaFile('our-works-gallery', filename, file.buffer, mime);
+      }
+      urls[slot] = incoming;
+    }
+
+    try {
+      await pool.query('BEGIN');
+      for (let slot = 1; slot <= 5; slot++) {
+        await pool.query(
+          `INSERT INTO our_works_gallery_slots
+             (slot, video_url, client_name, caption_body, hashtag_1, hashtag_2, caption_text)
+           VALUES ($1, $2, $3, $4, $5, $6, $4)
+           ON CONFLICT (slot) DO UPDATE SET
+             video_url = EXCLUDED.video_url,
+             client_name = EXCLUDED.client_name,
+             caption_body = EXCLUDED.caption_body,
+             hashtag_1 = EXCLUDED.hashtag_1,
+             hashtag_2 = EXCLUDED.hashtag_2,
+             caption_text = EXCLUDED.caption_body,
+             updated_at = NOW()`,
+          [
+            slot,
+            urls[slot] ?? '',
+            clients[slot] ?? '',
+            bodies[slot] ?? '',
+            hashtags1[slot] ?? '',
+            hashtags2[slot] ?? '',
+          ]
+        );
+      }
+      await pool.query('COMMIT');
+      res.json({ ok: true });
+    } catch {
+      await pool.query('ROLLBACK').catch(() => {});
+      res.status(500).json({ error: 'Could not save gallery. Run sql/our_works_gallery.sql on your database.' });
+    }
     return;
   }
 

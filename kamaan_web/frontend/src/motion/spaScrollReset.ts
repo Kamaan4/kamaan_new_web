@@ -1,4 +1,33 @@
-type WindowWithST = Window & { ScrollTrigger?: { getAll?: () => Array<{ kill: () => void }>; clearScrollMemory?: (mode?: string) => void } };
+type ScrollTriggerLike = {
+  getAll?: () => Array<{ kill: () => void }>;
+  clearScrollMemory?: (mode?: string) => void;
+  scrollerProxy?: (target: Element, vars: Record<string, unknown>) => void;
+};
+
+type WindowWithST = Window & { ScrollTrigger?: ScrollTriggerLike };
+
+/** Restore native window scroll after Lenis scrollerProxy (SPA route changes). */
+export function resetNativeScrollProxy(): void {
+  const ST = (window as WindowWithST).ScrollTrigger;
+  if (!ST?.scrollerProxy) return;
+
+  ST.scrollerProxy(document.documentElement, {
+    scrollTop(value?: number) {
+      if (arguments.length) {
+        window.scrollTo(0, value!);
+      }
+      return window.scrollY ?? document.documentElement.scrollTop ?? 0;
+    },
+    getBoundingClientRect() {
+      return {
+        top: 0,
+        left: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+    },
+  });
+}
 
 /**
  * Clears GSAP / Lenis / body chrome that can survive a route change and leave the next screen
@@ -16,6 +45,7 @@ export function purgeSpaScrollSurface(): void {
     if (ST) {
       ST.getAll?.().forEach((st) => st.kill());
       ST.clearScrollMemory?.('manual');
+      resetNativeScrollProxy();
     }
   } catch {
     /* ignore — ScrollTrigger not yet loaded on this session */

@@ -60,6 +60,23 @@ export type FooterTheme = {
   text_color?: string;
 };
 
+export type OurWorksGallerySlot = {
+  slot: number;
+  video_url?: string;
+  /** Bold client line above the body copy */
+  client_name?: string;
+  /** 2–3 lines of body copy (character-limited in admin) */
+  caption_body?: string;
+  hashtag_1?: string;
+  hashtag_2?: string;
+  /** @deprecated use caption_body */
+  caption_text?: string;
+};
+
+export type OurWorksGalleryPayload = {
+  slots?: OurWorksGallerySlot[];
+};
+
 export type WorksProject = {
   slug: string;
   title: string;

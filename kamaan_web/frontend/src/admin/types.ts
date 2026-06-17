@@ -152,6 +152,7 @@ export const ADMIN_TABS = [
   { id: 'services', label: 'Services', path: '/admin/services' },
   { id: 'confessions', label: 'Client confessions', path: '/admin/confessions' },
   { id: 'founders', label: 'Trust by founders', path: '/admin/founders' },
+  { id: 'our-works-gallery', label: 'Our works gallery', path: '/admin/our-works-gallery' },
   { id: 'team-intro', label: 'Team intro', path: '/admin/team-intro' },
   { id: 'team-page', label: 'Team page', path: '/admin/team-page' },
 ] as const;
