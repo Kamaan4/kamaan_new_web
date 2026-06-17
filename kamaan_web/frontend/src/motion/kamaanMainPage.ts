@@ -676,58 +676,33 @@ export function initKamaanMainPage(): () => void {
   window.addEventListener('load', onLoadNavHeight);
   ScrollTrigger.addEventListener('refreshInit', onScrollTriggerRefreshInit);
 
-  /**
-   * Desktop: Lenis smooth wheel scroll.
-   * Touch / coarse pointer: native scroll only — Lenis + GSAP pins desync on fast flick
-   * (scroll video, wearable, see-more), which freezes layout or leaves pin spacers wrong.
-   */
-  const useNativeTouchScroll =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(hover: none), (pointer: coarse)').matches;
-
+  /** Lenis smooth scroll + ScrollTrigger scrollerProxy (all viewports; touch uses native momentum via syncTouch default). */
   let lenisInstance = null;
-  let nativeScrollForSt = null;
+  lenisInstance = new Lenis({
+    duration: 1.15,
+    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+    smoothWheel: true,
+    wheelMultiplier: 1,
+  });
 
-  if (!useNativeTouchScroll) {
-    lenisInstance = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      wheelMultiplier: 1,
-    });
+  registerLenisControl(
+    () => lenisInstance?.stop(),
+    () => lenisInstance?.start(),
+  );
 
-    registerLenisControl(
-      () => lenisInstance?.stop(),
-      () => lenisInstance?.start(),
-    );
+  lenisInstance.on('scroll', (e) => {
+    const v = e && typeof e.velocity === 'number' ? e.velocity : 0;
+    document.documentElement.classList.toggle('lenis-scrolling', Math.abs(v) > 0.02);
+  });
 
-    lenisInstance.on('scroll', (e) => {
-      const v = e && typeof e.velocity === 'number' ? e.velocity : 0;
-      document.documentElement.classList.toggle('lenis-scrolling', Math.abs(v) > 0.02);
-    });
-
-    lenisInstance.on('scroll', ScrollTrigger.update);
-    document.documentElement.classList.add('lenis');
-  } else {
-    registerLenisControl(() => {}, () => {});
-    nativeScrollForSt = () => ScrollTrigger.update();
-    window.addEventListener('scroll', nativeScrollForSt, { passive: true });
-    ScrollTrigger.normalizeScroll(true);
-    document.documentElement.setAttribute('data-native-touch-scroll', '');
-  }
+  lenisInstance.on('scroll', ScrollTrigger.update);
 
   ScrollTrigger.scrollerProxy(document.documentElement, {
     scrollTop(value) {
-      if (lenisInstance) {
-        if (arguments.length) {
-          lenisInstance.scrollTo(value, { immediate: true });
-        }
-        return lenisInstance.scroll;
-      }
       if (arguments.length) {
-        window.scrollTo(0, value);
+        lenisInstance.scrollTo(value, { immediate: true });
       }
-      return window.scrollY;
+      return lenisInstance.scroll;
     },
   });
 
@@ -736,17 +711,18 @@ export function initKamaanMainPage(): () => void {
   });
 
   const bindAppScroll = (fn) => {
-    if (lenisInstance) lenisInstance.on('scroll', fn);
-    else window.addEventListener('scroll', fn, { passive: true });
+    lenisInstance.on('scroll', fn);
   };
 
-  const getAppScrollY = () => (lenisInstance ? lenisInstance.scroll : window.scrollY);
+  const getAppScrollY = () => lenisInstance.scroll;
 
   /** Must be removed on dispose — otherwise React re-runs init and GSAP keeps calling raf on a destroyed Lenis. */
   const lenisGsapTick = (time) => {
     if (lenisInstance) lenisInstance.raf(time * 1000);
   };
-  if (lenisInstance) gsap.ticker.add(lenisGsapTick);
+  gsap.ticker.add(lenisGsapTick);
+
+  document.documentElement.classList.add('lenis');
 
   const landingPageBg = setupLandingPageBackground();
   disposeLandingPageBg = landingPageBg.dispose;
@@ -2669,11 +2645,14 @@ export function initKamaanMainPage(): () => void {
         const wasDocked = inner.classList.contains('is-wearable-mobile-layout');
         inner.classList.toggle('is-wearable-mobile-layout', docked);
         if (docked && !wasDocked) {
+          copyRoot?.classList.remove('is-wearable-intro');
           gsap.set(copyRoot, {
             left: pad(),
             top: wearableDockCopyTop(),
+            right: 'auto',
             xPercent: 0,
             yPercent: 0,
+            margin: 0,
             clearProps: 'transform',
           });
           gsap.set(mainEl, {
@@ -2727,12 +2706,20 @@ export function initKamaanMainPage(): () => void {
         scale: isWearableMobile() ? 1 : 0.82,
         y: isWearableMobile() ? 0 : 48,
       });
-      gsap.set(copyRoot, {
-        left: '50%',
-        top: isWearableMobile() ? wearableIntroCenterTop() : '46%',
-        xPercent: -50,
-        yPercent: -50,
-      });
+      if (isWearableMobile()) {
+        copyRoot.classList.add('is-wearable-intro');
+        gsap.set(copyRoot, {
+          clearProps: 'left,top,right,bottom,xPercent,yPercent,transform,margin',
+        });
+      } else {
+        copyRoot.classList.remove('is-wearable-intro');
+        gsap.set(copyRoot, {
+          left: '50%',
+          top: '46%',
+          xPercent: -50,
+          yPercent: -50,
+        });
+      }
 
       const { w: introW, h: introH } = wearableIntroWindowSize();
       gsap.set(mainEl, {
@@ -2818,6 +2805,9 @@ export function initKamaanMainPage(): () => void {
             });
           },
           onUpdate(self) {
+            if (isWearableMobile()) {
+              copyRoot.classList.toggle('is-wearable-intro', self.progress < galleryPeekTimelineStart());
+            }
             copyRoot.classList.toggle('is-docked', self.progress >= wearableDockProgress());
             syncWearableMobileLayout(self.progress);
             wearableSection.style.setProperty('--wearable-progress', String(self.progress.toFixed(4)));
@@ -2831,13 +2821,20 @@ export function initKamaanMainPage(): () => void {
             setGsapFullscreenNavHidden('wearableScene', false);
             mainEl?.classList.remove('is-window-at-full', 'is-slide-full');
             copyRoot?.classList.remove('is-docked');
-            gsap.set(copyRoot, {
-              left: '50%',
-              top: isWearableMobile() ? wearableIntroCenterTop() : '46%',
-              xPercent: -50,
-              yPercent: -50,
-              clearProps: 'transform',
-            });
+            if (isWearableMobile()) {
+              copyRoot?.classList.add('is-wearable-intro');
+              gsap.set(copyRoot, {
+                clearProps: 'left,top,right,bottom,xPercent,yPercent,transform,margin',
+              });
+            } else {
+              gsap.set(copyRoot, {
+                left: '50%',
+                top: '46%',
+                xPercent: -50,
+                yPercent: -50,
+                clearProps: 'transform',
+              });
+            }
             gsap.set(copyMotion, {
               scale: isWearableMobile() ? 1 : 0.82,
               y: isWearableMobile() ? 0 : 48,
@@ -2882,11 +2879,14 @@ export function initKamaanMainPage(): () => void {
         copyRoot,
         {
           left: () => pad(),
+          right: 'auto',
           top: () => wearableDockCopyTop(),
           xPercent: 0,
           yPercent: 0,
+          margin: 0,
+          clearProps: 'transform',
           duration: 0.22,
-          ease: 'power2.inOut'
+          ease: 'power2.inOut',
         },
         'dock'
       );
@@ -3267,16 +3267,7 @@ export function initKamaanMainPage(): () => void {
       document.documentElement.removeAttribute('data-landing-page');
       document.documentElement.removeAttribute('data-landing-bg-dark');
       try {
-        if (lenisInstance) gsap.ticker.remove(lenisGsapTick);
-      } catch {
-        /* ignore */
-      }
-      try {
-        if (nativeScrollForSt) {
-          window.removeEventListener('scroll', nativeScrollForSt);
-          nativeScrollForSt = null;
-        }
-        ScrollTrigger.normalizeScroll(false);
+        gsap.ticker.remove(lenisGsapTick);
       } catch {
         /* ignore */
       }
@@ -3297,7 +3288,6 @@ export function initKamaanMainPage(): () => void {
     } finally {
       document.body.classList.remove('is-gsap-fullscreen-active');
       document.documentElement.classList.remove('lenis', 'lenis-scrolling');
-      document.documentElement.removeAttribute('data-native-touch-scroll');
     }
   };
 }
