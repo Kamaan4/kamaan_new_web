@@ -768,7 +768,7 @@ async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void
         await pool.query(
           `INSERT INTO our_works_gallery_slots
              (slot, video_url, client_name, caption_body, hashtag_1, hashtag_2, caption_text)
-           VALUES ($1, $2, $3, $4, $5, $6, $4)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            ON CONFLICT (slot) DO UPDATE SET
              video_url = EXCLUDED.video_url,
              client_name = EXCLUDED.client_name,
@@ -784,6 +784,7 @@ async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void
             bodies[slot] ?? '',
             hashtags1[slot] ?? '',
             hashtags2[slot] ?? '',
+            bodies[slot] ?? '',
           ]
         );
       }
