@@ -28,7 +28,13 @@ async function adminForm<T>(path: string, form: FormData, method = 'POST'): Prom
   if (!res.ok) {
     const msg =
       typeof data === 'object' && data !== null && 'error' in data
-        ? String((data as { error: unknown }).error)
+        ? String((data as { error: unknown }).error) +
+          (typeof data === 'object' &&
+          data !== null &&
+          'detail' in data &&
+          (data as { detail: unknown }).detail
+            ? ` (${String((data as { detail: unknown }).detail)})`
+            : '')
         : res.statusText;
     throw new ApiError(msg || 'Request failed', res.status, data);
   }

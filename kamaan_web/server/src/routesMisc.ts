@@ -8,6 +8,7 @@ import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession, requireAdminSessionOrBearer } from './auth.js';
 import { detectMime, randomSuffix, writeMediaFile } from './uploads.js';
 import { deleteAdminMedia, uploadAdminMedia, uploadTeamImage } from './supabaseStorage.js';
+import { ensureOurWorksGallerySchema } from './schemaEnsure.js';
 
 const uploadMem = multer({
   storage: multer.memoryStorage(),
@@ -646,6 +647,7 @@ function stripPlainText(raw: string, maxLen: number): string {
 
 async function loadOurWorksGalleryPayload() {
   try {
+    await ensureOurWorksGallerySchema();
     const { rows } = await pool.query(
       `SELECT slot, video_url,
               COALESCE(client_name, '') AS client_name,
@@ -760,6 +762,7 @@ async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void
     }
 
     try {
+      await ensureOurWorksGallerySchema();
       await pool.query('BEGIN');
       for (let slot = 1; slot <= 5; slot++) {
         await pool.query(
@@ -789,8 +792,10 @@ async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void
     } catch (e) {
       console.error('[kamaan] our-works-gallery save failed:', e);
       await pool.query('ROLLBACK').catch(() => {});
+      const detail = e instanceof Error ? e.message : String(e);
       res.status(500).json({
-        error: 'Could not save gallery. Run sql/our_works_gallery.sql on your database.',
+        error: 'Could not save gallery.',
+        detail,
       });
     }
     return;
