@@ -2412,6 +2412,14 @@ export function initKamaanMainPage(): () => void {
 
       const galleryScrollXForFirstCentered = () => galleryScrollXForSlideCenter(0) ?? 0;
 
+      /** Mobile: strip starts off-screen right so slides peek in during the dock tween. */
+      const galleryScrollXPeekFromRight = () => {
+        const centered = galleryScrollXForFirstCentered();
+        if (!isWearableMobile()) return centered;
+        const w = galleryWrap.clientWidth || window.innerWidth;
+        return centered + Math.max(w * 0.58, 140);
+      };
+
       const galleryScrollXForLastCentered = () => {
         const items = galleryMove.querySelectorAll('.wearable-gallery-item');
         const n = items.length;
@@ -2420,8 +2428,10 @@ export function initKamaanMainPage(): () => void {
       };
 
       /** Gallery scroll runs after the docked window finishes resizing (see timeline `dock` label). */
-      const galleryScrollTimelineStart = () => 0.58 + 0.26;
-      const galleryScrollTimelineDuration = () => 0.78;
+      const galleryScrollTimelineStart = () => (isWearableMobile() ? 0.58 + 0.22 : 0.58 + 0.26);
+      const galleryScrollTimelineDuration = () => (isWearableMobile() ? 0.86 : 0.78);
+      const galleryPeekTimelineStart = () => 0.58;
+      const galleryPeekTimelineEnd = () => 0.58 + 0.26;
 
       /**
        * Map ScrollTrigger progress (0–1 over the full pin) to gallery strip progress (0–1).
@@ -2458,6 +2468,25 @@ export function initKamaanMainPage(): () => void {
       const syncGalleryStripScroll = (sceneProgress) => {
         if (!ensureGalleryStripLayout()) return;
         const { startX, endX } = readGalleryScrollEndpoints();
+        const total = tl.duration();
+        const currentTime = sceneProgress * total;
+
+        if (isWearableMobile()) {
+          const peekStart = galleryPeekTimelineStart();
+          const peekEnd = galleryPeekTimelineEnd();
+          if (currentTime < peekStart) {
+            gsap.set(galleryMove, { x: galleryScrollXPeekFromRight() });
+            return;
+          }
+          if (currentTime < peekEnd) {
+            const peekT = (currentTime - peekStart) / Math.max(0.001, peekEnd - peekStart);
+            gsap.set(galleryMove, {
+              x: gsap.utils.interpolate(galleryScrollXPeekFromRight(), startX, peekT),
+            });
+            return;
+          }
+        }
+
         const t = galleryScrollProgressFromScene(sceneProgress);
         gsap.set(galleryMove, { x: gsap.utils.interpolate(startX, endX, t) });
       };
@@ -2630,20 +2659,28 @@ export function initKamaanMainPage(): () => void {
       const wearableIntroCenterTop = () => (isWearableMobile() ? '50%' : '54%');
       const wearableDockCopyTop = () =>
         isWearableMobile() ? 'clamp(12px, 2.5vh, 28px)' : 'clamp(18px, 4vh, 56px)';
-      const wearableDockCopyScale = () => (isWearableMobile() ? 1 : 0.52);
-      const wearableDockProgress = () => (isWearableMobile() ? 0.578 : 0.52);
+      const wearableDockCopyScale = () => (isWearableMobile() ? 0.58 : 0.52);
+      const wearableDockProgress = () => (isWearableMobile() ? 0.72 : 0.52);
+      const wearableMobileGridProgress = () => galleryPeekTimelineEnd();
 
       const syncWearableMobileLayout = (progress) => {
         if (!isWearableMobile() || !(inner instanceof HTMLElement)) return;
-        const docked = progress >= wearableDockProgress();
+        const docked = progress >= wearableMobileGridProgress();
         const wasDocked = inner.classList.contains('is-wearable-mobile-layout');
         inner.classList.toggle('is-wearable-mobile-layout', docked);
         if (docked && !wasDocked) {
+          gsap.set(copyRoot, {
+            left: pad(),
+            top: wearableDockCopyTop(),
+            xPercent: 0,
+            yPercent: 0,
+            clearProps: 'transform',
+          });
           gsap.set(mainEl, {
             clearProps:
               'top,left,right,bottom,xPercent,yPercent,width,height,scale,transform',
             scale: 1,
-            position: 'relative'
+            position: 'relative',
           });
           invalidateGalleryLayout();
           layoutGallerySlides();
@@ -2655,9 +2692,6 @@ export function initKamaanMainPage(): () => void {
       };
 
       const revealWearableGalleryWhenReady = (attempt = 0) => {
-        if (isWearableMobile()) {
-          syncWearableMobileLayout(wearableDockProgress());
-        }
         invalidateGalleryLayout();
         layoutGallerySlides();
         if (!ensureGalleryStripLayout()) {
@@ -2673,7 +2707,7 @@ export function initKamaanMainPage(): () => void {
         updateGallerySlideFocus();
       };
 
-      const lineText = (wearableSection.getAttribute('data-wearable-line') || 'Our work').trim();
+      const lineText = (wearableSection.getAttribute('data-wearable-line') || 'Our works').trim();
       const subtitleText = (wearableSection.getAttribute('data-wearable-subtitle') || "it's wearable").trim();
       if (subtitle && !subtitle.hasAttribute('data-react-wearable-subtitle')) {
         subtitle.textContent = subtitleText;
@@ -2689,15 +2723,15 @@ export function initKamaanMainPage(): () => void {
 
       gsap.set(charInners, { y: '1.08em', opacity: 0 });
       gsap.set(copyMotion, {
-        transformOrigin: isWearableMobile() ? 'left top' : '12% 100%',
+        transformOrigin: isWearableMobile() ? '50% 50%' : '12% 100%',
         scale: isWearableMobile() ? 1 : 0.82,
-        y: isWearableMobile() ? 0 : 48
+        y: isWearableMobile() ? 0 : 48,
       });
       gsap.set(copyRoot, {
-        left: isWearableMobile() ? pad() : '50%',
-        top: isWearableMobile() ? 'clamp(14px, 3vh, 32px)' : '46%',
-        xPercent: isWearableMobile() ? 0 : -50,
-        yPercent: isWearableMobile() ? 0 : -50
+        left: '50%',
+        top: isWearableMobile() ? wearableIntroCenterTop() : '46%',
+        xPercent: -50,
+        yPercent: -50,
       });
 
       const { w: introW, h: introH } = wearableIntroWindowSize();
@@ -2796,6 +2830,20 @@ export function initKamaanMainPage(): () => void {
             setWearablePinStacking(true);
             setGsapFullscreenNavHidden('wearableScene', false);
             mainEl?.classList.remove('is-window-at-full', 'is-slide-full');
+            copyRoot?.classList.remove('is-docked');
+            gsap.set(copyRoot, {
+              left: '50%',
+              top: isWearableMobile() ? wearableIntroCenterTop() : '46%',
+              xPercent: -50,
+              yPercent: -50,
+              clearProps: 'transform',
+            });
+            gsap.set(copyMotion, {
+              scale: isWearableMobile() ? 1 : 0.82,
+              y: isWearableMobile() ? 0 : 48,
+              transformOrigin: isWearableMobile() ? '50% 50%' : '12% 100%',
+              clearProps: 'transform',
+            });
             gsap.set(inner, { autoAlpha: 1, clearProps: 'visibility' });
             applyWearableIntroWindow();
             invalidateGalleryLayout();
@@ -2823,8 +2871,8 @@ export function initKamaanMainPage(): () => void {
       if (subtitle) {
         tl.to(subtitle, { opacity: 1, duration: 0.08, ease: 'power1.out' }, 0.28);
       }
-      tl.to(mainEl, { opacity: 1, duration: 0.1 }, 0.32);
       if (!isWearableMobile()) {
+        tl.to(mainEl, { opacity: 1, duration: 0.1 }, 0.32);
         tl.to(mainEl, { scale: 0.92, duration: 0.16, ease: 'power2.out' }, 0.36);
         tl.to(mainEl, { scale: 1, duration: 0.14, ease: 'power2.inOut' }, 0.5);
       }
@@ -2857,9 +2905,16 @@ export function initKamaanMainPage(): () => void {
         mainEl,
         isWearableMobile()
           ? {
+              opacity: 1,
+              left: () => pad(),
+              top: () => wearableMainDockTop(),
+              xPercent: 0,
+              yPercent: 0,
+              width: () => `calc(100% - 2 * ${pad()})`,
+              height: () => wearableMainDockHeight(),
               scale: 1,
               duration: 0.26,
-              ease: 'power2.inOut'
+              ease: 'power2.inOut',
             }
           : {
               left: () => pad(),
@@ -2870,14 +2925,19 @@ export function initKamaanMainPage(): () => void {
               height: () => wearableMainDockHeight(),
               scale: 1,
               duration: 0.26,
-              ease: 'power2.inOut'
+              ease: 'power2.inOut',
             },
         'dock'
       );
-      /* Layout first, then fade in (scrub-friendly opacity tween). */
-      tl.call(revealWearableGalleryWhenReady, null, 'dock+=0.26');
-      tl.to(galleryWrap, { opacity: 1, duration: 0.08 }, 'dock+=0.26');
-      tl.addLabel('gallerySlideStart', 'dock+=0.26');
+      if (isWearableMobile()) {
+        tl.call(revealWearableGalleryWhenReady, null, 'dock');
+        tl.to(galleryWrap, { opacity: 1, duration: 0.22 }, 'dock');
+        tl.addLabel('gallerySlideStart', 'dock+=0.22');
+      } else {
+        tl.call(revealWearableGalleryWhenReady, null, 'dock+=0.26');
+        tl.to(galleryWrap, { opacity: 1, duration: 0.08 }, 'dock+=0.26');
+        tl.addLabel('gallerySlideStart', 'dock+=0.26');
+      }
       tl.to({}, { duration: galleryScrollTimelineDuration() }, 'gallerySlideStart');
       tl.addLabel('gallerySlideComplete', '>');
       tl.to({}, { duration: 0.28 });

@@ -201,7 +201,7 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
   return out.slice(0, ORBIT_CARD_COUNT);
 }
 
-const DEFAULT_WEARABLE_LINE = 'Our work';
+const DEFAULT_WEARABLE_LINE = 'Our works';
 
 type TeamIntroSettings = {
   eyebrow?: string;
@@ -483,7 +483,12 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="wearable" className="wearable-scroll-section" aria-label="Wearable gallery showcase">
+      <section
+        id="wearable"
+        className="wearable-scroll-section"
+        data-wearable-line={DEFAULT_WEARABLE_LINE}
+        aria-label="Wearable gallery showcase"
+      >
         <div className="section__inner">
           <div id="wearable-copy">
             <div id="wearable-copy-motion">

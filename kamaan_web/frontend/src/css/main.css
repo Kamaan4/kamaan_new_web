@@ -1305,9 +1305,14 @@ html[data-landing-bg-dark] #wearable-main.is-slide-full .wearable-gallery-item.i
     min-height: 100dvh;
   }
 
-  #wearable-copy {
-    left: max(var(--wearable-pad), env(safe-area-inset-left, 0px));
-    top: max(clamp(12px, 2.5vh, 24px), env(safe-area-inset-top, 0px));
+  #wearable-copy:not(.is-docked) {
+    text-align: center;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--wearable-pad));
+  }
+
+  #wearable-copy.is-docked {
+    text-align: left;
   }
 
   #wearable-main {
@@ -5227,9 +5232,7 @@ a.services-v2-field-btn {
     --see-more-we-solve-gap: clamp(16px, 3vh, 32px);
   }
 
-  #wearable-copy {
-    left: max(8px, env(safe-area-inset-left));
-    right: auto;
+  #wearable-copy:not(.is-docked) {
     max-width: min(calc(100vw - var(--wearable-pad) * 2), calc(100% - 8px));
   }
 
