@@ -12,13 +12,15 @@ import {
 
 const SLOT_COUNT = 5;
 
+type SlotState = { url: string; label: string; file: File | null };
+
 export function TrustedFoundersPage() {
   const queryClient = useQueryClient();
   const [data, setData] = useState<TrustedFoundersData>({});
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState({ main_title: '', stat_line: '' });
-  const [slots, setSlots] = useState<{ url: string; file: File | null }[]>(
-    Array.from({ length: SLOT_COUNT }, () => ({ url: '', file: null })),
+  const [slots, setSlots] = useState<SlotState[]>(
+    Array.from({ length: SLOT_COUNT }, () => ({ url: '', label: '', file: null })),
   );
 
   const load = () => {
@@ -35,7 +37,11 @@ export function TrustedFoundersPage() {
         setSlots(
           Array.from({ length: SLOT_COUNT }, (_, i) => {
             const slot = videos.find((v) => Number(v.slot) === i + 1);
-            return { url: slot?.video_url || '', file: null };
+            return {
+              url: slot?.video_url || '',
+              label: slot?.label || '',
+              file: null,
+            };
           }),
         );
       })
@@ -69,6 +75,7 @@ export function TrustedFoundersPage() {
     slots.forEach((slot, i) => {
       const n = i + 1;
       fd.append(`video_url_${n}`, slot.url);
+      fd.append(`label_${n}`, slot.label);
       if (slot.file) fd.append(`video_file_${n}`, slot.file);
     });
     try {
@@ -87,7 +94,7 @@ export function TrustedFoundersPage() {
     <>
       <AdminPageHeader
         title="Trust by founders"
-        hint="Homepage fan layout — slot 3 is the center card. Upload MP4/WEBM/MOV; files are stored in Supabase (kamaan-media/trusted-founders/). Changes appear on the homepage after save."
+        hint="Homepage fan — slot 3 is center when all five are filled. Upload MP4/WEBM/MOV; optional label shows on the card and in the video lightbox. Empty slots are hidden on the site."
       />
       <AdminCard title="Section text">
         <form onSubmit={(e) => void saveSettings(e)}>
@@ -118,6 +125,7 @@ export function TrustedFoundersPage() {
               <thead>
                 <tr>
                   <th>Slot</th>
+                  <th>Label (optional)</th>
                   <th>Video URL</th>
                   <th>Replace with file</th>
                 </tr>
@@ -128,7 +136,21 @@ export function TrustedFoundersPage() {
                     <td>{i + 1}</td>
                     <td>
                       <input
+                        value={slot.label}
+                        placeholder="e.g. Jane Doe, CEO"
+                        onChange={(e) =>
+                          setSlots((prev) => {
+                            const next = [...prev];
+                            next[i] = { ...next[i], label: e.target.value };
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
                         value={slot.url}
+                        placeholder="Leave empty to hide this slot"
                         onChange={(e) =>
                           setSlots((prev) => {
                             const next = [...prev];

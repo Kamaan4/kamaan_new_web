@@ -461,7 +461,7 @@ function defaultTrustedSettings() {
 }
 
 function defaultTrustedVideos() {
-  return Array.from({ length: 5 }, (_, i) => ({ slot: i + 1, video_url: '' }));
+  return Array.from({ length: 5 }, (_, i) => ({ slot: i + 1, video_url: '', label: '' }));
 }
 
 async function loadTrustedPayload() {
@@ -477,17 +477,32 @@ async function loadTrustedPayload() {
     /* use defaults */
   }
   try {
-    const vr = await pool.query(`SELECT slot, video_url FROM trusted_founders_video_slots ORDER BY slot ASC`);
-    const bySlot: Record<number, string> = {};
+    let vr;
+    try {
+      vr = await pool.query(
+        `SELECT slot, video_url, COALESCE(label, '') AS label FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
+      );
+    } catch {
+      vr = await pool.query(
+        `SELECT slot, video_url FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
+      );
+    }
+    const bySlot: Record<number, { video_url: string; label: string }> = {};
     for (const r of vr.rows) {
       const sl = Number(r.slot);
-      if (sl >= 1 && sl <= 5) bySlot[sl] = String(r.video_url ?? '');
+      if (sl >= 1 && sl <= 5) {
+        bySlot[sl] = {
+          video_url: String(r.video_url ?? ''),
+          label: String(r.label ?? '').trim(),
+        };
+      }
     }
     videos = defaultTrustedVideos().map((item) => ({
       slot: item.slot,
       video_url: Object.prototype.hasOwnProperty.call(bySlot, item.slot)
-        ? bySlot[item.slot]
+        ? bySlot[item.slot].video_url
         : item.video_url,
+      label: Object.prototype.hasOwnProperty.call(bySlot, item.slot) ? bySlot[item.slot].label : '',
     }));
   } catch {
     /* defaults */
@@ -546,9 +561,17 @@ async function trustedFoundersHandler(req: Request, res: Response): Promise<void
 
     if (action === 'save_videos') {
       const urls: Record<number, string> = {};
+      const labels: Record<number, string> = {};
       for (let slot = 1; slot <= 5; slot++) {
         const keyUrl = `video_url_${slot}`;
+        const keyLabel = `label_${slot}`;
         let incoming = sanitizeVideoUrl(String((req.body as Record<string, string>)[keyUrl] ?? ''));
+        const labelRaw = String((req.body as Record<string, string>)[keyLabel] ?? '').trim();
+        if (labelRaw.length > 200) {
+          res.status(400).json({ error: `Slot ${slot} label is too long (max 200 characters).` });
+          return;
+        }
+        labels[slot] = labelRaw;
         const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === `video_file_${slot}`);
         if (file && file.size > 0) {
           if (file.size > 120 * 1024 * 1024) {
@@ -568,19 +591,15 @@ async function trustedFoundersHandler(req: Request, res: Response): Promise<void
           const filename = `slot${slot}-${randomSuffix()}.${allowed[mime]}`;
           incoming = await writeMediaFile('trusted-founders', filename, file.buffer, mime);
         }
-        if (!incoming) {
-          res.status(400).json({ error: `Slot ${slot} needs a video URL or file upload.` });
-          return;
-        }
         urls[slot] = incoming;
       }
       try {
         await pool.query('BEGIN');
-        for (const [slot, url] of Object.entries(urls)) {
+        for (let slot = 1; slot <= 5; slot++) {
           await pool.query(
-            `INSERT INTO trusted_founders_video_slots (slot, video_url) VALUES ($1, $2)
-             ON CONFLICT (slot) DO UPDATE SET video_url = EXCLUDED.video_url`,
-            [Number(slot), url]
+            `INSERT INTO trusted_founders_video_slots (slot, video_url, label) VALUES ($1, $2, $3)
+             ON CONFLICT (slot) DO UPDATE SET video_url = EXCLUDED.video_url, label = EXCLUDED.label`,
+            [slot, urls[slot] ?? '', labels[slot] ?? '']
           );
         }
         await pool.query('COMMIT');

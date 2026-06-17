@@ -6,9 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
-import { TRUSTED_FOUNDER_SLOT_COUNT } from '@/lib/trustedFoundersConstants';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
 import { SiteCta } from '@/components/SiteCta';
+import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 
@@ -143,73 +143,6 @@ function resolvedSeeMoreLogoSlotOrder(): number[] {
     return seeMoreLogoOrderPairLeading(pool, SEE_MORE_LOGO_INDEX_DENTARIA, SEE_MORE_LOGO_INDEX_CREST);
   }
   return defaultSeeMoreLogoSlotOrder();
-}
-
-/**
- * Trust by Founders fan strip — videos loaded from /api/trusted-founders.php (admin CMS → Supabase bucket).
- */
-function TrustedFounderFanVideo({ src, title }: { src: string; title: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!video || !src) return;
-
-    const tryPlay = () => {
-      void video.play().catch(() => {
-        /* Autoplay policy or missing codec — keep controls-free look; hover/focus still shows the card */
-      });
-    };
-
-    const host = video.closest('.stacked-card.social-fan__card');
-    const io =
-      typeof IntersectionObserver !== 'undefined' && host
-        ? new IntersectionObserver(
-            (entries) => {
-              for (const e of entries) {
-                if (e.isIntersecting) tryPlay();
-              }
-            },
-            { threshold: 0.06, rootMargin: '0px 0px 12% 0px' }
-          )
-        : null;
-    if (host && io) io.observe(host);
-
-    const onVis = () => {
-      if (document.visibilityState === 'visible') tryPlay();
-    };
-
-    video.addEventListener('loadeddata', tryPlay);
-    video.addEventListener('canplay', tryPlay);
-    document.addEventListener('visibilitychange', onVis);
-    tryPlay();
-
-    return () => {
-      video.removeEventListener('loadeddata', tryPlay);
-      video.removeEventListener('canplay', tryPlay);
-      document.removeEventListener('visibilitychange', onVis);
-      io?.disconnect();
-    };
-  }, [src]);
-
-  if (!src) {
-    return <div className="stacked-card-video stacked-card-video--empty" aria-hidden="true" />;
-  }
-
-  return (
-    <video
-      ref={ref}
-      className="stacked-card-video"
-      muted
-      loop
-      playsInline
-      autoPlay
-      preload="metadata"
-      title={title}
-    >
-      <source src={src} type="video/mp4" />
-    </video>
-  );
 }
 
 type OrbitItem =
@@ -398,7 +331,6 @@ export function HomePage() {
   const orbitRef = useRef<HTMLDivElement>(null);
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
-  const [activeFounderSlot, setActiveFounderSlot] = useState<number | null>(null);
 
   const { data: worksProjects } = useQuery({
     queryKey: ['works-projects'],
@@ -410,20 +342,22 @@ export function HomePage() {
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
-  const trustedTitle =
-    trustedFounders?.settings?.main_title?.trim() || 'Trust by Founders';
-  const trustedStat = trustedFounders?.settings?.stat_line?.trim() || '+40 founders';
-  const trustedVideoSlots = useMemo(() => {
+  const trustedTitle = trustedFounders?.settings?.main_title?.trim() ?? '';
+  const trustedStat = trustedFounders?.settings?.stat_line?.trim() ?? '';
+  const trustedFounderVideos = useMemo(() => {
     const videos = trustedFounders?.videos ?? [];
-    return Array.from({ length: TRUSTED_FOUNDER_SLOT_COUNT }, (_, i) => {
-      const slotNum = i + 1;
-      const row = videos.find((v) => Number(v.slot) === slotNum);
-      const raw = String(row?.video_url ?? '').trim();
-      return {
-        slot: slotNum,
-        src: raw ? resolveMediaUrl(raw) : '',
-      };
-    });
+    return videos
+      .map((row) => {
+        const raw = String(row.video_url ?? '').trim();
+        if (!raw) return null;
+        return {
+          slot: Number(row.slot),
+          src: resolveMediaUrl(raw),
+          label: String(row.label ?? '').trim(),
+        };
+      })
+      .filter((row): row is { slot: number; src: string; label: string } => row !== null && row.slot >= 1)
+      .sort((a, b) => a.slot - b.slot);
   }, [trustedFounders]);
   const orbitItems = useMemo(() => buildOrbitItems(worksProjects), [worksProjects]);
   const orbitItemsKey = useMemo(() => orbitItems.map((i) => i.key).join('|'), [orbitItems]);
@@ -675,41 +609,7 @@ export function HomePage() {
       <div className="we-solve-trusted-band">
         <WeSolveSection />
 
-        <section className="trusted-section">
-          <div className="trusted-layout">
-            <div className="trusted-copy reveal">
-              <h2 className="trusted-title" id="trusted-founders-title">
-                {trustedTitle}
-              </h2>
-              <p className="trusted-stat">
-                <span className="founders-count" id="trusted-founders-stat">
-                  {trustedStat}
-                </span>
-              </p>
-            </div>
-            <div className="trusted-cards-wrap" aria-label="Founder stories">
-              <div className="stacked-cards social-fan" role="list" id="trusted-founders-fan">
-                {trustedVideoSlots.map(({ slot, src }) => (
-                  <div
-                    key={`trusted-founder-${slot}`}
-                    className={`stacked-card social-fan__card${activeFounderSlot === slot ? ' is-active' : ''}`}
-                    role="listitem"
-                    tabIndex={0}
-                    onClick={() => setActiveFounderSlot((prev) => (prev === slot ? null : slot))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setActiveFounderSlot((prev) => (prev === slot ? null : slot));
-                      }
-                    }}
-                  >
-                    <TrustedFounderFanVideo src={src} title={`Founder story ${slot}`} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+        <TrustedFoundersSection title={trustedTitle} stat={trustedStat} videos={trustedFounderVideos} />
       </div>
 
       <section

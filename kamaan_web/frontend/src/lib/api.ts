@@ -71,7 +71,7 @@ export type WorksProject = {
 
 export type TrustedFoundersPayload = {
   settings?: { main_title?: string; stat_line?: string };
-  videos?: { slot: number; video_url?: string }[];
+  videos?: { slot: number; video_url?: string; label?: string }[];
 };
 
 export type BlogPostRow = {

@@ -2162,47 +2162,13 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   outline: none;
 }
 
-/* Bottom-anchored fan: 5 cards — slot 3 is center */
-.stacked-card.social-fan__card:nth-child(1) {
-  --fan-x: -200px;
-  --fan-y: clamp(12px, 1.8vw, 20px);
-  --fan-r: -7deg;
-  z-index: 1;
-}
-
-.stacked-card.social-fan__card:nth-child(2) {
-  --fan-x: -100px;
-  --fan-y: clamp(6px, 1vw, 12px);
-  --fan-r: -3deg;
-  z-index: 2;
-}
-
-.stacked-card.social-fan__card:nth-child(3) {
-  --fan-x: 0px;
-  --fan-y: 0px;
-  --fan-r: 0deg;
-  z-index: 7;
-}
-
-.stacked-card.social-fan__card:nth-child(4) {
-  --fan-x: 100px;
-  --fan-y: clamp(6px, 1vw, 12px);
-  --fan-r: 3deg;
-  z-index: 2;
-}
-
-.stacked-card.social-fan__card:nth-child(5) {
-  --fan-x: 200px;
-  --fan-y: clamp(12px, 1.8vw, 20px);
-  --fan-r: 7deg;
-  z-index: 1;
-}
+/* Fan layout uses inline --fan-x / --fan-r from trustedFoundersFanLayout.ts (1–5 visible cards). */
 
 .stacked-card.social-fan__card:hover,
 .stacked-card.social-fan__card:focus-visible,
 .stacked-card.social-fan__card.is-active {
   z-index: 30;
-  transform: translateX(calc(-50% + var(--fan-x))) translateY(calc(var(--fan-y) - 42px)) rotate(0deg) scale(1.08);
+  transform: translateX(calc(-50% + var(--fan-x))) translateY(calc(var(--fan-y, 0px) - 42px)) rotate(0deg) scale(1.08);
   box-shadow:
     0 28px 52px rgba(0, 0, 0, 0.22),
     0 12px 24px rgba(0, 0, 0, 0.14);
@@ -2222,57 +2188,166 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   transform: scale(1.03);
 }
 
+.trusted-founder-card__play {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f5f0e8;
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.45), rgba(10, 10, 10, 0.08) 55%, transparent);
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+@media (hover: hover) {
+  .stacked-card.social-fan__card:not(.is-active) .trusted-founder-card__play {
+    opacity: 0.72;
+  }
+
+  .stacked-card.social-fan__card:hover .trusted-founder-card__play,
+  .stacked-card.social-fan__card:focus-visible .trusted-founder-card__play {
+    opacity: 0.35;
+  }
+}
+
+.trusted-founder-card__label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 14px 16px 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f5f0e8;
+  text-align: center;
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.72), transparent);
+  pointer-events: none;
+}
+
 /* Same treatment when the fan uses <img> instead of <video> (Trust by Founders). */
 .stacked-card.social-fan__card > img.stacked-card-video {
   user-select: none;
+}
+
+.trusted-cards-wrap.is-mobile-carousel {
+  overflow: visible;
+  padding-bottom: 32px;
+}
+
+.trusted-cards-wrap.is-mobile-carousel .stacked-cards.social-fan {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  min-height: clamp(288px, 78vw, 380px);
+  height: auto;
+  padding: 0 max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+}
+
+.trusted-cards-wrap.is-mobile-carousel .stacked-cards.social-fan::-webkit-scrollbar {
+  display: none;
+}
+
+.trusted-cards-wrap.is-mobile-carousel .stacked-card.social-fan__card {
+  position: relative;
+  left: auto;
+  flex: 0 0 min(78vw, 280px);
+  scroll-snap-align: center;
+  transform: none;
+}
+
+.trusted-cards-wrap.is-mobile-carousel .stacked-card.social-fan__card.is-active,
+.trusted-cards-wrap.is-mobile-carousel .stacked-card.social-fan__card:focus-visible {
+  transform: scale(1.03);
+}
+
+.trusted-founder-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.trusted-founder-lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: rgba(10, 10, 10, 0.82);
+  cursor: pointer;
+}
+
+.trusted-founder-lightbox__panel {
+  position: relative;
+  z-index: 1;
+  width: min(920px, 100%);
+  max-height: min(88vh, 900px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trusted-founder-lightbox__close {
+  position: absolute;
+  top: -44px;
+  right: 0;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(245, 240, 232, 0.14);
+  color: #f5f0e8;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.trusted-founder-lightbox__video {
+  width: 100%;
+  max-height: min(78vh, 820px);
+  border-radius: 16px;
+  background: #0a0a0a;
+  object-fit: contain;
+}
+
+.trusted-founder-lightbox__caption {
+  margin: 0;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f5f0e8;
 }
 
 @media (max-width: 720px) {
   .trusted-cards-wrap {
     max-width: 100%;
     min-height: 0;
-    padding: clamp(16px, 4vw, 28px) 10px 40px;
+    padding: clamp(16px, 4vw, 28px) 0 40px;
   }
 
-  .stacked-cards.social-fan {
+  .trusted-cards-wrap:not(.is-mobile-carousel) .stacked-cards.social-fan {
     min-height: clamp(288px, 78vw, 380px);
     height: clamp(288px, 78vw, 380px);
   }
 
-  .stacked-card.social-fan__card {
+  .trusted-cards-wrap:not(.is-mobile-carousel) .stacked-card.social-fan__card {
     width: 168px;
     height: clamp(268px, 70vw, 330px);
     border-radius: clamp(16px, 4vw, 22px);
-  }
-
-  .stacked-card.social-fan__card:nth-child(1) {
-    --fan-x: -120px;
-    --fan-y: 10px;
-    --fan-r: -6deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(2) {
-    --fan-x: -60px;
-    --fan-y: 5px;
-    --fan-r: -3deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(3) {
-    --fan-x: 0px;
-    --fan-y: 0px;
-    --fan-r: 0deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(4) {
-    --fan-x: 60px;
-    --fan-y: 5px;
-    --fan-r: 3deg;
-  }
-
-  .stacked-card.social-fan__card:nth-child(5) {
-    --fan-x: 120px;
-    --fan-y: 10px;
-    --fan-r: 6deg;
   }
 }
 
