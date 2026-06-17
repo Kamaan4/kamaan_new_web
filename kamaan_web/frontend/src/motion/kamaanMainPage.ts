@@ -676,38 +676,59 @@ export function initKamaanMainPage(): () => void {
   window.addEventListener('load', onLoadNavHeight);
   ScrollTrigger.addEventListener('refreshInit', onScrollTriggerRefreshInit);
 
-  /** Lenis smooth scroll — same family as Griflan-style sites (html.lenis) */
+  /**
+   * Desktop: Lenis smooth wheel scroll.
+   * Touch / coarse pointer: native scroll only — Lenis + GSAP pins desync on fast flick
+   * (scroll video, wearable, see-more), which freezes layout or leaves pin spacers wrong.
+   */
+  const useNativeTouchScroll =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: none), (pointer: coarse)').matches;
+
   let lenisInstance = null;
-  lenisInstance = new Lenis({
-    duration: 1.15,
-    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    smoothWheel: true,
-    wheelMultiplier: 1,
-    touchMultiplier: 1.15
-  });
+  let nativeScrollForSt = null;
 
-  registerLenisControl(
-    () => lenisInstance?.stop(),
-    () => lenisInstance?.start(),
-  );
+  if (!useNativeTouchScroll) {
+    lenisInstance = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      wheelMultiplier: 1,
+    });
 
-  lenisInstance.on('scroll', (e) => {
-    const v = e && typeof e.velocity === 'number' ? e.velocity : 0;
-    document.documentElement.classList.toggle('lenis-scrolling', Math.abs(v) > 0.02);
-  });
+    registerLenisControl(
+      () => lenisInstance?.stop(),
+      () => lenisInstance?.start(),
+    );
 
-  lenisInstance.on('scroll', ScrollTrigger.update);
+    lenisInstance.on('scroll', (e) => {
+      const v = e && typeof e.velocity === 'number' ? e.velocity : 0;
+      document.documentElement.classList.toggle('lenis-scrolling', Math.abs(v) > 0.02);
+    });
+
+    lenisInstance.on('scroll', ScrollTrigger.update);
+    document.documentElement.classList.add('lenis');
+  } else {
+    registerLenisControl(() => {}, () => {});
+    nativeScrollForSt = () => ScrollTrigger.update();
+    window.addEventListener('scroll', nativeScrollForSt, { passive: true });
+    ScrollTrigger.normalizeScroll(true);
+    document.documentElement.setAttribute('data-native-touch-scroll', '');
+  }
 
   ScrollTrigger.scrollerProxy(document.documentElement, {
     scrollTop(value) {
-      if (!lenisInstance) {
-        return arguments.length ? window.scrollTo(0, value) : window.scrollY;
+      if (lenisInstance) {
+        if (arguments.length) {
+          lenisInstance.scrollTo(value, { immediate: true });
+        }
+        return lenisInstance.scroll;
       }
       if (arguments.length) {
-        lenisInstance.scrollTo(value, { immediate: true });
+        window.scrollTo(0, value);
       }
-      return lenisInstance.scroll;
-    }
+      return window.scrollY;
+    },
   });
 
   ScrollTrigger.addEventListener('refresh', () => {
@@ -725,9 +746,7 @@ export function initKamaanMainPage(): () => void {
   const lenisGsapTick = (time) => {
     if (lenisInstance) lenisInstance.raf(time * 1000);
   };
-  gsap.ticker.add(lenisGsapTick);
-
-  document.documentElement.classList.add('lenis');
+  if (lenisInstance) gsap.ticker.add(lenisGsapTick);
 
   const landingPageBg = setupLandingPageBackground();
   disposeLandingPageBg = landingPageBg.dispose;
@@ -743,7 +762,7 @@ export function initKamaanMainPage(): () => void {
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-    lenisInstance.scrollTo(0, { immediate: true });
+    lenisInstance?.scrollTo(0, { immediate: true });
   } catch (e) {
     /* ignore */
   }
@@ -3188,7 +3207,16 @@ export function initKamaanMainPage(): () => void {
       document.documentElement.removeAttribute('data-landing-page');
       document.documentElement.removeAttribute('data-landing-bg-dark');
       try {
-        gsap.ticker.remove(lenisGsapTick);
+        if (lenisInstance) gsap.ticker.remove(lenisGsapTick);
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (nativeScrollForSt) {
+          window.removeEventListener('scroll', nativeScrollForSt);
+          nativeScrollForSt = null;
+        }
+        ScrollTrigger.normalizeScroll(false);
       } catch {
         /* ignore */
       }
@@ -3209,6 +3237,7 @@ export function initKamaanMainPage(): () => void {
     } finally {
       document.body.classList.remove('is-gsap-fullscreen-active');
       document.documentElement.classList.remove('lenis', 'lenis-scrolling');
+      document.documentElement.removeAttribute('data-native-touch-scroll');
     }
   };
 }
