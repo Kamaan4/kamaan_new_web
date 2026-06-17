@@ -54,7 +54,7 @@ function setLandingPageBackground(rgb) {
 
 /**
  * Homepage: one background on html/body via --landing-page-bg (sections stay transparent).
- * Cream (#f5f0e8) for hero, showreel, We solve, team intro; dark (#0d0c0b) for Our Work, See more, and CTA band;
+ * Cream (#f5f0e8) for hero, expertise entry, We solve, team intro; dark (#0d0c0b) for Our Work, See more, and CTA band;
  * smooth lerp between bands while scrolling (see landingBgTick).
  */
 function setupLandingPageBackground() {
@@ -72,7 +72,7 @@ function setupLandingPageBackground() {
 
   const viewportCover = (r, vh) => visibleHeightInViewport(r, vh) / Math.max(vh, 1);
 
-  /** 0 = cream, 1 = dark — as Our Work enters (from showreel below or See more above). */
+  /** 0 = cream, 1 = dark — as Our Work enters (from expertise below or See more above). */
   const getWearableDarkBlend = (vh) => {
     const wearable =
       document.querySelector('#wearable') || document.querySelector('.wearable-scroll-section');
@@ -229,9 +229,6 @@ function setupLandingPageBackground() {
 
   const isInUnifiedWorkBand = (vh) => {
     if (isWeSolvePageBgDominant(vh)) return false;
-
-    const scrollVideoSt = ScrollTrigger.getById('homeScrollVideo');
-    if (scrollVideoSt?.isActive) return false;
 
     const wearableSt = ScrollTrigger.getById('wearableScene');
     if (wearableSt?.isActive) return true;
@@ -441,12 +438,6 @@ function setupLandingPageBackground() {
 
   const measureTargetFromViewport = () => {
     const vh = window.innerHeight || 1;
-
-    const scrollVideoSt = ScrollTrigger.getById('homeScrollVideo');
-    if (scrollVideoSt?.isActive) {
-      targetRgb = CREAM.slice();
-      return;
-    }
 
     const ctaBlend = getCtaFooterPageBlend(vh);
 
@@ -1063,7 +1054,7 @@ export function initKamaanMainPage(): () => void {
   // --- Sidebar dots: five homepage anchors (We solve + Trust founders = one band) ---
   const sidebarAnchorSelectors = [
     '.hero',
-    '.scroll-video-section',
+    '#expertise',
     '#wearable',
     '.see-more-section',
     '.we-solve-trusted-band',
@@ -2100,119 +2091,6 @@ export function initKamaanMainPage(): () => void {
     updateActiveByCoverage();
     syncVisualGalleryScroll();
     syncRailProgress();
-  }
-
-  // --- Homepage: scroll video reveal (rebuilt clean implementation) ---
-  const scrollVideoSection = document.querySelector('.scroll-video-section');
-  const scrollVideoSticky = scrollVideoSection ? scrollVideoSection.querySelector('.scroll-video-sticky') : null;
-  const scrollVideoShell = scrollVideoSection ? scrollVideoSection.querySelector('.scroll-video-shell') : null;
-  const scrollVideoOverlay = scrollVideoSection ? scrollVideoSection.querySelector('.scroll-video-overlay') : null;
-  const scrollVideo = document.getElementById('scroll-video');
-
-  if (scrollVideoSection && scrollVideoSticky && scrollVideoShell && scrollVideo && gsap && ScrollTrigger) {
-    gsap.registerPlugin(ScrollTrigger);
-
-    scrollVideo.loop = true;
-    scrollVideo.muted = true;
-    scrollVideo.defaultMuted = true;
-    scrollVideo.playsInline = true;
-    scrollVideo.preload = 'auto';
-    scrollVideo.playbackRate = 1;
-    scrollVideo.load();
-    scrollVideo.pause();
-
-    const playVideo = () => {
-      const maybePromise = scrollVideo.play();
-      if (maybePromise && typeof maybePromise.then === 'function') maybePromise.catch(() => {});
-    };
-    const pauseVideo = () => {
-      scrollVideo.pause();
-    };
-
-    const getViewportHeight = () => window.visualViewport?.height ?? window.innerHeight;
-
-    const getFullscreenScale = () => {
-      const shellRect = scrollVideoShell.getBoundingClientRect();
-      if (!shellRect.width || !shellRect.height) return 1;
-      const targetW = window.innerWidth;
-      const targetH = getViewportHeight();
-      return Math.max(targetW / shellRect.width, targetH / shellRect.height);
-    };
-
-    const buildScrollVideoReveal = () => {
-      const existing = ScrollTrigger.getById('homeScrollVideo');
-      if (existing) existing.kill();
-      gsap.set(scrollVideoShell, { clearProps: 'all' });
-      if (scrollVideoOverlay) gsap.set(scrollVideoOverlay, { clearProps: 'all' });
-
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          id: 'homeScrollVideo',
-          trigger: scrollVideoSection,
-          start: 'top top',
-          end: '+=170%',
-          pin: scrollVideoSticky,
-          pinSpacing: true,
-          scrub: 0.9,
-          anticipatePin: 1,
-          fastScrollEnd: true,
-          invalidateOnRefresh: true,
-          onEnter: () => {
-            setGsapFullscreenNavHidden('scrollVideo', true);
-            playVideo();
-          },
-          onEnterBack: () => {
-            setGsapFullscreenNavHidden('scrollVideo', true);
-            playVideo();
-          },
-          onLeave: () => {
-            setGsapFullscreenNavHidden('scrollVideo', false);
-            pauseVideo();
-          },
-          onLeaveBack: () => {
-            setGsapFullscreenNavHidden('scrollVideo', false);
-            pauseVideo();
-          }
-        }
-      });
-
-      tl.fromTo(
-        scrollVideoShell,
-        { scale: 0.86, borderRadius: 24 },
-        { scale: () => getFullscreenScale(), borderRadius: 0, ease: 'none' },
-        0
-      );
-
-      if (scrollVideoOverlay) {
-        tl.to(scrollVideoOverlay, { autoAlpha: 0, ease: 'none' }, 0.2);
-      }
-
-      return tl;
-    };
-
-    let scrollVideoTimeline = buildScrollVideoReveal();
-
-    const rebuildScrollVideoReveal = () => {
-      if (scrollVideoTimeline) scrollVideoTimeline.kill();
-      scrollVideoTimeline = buildScrollVideoReveal();
-      ScrollTrigger.refresh();
-    };
-
-    window.addEventListener('resize', rebuildScrollVideoReveal);
-    window.addEventListener('load', rebuildScrollVideoReveal);
-    scrollVideo.addEventListener('loadedmetadata', rebuildScrollVideoReveal, { once: true });
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        pauseVideo();
-      } else if (
-        scrollVideoTimeline &&
-        scrollVideoTimeline.scrollTrigger &&
-        scrollVideoTimeline.scrollTrigger.isActive
-      ) {
-        playVideo();
-      }
-    });
   }
 
   // --- Homepage: wearable pinned scene ---

@@ -7,6 +7,7 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { WEARABLE_GALLERY_IMAGES } from '@/motion/wearableGalleryImages';
+import { ExpertiseSection } from '@/components/ExpertiseSection';
 import { SiteCta } from '@/components/SiteCta';
 import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -420,7 +421,7 @@ export function HomePage() {
       </Helmet>
       <div className="sidebar" role="navigation" aria-label="Page sections">
         <button type="button" className="sidebar-dot active" aria-label="Hero section" />
-        <button type="button" className="sidebar-dot" aria-label="Showreel section" />
+        <button type="button" className="sidebar-dot" aria-label="Expertise section" />
         <button type="button" className="sidebar-dot" aria-label="Works section" />
         <button type="button" className="sidebar-dot" aria-label="Services section" />
         <button type="button" className="sidebar-dot" aria-label="Team section" />
@@ -470,18 +471,7 @@ export function HomePage() {
         </a>
       </section>
 
-      <section className="scroll-video-section">
-        <div className="scroll-video-sticky">
-          <div className="scroll-video-shell">
-            <video id="scroll-video" className="scroll-video-media" muted playsInline preload="metadata">
-              <source src="/media/showreel-120fps.mp4" type="video/mp4" />
-            </video>
-            <div className="scroll-video-overlay">
-              <p>120fps showreel</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <ExpertiseSection />
 
       <section
         id="wearable"

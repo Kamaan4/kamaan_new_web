@@ -173,7 +173,16 @@ async function teamIntroHandler(req: Request, res: Response): Promise<void> {
     try {
       res.json(await loadTeamPayload());
     } catch {
-      res.status(500).json({ error: 'Query failed. Import sql/team_intro.sql.' });
+      res.json({
+        settings: {
+          eyebrow: 'Built for Value',
+          headline_line_1: 'Over',
+          headline_line_2: 'Volume',
+          cta_label: 'Know more about us',
+          cta_href: '/team',
+        },
+        members: [],
+      });
     }
     return;
   }

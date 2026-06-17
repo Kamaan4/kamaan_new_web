@@ -411,37 +411,45 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
     if (includeUnpublished && !requireAdminSession(req, res)) return;
     const where = includeUnpublished ? 'TRUE' : 'is_published = 1';
 
-    if (slug) {
+    try {
+      if (slug) {
+        const { rows } = await pool.query(
+          `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, sort_order
+           FROM works_projects WHERE slug = $1 AND ${where} LIMIT 1`,
+          [slug]
+        );
+        if (!rows[0]) {
+          res.status(404).json({ error: 'Project not found.' });
+          return;
+        }
+        const row = rows[0] as Record<string, unknown>;
+        row.id = String(row.id);
+        row.is_published = Number(row.is_published);
+        row.sort_order = Number(row.sort_order);
+        row.blocks = await fetchBlocks(Number(row.id));
+        res.json(row);
+        return;
+      }
+
       const { rows } = await pool.query(
         `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, sort_order
-         FROM works_projects WHERE slug = $1 AND ${where} LIMIT 1`,
-        [slug]
+         FROM works_projects WHERE ${where} ORDER BY sort_order ASC, id ASC`
       );
-      if (!rows[0]) {
+      res.json(
+        rows.map((r) => ({
+          ...r,
+          id: String(r.id),
+          is_published: Number(r.is_published),
+          sort_order: Number(r.sort_order),
+        }))
+      );
+    } catch {
+      if (slug) {
         res.status(404).json({ error: 'Project not found.' });
         return;
       }
-      const row = rows[0] as Record<string, unknown>;
-      row.id = String(row.id);
-      row.is_published = Number(row.is_published);
-      row.sort_order = Number(row.sort_order);
-      row.blocks = await fetchBlocks(Number(row.id));
-      res.json(row);
-      return;
+      res.json([]);
     }
-
-    const { rows } = await pool.query(
-      `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, sort_order
-       FROM works_projects WHERE ${where} ORDER BY sort_order ASC, id ASC`
-    );
-    res.json(
-      rows.map((r) => ({
-        ...r,
-        id: String(r.id),
-        is_published: Number(r.is_published),
-        sort_order: Number(r.sort_order),
-      }))
-    );
     return;
   }
 
