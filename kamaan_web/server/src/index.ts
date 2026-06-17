@@ -7,6 +7,7 @@ import { installCaseStudyRoutes } from './routesCaseStudy.js';
 import { installContentRoutes } from './routesContent.js';
 import { installSiteSettingsRoutes } from './routesSiteSettings.js';
 import { installServicesRoutes } from './routesServices.js';
+import { runMigrationsOnStartup } from './ensureMigrations.js';
 const app = express();
 app.set('trust proxy', config.trustProxy);
 
@@ -57,6 +58,13 @@ app.use((_req, res) => {
 
 async function start(): Promise<void> {
   assertProductionSecrets();
+
+  try {
+    await runMigrationsOnStartup();
+  } catch (e) {
+    console.error('[kamaan] SQL migrations failed:', e);
+    process.exit(1);
+  }
 
   app.listen(config.port, config.listenHost, () => {
     const host = config.listenHost === '0.0.0.0' ? '0.0.0.0 (all interfaces)' : config.listenHost;

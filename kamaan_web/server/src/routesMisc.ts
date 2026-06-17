@@ -786,9 +786,12 @@ async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void
       }
       await pool.query('COMMIT');
       res.json({ ok: true });
-    } catch {
+    } catch (e) {
+      console.error('[kamaan] our-works-gallery save failed:', e);
       await pool.query('ROLLBACK').catch(() => {});
-      res.status(500).json({ error: 'Could not save gallery. Run sql/our_works_gallery.sql on your database.' });
+      res.status(500).json({
+        error: 'Could not save gallery. Run sql/our_works_gallery.sql on your database.',
+      });
     }
     return;
   }

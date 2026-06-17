@@ -1,9 +1,10 @@
 /**
  * Runs migrations/*.sql in order. Each file uses `-- @end` on its own line between statements.
  *
- * Run manually when schema changes — NOT on every deploy:
+ * Runs automatically on production server start (see ensureMigrations.ts).
+ * Run manually for local/dev DB:
  *   npm run migrate --prefix kamaan_web/server
- * Or paste a new migration into Supabase → SQL Editor and run it there.
+ * Or paste sql/*.sql into Supabase → SQL Editor.
  *
  * Seeds must use ON CONFLICT DO NOTHING (never DO UPDATE on CMS rows).
  */
