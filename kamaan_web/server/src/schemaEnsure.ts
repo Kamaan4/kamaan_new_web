@@ -22,3 +22,22 @@ export async function ensureOurWorksGallerySchema(): Promise<void> {
     ON CONFLICT (slot) DO NOTHING
   `);
 }
+
+const SERVICES_GALLERY_CATEGORIES = ['design', 'develop', 'market', 'manage'] as const;
+
+/** Idempotent — safe on every gallery read/write. */
+export async function ensureServicesGallerySchema(): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS services_gallery_tiles (
+      category VARCHAR(16) NOT NULL CHECK (category IN ('design', 'develop', 'market', 'manage')),
+      slot SMALLINT NOT NULL CHECK (slot BETWEEN 1 AND 6),
+      media_type VARCHAR(16) NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'gradient')),
+      image_url VARCHAR(1024) NOT NULL DEFAULT '',
+      alt_text VARCHAR(220) NOT NULL DEFAULT '',
+      gradient_css VARCHAR(512) NOT NULL DEFAULT '',
+      tile_size VARCHAR(8) NOT NULL DEFAULT 'sm' CHECK (tile_size IN ('lg', 'sm')),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (category, slot)
+    )
+  `);
+}

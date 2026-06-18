@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, type OurWorksGalleryPayload } from '@/lib/api';
+import { ApiError, apiFetch, type OurWorksGalleryPayload, type ServicesGalleryPayload } from '@/lib/api';
 import type {
   BlogArticle,
   CaseStudyAdmin,
@@ -235,6 +235,11 @@ export const confessionsApi = {
 export const ourWorksGalleryApi = {
   get: () => adminJson<OurWorksGalleryPayload>('/api/our-works-gallery.php'),
   save: (form: FormData) => adminForm('/api/our-works-gallery.php', form),
+};
+
+export const servicesGalleryApi = {
+  get: () => adminJson<ServicesGalleryPayload>('/api/services-gallery.php'),
+  save: (form: FormData) => adminForm('/api/services-gallery.php', form),
 };
 
 export const trustedFoundersApi = {

@@ -1,10 +1,23 @@
 import { Helmet } from 'react-helmet-async';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import servicesMainHtml from '@/markup/services-main.html?raw';
+import { ServicesGallerySection } from '@/components/ServicesGallerySection';
+import { DEFAULT_SERVICES_GALLERY_TILES, normalizeServicesGalleryTiles } from '@/data/servicesGalleryDefaults';
 import { renderConfessionsIntoMarquee } from '@/lib/confessionReviewsStore';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, type ServicesGalleryPayload } from '@/lib/api';
+
+const GALLERY_MARKER = '<!-- SERVICES_GALLERY_PLACEHOLDER -->';
+
+function splitServicesLandingHtml(html: string): { before: string; after: string } {
+  const idx = html.indexOf(GALLERY_MARKER);
+  if (idx === -1) return { before: html, after: '' };
+  return {
+    before: html.slice(0, idx),
+    after: html.slice(idx + GALLERY_MARKER.length),
+  };
+}
 
 export function ServicesPage() {
   usePurgeSpaScrollOnUnmount();
@@ -16,6 +29,18 @@ export function ServicesPage() {
     },
     placeholderData: servicesMainHtml,
   });
+
+  const { data: galleryData } = useQuery({
+    queryKey: ['services-gallery'],
+    queryFn: () => apiFetch<ServicesGalleryPayload>('/api/services-gallery.php'),
+    placeholderData: { tiles: DEFAULT_SERVICES_GALLERY_TILES },
+  });
+
+  const galleryTiles = useMemo(
+    () => normalizeServicesGalleryTiles(galleryData?.tiles),
+    [galleryData?.tiles],
+  );
+  const { before, after } = useMemo(() => splitServicesLandingHtml(landingHtml), [landingHtml]);
 
   useEffect(() => {
     document.body.classList.add('services-page-body');
@@ -41,7 +66,6 @@ export function ServicesPage() {
       });
     };
 
-    // After RootLayout purge + data-kamaan-route (layout effects run parent-last).
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(run);
     });
@@ -58,7 +82,9 @@ export function ServicesPage() {
       <Helmet>
         <title>Services · Kamaan | Brand, Web & Pitch Decks</title>
       </Helmet>
-      <div dangerouslySetInnerHTML={{ __html: landingHtml }} />
+      <div dangerouslySetInnerHTML={{ __html: before }} />
+      <ServicesGallerySection tiles={galleryTiles} />
+      <div dangerouslySetInnerHTML={{ __html: after }} />
     </>
   );
 }

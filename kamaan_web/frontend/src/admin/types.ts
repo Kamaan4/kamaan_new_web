@@ -150,6 +150,7 @@ export const ADMIN_TABS = [
   { id: 'blog', label: 'Blog posts', path: '/admin/blog' },
   { id: 'settings', label: 'Site settings', path: '/admin/settings' },
   { id: 'services', label: 'Services', path: '/admin/services' },
+  { id: 'services-gallery', label: 'Services gallery', path: '/admin/services-gallery' },
   { id: 'confessions', label: 'Client confessions', path: '/admin/confessions' },
   { id: 'founders', label: 'Trust by founders', path: '/admin/founders' },
   { id: 'our-works-gallery', label: 'Our works gallery', path: '/admin/our-works-gallery' },

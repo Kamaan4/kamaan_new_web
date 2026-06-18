@@ -77,6 +77,20 @@ export type OurWorksGalleryPayload = {
   slots?: OurWorksGallerySlot[];
 };
 
+export type ServicesGalleryTile = {
+  category: 'design' | 'develop' | 'market' | 'manage';
+  slot: number;
+  media_type?: 'image' | 'gradient';
+  image_url?: string;
+  alt_text?: string;
+  gradient_css?: string;
+  tile_size?: 'lg' | 'sm';
+};
+
+export type ServicesGalleryPayload = {
+  tiles?: ServicesGalleryTile[];
+};
+
 export type WorksProject = {
   slug: string;
   title: string;

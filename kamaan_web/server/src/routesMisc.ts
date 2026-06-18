@@ -8,7 +8,7 @@ import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession, requireAdminSessionOrBearer } from './auth.js';
 import { detectMime, randomSuffix, writeMediaFile } from './uploads.js';
 import { deleteAdminMedia, uploadAdminMedia, uploadTeamImage } from './supabaseStorage.js';
-import { ensureOurWorksGallerySchema } from './schemaEnsure.js';
+import { ensureOurWorksGallerySchema, ensureServicesGallerySchema } from './schemaEnsure.js';
 
 const uploadMem = multer({
   storage: multer.memoryStorage(),
@@ -38,6 +38,7 @@ export function installMiscRoutes(app: Express): void {
   app.all('/api/team-page.php', uploadMem.any(), teamPageHandler);
   app.all('/api/trusted-founders.php', uploadMem.any(), trustedFoundersHandler);
   app.all('/api/our-works-gallery.php', uploadMem.any(), ourWorksGalleryHandler);
+  app.all('/api/services-gallery.php', uploadMem.any(), servicesGalleryHandler);
   app.all('/api/confessions.php', express.json(), confessionsHandler);
   app.all('/api/admin-auth.php', express.json({ limit: '1mb' }), adminAuthHandler);
 }
@@ -798,6 +799,205 @@ async function ourWorksGalleryHandler(req: Request, res: Response): Promise<void
         error: 'Could not save gallery.',
         detail,
       });
+    }
+    return;
+  }
+
+  res.status(405).json({ error: 'Method not allowed.' });
+}
+
+const SERVICES_GALLERY_CATEGORIES = ['design', 'develop', 'market', 'manage'] as const;
+type ServicesGalleryCategory = (typeof SERVICES_GALLERY_CATEGORIES)[number];
+
+function defaultServicesGalleryTiles() {
+  const seeds: Array<{
+    category: ServicesGalleryCategory;
+    slot: number;
+    media_type: 'image' | 'gradient';
+    image_url: string;
+    alt_text: string;
+    gradient_css: string;
+    tile_size: 'lg' | 'sm';
+  }> = [
+    { category: 'design', slot: 1, media_type: 'image', image_url: '/media/d1%20(1).jpg', alt_text: 'Design work 1', gradient_css: '', tile_size: 'lg' },
+    { category: 'design', slot: 2, media_type: 'image', image_url: '/media/d1%20(2).jpg', alt_text: 'Design work 2', gradient_css: '', tile_size: 'sm' },
+    { category: 'design', slot: 3, media_type: 'image', image_url: '/media/d1%20(3).jpg', alt_text: 'Design work 3', gradient_css: '', tile_size: 'sm' },
+    { category: 'design', slot: 4, media_type: 'image', image_url: '/media/d1%20(4).jpg', alt_text: 'Design work 4', gradient_css: '', tile_size: 'lg' },
+    { category: 'design', slot: 5, media_type: 'image', image_url: '/media/d1%20(5).jpg', alt_text: 'Design work 5', gradient_css: '', tile_size: 'sm' },
+    { category: 'design', slot: 6, media_type: 'image', image_url: '/media/d1%20(6).jpg', alt_text: 'Design work 6', gradient_css: '', tile_size: 'sm' },
+    { category: 'develop', slot: 1, media_type: 'image', image_url: '/media/Kamaan%20Dev%20section-07.webp', alt_text: 'Development work, healthcare site', gradient_css: '', tile_size: 'lg' },
+    { category: 'develop', slot: 2, media_type: 'image', image_url: '/media/Kamaan%20Dev%20section-10%20(1).webp', alt_text: 'Development work, services layout', gradient_css: '', tile_size: 'sm' },
+    { category: 'develop', slot: 3, media_type: 'image', image_url: '/media/Maraya%20web%20kamaan-06%20(4).webp', alt_text: 'Development work, Maraya web', gradient_css: '', tile_size: 'sm' },
+    { category: 'develop', slot: 4, media_type: 'image', image_url: '/media/Kamaan%20Dev%20section-08.webp', alt_text: 'Development work, services hero', gradient_css: '', tile_size: 'lg' },
+    { category: 'develop', slot: 5, media_type: 'image', image_url: '/media/Kamaan%20Dev%20section-09%20(1).webp', alt_text: 'Development work, product showcase', gradient_css: '', tile_size: 'sm' },
+    { category: 'develop', slot: 6, media_type: 'image', image_url: '/media/Kamaan%20ihayat%20web-11%20(1).webp', alt_text: 'Development work, Ihayat web', gradient_css: '', tile_size: 'sm' },
+    { category: 'market', slot: 1, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #be123c 0%, #9f1239 100%)', tile_size: 'lg' },
+    { category: 'market', slot: 2, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)', tile_size: 'sm' },
+    { category: 'market', slot: 3, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #ca8a04 0%, #a16207 100%)', tile_size: 'sm' },
+    { category: 'market', slot: 4, media_type: 'image', image_url: 'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExMnlmNHQ0bWwxem5mM2VhM2dkOHBmcDJmM3lnc3A0YnYxNWhkMnlyeSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/26tn33aiTi1jkl6H6/giphy.gif', alt_text: 'Market campaign preview', gradient_css: '', tile_size: 'sm' },
+    { category: 'market', slot: 5, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #4c1d95 0%, #5b21b6 100%)', tile_size: 'lg' },
+    { category: 'market', slot: 6, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)', tile_size: 'sm' },
+    { category: 'manage', slot: 1, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)', tile_size: 'sm' },
+    { category: 'manage', slot: 2, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #475569 0%, #334155 100%)', tile_size: 'sm' },
+    { category: 'manage', slot: 3, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%)', tile_size: 'lg' },
+    { category: 'manage', slot: 4, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #78716c 0%, #57534e 100%)', tile_size: 'sm' },
+    { category: 'manage', slot: 5, media_type: 'image', image_url: 'https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExdTl0eWhwN2h6aWg2MXN4OHNnN2x3Y2VxN2UwOW5jMGlwNmpjZWx1eSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/3oKIPtjElfqwMOTbH2/giphy.gif', alt_text: 'Operations dashboard preview', gradient_css: '', tile_size: 'lg' },
+    { category: 'manage', slot: 6, media_type: 'gradient', image_url: '', alt_text: '', gradient_css: 'linear-gradient(135deg, #292524 0%, #44403c 100%)', tile_size: 'sm' },
+  ];
+  return seeds;
+}
+
+function sanitizeMediaUrl(raw: string, maxLen = 1024): string {
+  let u = raw.trim();
+  if (u === '' || /[\r\n\x00]/.test(u)) return '';
+  if (u.length > maxLen) return '';
+  if (/^javascript:/i.test(u)) return '';
+  return u;
+}
+
+function sanitizeGradientCss(raw: string): string {
+  const v = raw.trim().slice(0, 512);
+  if (!v) return '';
+  if (!/^linear-gradient\(/i.test(v)) return '';
+  if (/[;{}]/.test(v)) return '';
+  return v;
+}
+
+function parseServicesGalleryCategory(raw: string): ServicesGalleryCategory | null {
+  const c = raw.trim().toLowerCase();
+  return (SERVICES_GALLERY_CATEGORIES as readonly string[]).includes(c)
+    ? (c as ServicesGalleryCategory)
+    : null;
+}
+
+async function loadServicesGalleryPayload() {
+  try {
+    await ensureServicesGallerySchema();
+    const { rows } = await pool.query(
+      `SELECT category, slot, media_type, image_url, alt_text, gradient_css, tile_size
+       FROM services_gallery_tiles
+       ORDER BY category ASC, slot ASC`
+    );
+    const byKey: Record<string, ReturnType<typeof defaultServicesGalleryTiles>[number]> = {};
+    for (const r of rows) {
+      const category = parseServicesGalleryCategory(String(r.category ?? ''));
+      const slot = Number(r.slot);
+      if (!category || slot < 1 || slot > 6) continue;
+      byKey[`${category}:${slot}`] = {
+        category,
+        slot,
+        media_type: String(r.media_type) === 'gradient' ? 'gradient' : 'image',
+        image_url: sanitizeMediaUrl(String(r.image_url ?? '')),
+        alt_text: stripPlainText(String(r.alt_text ?? ''), 220),
+        gradient_css: sanitizeGradientCss(String(r.gradient_css ?? '')),
+        tile_size: String(r.tile_size) === 'lg' ? 'lg' : 'sm',
+      };
+    }
+    return defaultServicesGalleryTiles().map((item) => byKey[`${item.category}:${item.slot}`] ?? item);
+  } catch {
+    return defaultServicesGalleryTiles();
+  }
+}
+
+async function servicesGalleryHandler(req: Request, res: Response): Promise<void> {
+  applyJsonCors(res, 'GET, POST, OPTIONS', 'Content-Type, Authorization');
+  if (handleOptions(req, res, 'GET, POST, OPTIONS')) return;
+
+  if (req.method === 'GET') {
+    try {
+      res.json({ tiles: await loadServicesGalleryPayload() });
+    } catch {
+      res.json({ tiles: defaultServicesGalleryTiles() });
+    }
+    return;
+  }
+
+  if (req.method === 'POST') {
+    if (!requireAdminSession(req, res)) return;
+
+    const body = req.body as Record<string, string>;
+    const files = req.files as Express.Multer.File[] | undefined;
+    const rows: ReturnType<typeof defaultServicesGalleryTiles> = [];
+
+    for (const category of SERVICES_GALLERY_CATEGORIES) {
+      for (let slot = 1; slot <= 6; slot++) {
+        const prefix = `${category}_`;
+        const mediaTypeRaw = String(body[`${prefix}media_type_${slot}`] ?? 'image').trim();
+        const media_type = mediaTypeRaw === 'gradient' ? 'gradient' : 'image';
+        let image_url = sanitizeMediaUrl(String(body[`${prefix}image_url_${slot}`] ?? ''));
+        const alt_text = stripPlainText(String(body[`${prefix}alt_text_${slot}`] ?? ''), 220);
+        const gradient_css =
+          media_type === 'gradient'
+            ? sanitizeGradientCss(String(body[`${prefix}gradient_css_${slot}`] ?? ''))
+            : '';
+        const tile_size = String(body[`${prefix}tile_size_${slot}`] ?? 'sm') === 'lg' ? 'lg' : 'sm';
+
+        const file = files?.find((f) => f.fieldname === `${prefix}image_file_${slot}`);
+        if (file && file.size > 0) {
+          if (file.size > 12 * 1024 * 1024) {
+            res.status(400).json({ error: 'Image too large (max 12MB).' });
+            return;
+          }
+          const mime = await detectMime(file.buffer);
+          const allowed: Record<string, string> = {
+            'image/jpeg': 'jpg',
+            'image/png': 'png',
+            'image/webp': 'webp',
+            'image/gif': 'gif',
+          };
+          if (!mime || !allowed[mime]) {
+            res.status(400).json({ error: 'Allowed image types: JPG, PNG, WEBP, GIF.' });
+            return;
+          }
+          const filename = `${category}-slot${slot}-${randomSuffix()}.${allowed[mime]}`;
+          image_url = await writeMediaFile('services-gallery', filename, file.buffer, mime);
+        }
+
+        rows.push({
+          category,
+          slot,
+          media_type: media_type === 'gradient' && !image_url ? 'gradient' : 'image',
+          image_url: media_type === 'gradient' && !image_url ? '' : image_url,
+          alt_text,
+          gradient_css: media_type === 'gradient' ? gradient_css : '',
+          tile_size,
+        });
+      }
+    }
+
+    try {
+      await ensureServicesGallerySchema();
+      await pool.query('BEGIN');
+      for (const row of rows) {
+        await pool.query(
+          `INSERT INTO services_gallery_tiles
+             (category, slot, media_type, image_url, alt_text, gradient_css, tile_size)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (category, slot) DO UPDATE SET
+             media_type = EXCLUDED.media_type,
+             image_url = EXCLUDED.image_url,
+             alt_text = EXCLUDED.alt_text,
+             gradient_css = EXCLUDED.gradient_css,
+             tile_size = EXCLUDED.tile_size,
+             updated_at = NOW()`,
+          [
+            row.category,
+            row.slot,
+            row.media_type,
+            row.image_url,
+            row.alt_text,
+            row.gradient_css,
+            row.tile_size,
+          ]
+        );
+      }
+      await pool.query('COMMIT');
+      res.json({ ok: true });
+    } catch (e) {
+      console.error('[kamaan] services-gallery save failed:', e);
+      await pool.query('ROLLBACK').catch(() => {});
+      const detail = e instanceof Error ? e.message : String(e);
+      res.status(500).json({ error: 'Could not save services gallery.', detail });
     }
     return;
   }

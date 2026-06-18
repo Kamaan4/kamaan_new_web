@@ -227,6 +227,16 @@ export function initServicesPage(): () => void {
     window.addEventListener('resize', onResize);
     cleanups.push(() => window.removeEventListener('resize', onResize));
 
+    const refreshGalleryMetrics = () => {
+      syncVisualGalleryScroll();
+      syncRailProgress();
+    };
+
+    window.addEventListener('kamaan:services-rendered', refreshGalleryMetrics);
+    cleanups.push(() =>
+      window.removeEventListener('kamaan:services-rendered', refreshGalleryMetrics),
+    );
+
     updateActiveByCoverage();
     syncVisualGalleryScroll();
     syncRailProgress();

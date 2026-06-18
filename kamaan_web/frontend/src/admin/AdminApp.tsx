@@ -10,6 +10,7 @@ import { TeamIntroPage } from './pages/TeamIntroPage';
 import { TeamPageAdmin } from './pages/TeamPageAdmin';
 import { TrustedFoundersPage } from './pages/TrustedFoundersPage';
 import { OurWorksGalleryAdminPage } from './pages/OurWorksGalleryAdminPage';
+import { ServicesGalleryAdminPage } from './pages/ServicesGalleryAdminPage';
 import { WorksAdminPage } from './pages/WorksAdminPage';
 import './admin.css';
 
@@ -37,6 +38,7 @@ function AdminProtectedRoutes() {
         <Route path="blog" element={<BlogAdminPage />} />
         <Route path="settings" element={<SiteSettingsPage />} />
         <Route path="services" element={<ServicesAdminPage />} />
+        <Route path="services-gallery" element={<ServicesGalleryAdminPage />} />
         <Route path="confessions" element={<ReviewsAdminPage />} />
         <Route path="reviews" element={<Navigate to="/admin/confessions" replace />} />
         <Route path="founders" element={<TrustedFoundersPage />} />
