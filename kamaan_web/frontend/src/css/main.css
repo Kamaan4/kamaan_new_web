@@ -2448,7 +2448,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
 .trusted-cards-wrap {
   position: relative;
   width: 100%;
-  max-width: min(1240px, 100%);
+  max-width: min(1320px, 100%);
   margin: 0 auto;
   overflow: hidden;
   padding: clamp(20px, 3vw, 40px) clamp(24px, 4.5vw, 42px) clamp(48px, 6vw, 72px);
@@ -4422,12 +4422,16 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   font-size: 15px;
   line-height: 1.75;
   color: #d4ccc1;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .services-v2-copy p.services-v2-word-cloud {
   display: flex;
   flex-wrap: wrap;
   gap: 0.12em 0.26em;
+  justify-content: center;
 }
 
 .services-v2-word {
