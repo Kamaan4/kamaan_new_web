@@ -156,13 +156,6 @@ const port = resolveBillingPort();
 const host = "0.0.0.0";
 
 async function startServer() {
-  try {
-    runMigrationsOnStartup();
-  } catch (err) {
-    console.error("[billing] prisma migrate deploy failed:", err);
-    process.exit(1);
-  }
-
   app.listen(port, host, () => {
     console.log(`Server running on port ${port}`);
     const nets = os.networkInterfaces();
@@ -174,6 +167,13 @@ async function startServer() {
       }
     }
   });
+
+  try {
+    runMigrationsOnStartup();
+  } catch (err) {
+    console.error("[billing] prisma migrate deploy failed:", err);
+    process.exit(1);
+  }
 }
 
 startServer().catch((err) => {

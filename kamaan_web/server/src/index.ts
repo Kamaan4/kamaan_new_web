@@ -59,18 +59,18 @@ app.use((_req, res) => {
 async function start(): Promise<void> {
   assertProductionSecrets();
 
+  app.listen(config.port, config.listenHost, () => {
+    const host = config.listenHost === '0.0.0.0' ? '0.0.0.0 (all interfaces)' : config.listenHost;
+    console.info(`Kamaan API (PostgreSQL) on ${host} port ${config.port}`);
+    console.info(`Media root: ${config.mediaRoot}`);
+  });
+
   try {
     await runMigrationsOnStartup();
   } catch (e) {
     console.error('[kamaan] SQL migrations failed:', e);
     process.exit(1);
   }
-
-  app.listen(config.port, config.listenHost, () => {
-    const host = config.listenHost === '0.0.0.0' ? '0.0.0.0 (all interfaces)' : config.listenHost;
-    console.info(`Kamaan API (PostgreSQL) on ${host} port ${config.port}`);
-    console.info(`Media root: ${config.mediaRoot}`);
-  });
 }
 
 start().catch((e) => {
