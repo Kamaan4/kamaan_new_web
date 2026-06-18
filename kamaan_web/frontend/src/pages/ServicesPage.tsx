@@ -3,20 +3,20 @@ import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import servicesMainHtml from '@/markup/services-main.html?raw';
-import { ServicesGallerySection } from '@/components/ServicesGallerySection';
+import { ServicesGalleryPortal } from '@/components/ServicesGallerySection';
 import { DEFAULT_SERVICES_GALLERY_TILES, normalizeServicesGalleryTiles } from '@/data/servicesGalleryDefaults';
 import { renderConfessionsIntoMarquee } from '@/lib/confessionReviewsStore';
 import { apiFetch, type ServicesGalleryPayload } from '@/lib/api';
 
 const GALLERY_MARKER = '<!-- SERVICES_GALLERY_PLACEHOLDER -->';
+const GALLERY_MOUNT_HTML = '<div id="services-gallery-mount" class="services-v2-frame-visual"></div>';
 
-function splitServicesLandingHtml(html: string): { before: string; after: string } {
-  const idx = html.indexOf(GALLERY_MARKER);
-  if (idx === -1) return { before: html, after: '' };
-  return {
-    before: html.slice(0, idx),
-    after: html.slice(idx + GALLERY_MARKER.length),
-  };
+function injectGalleryMount(html: string): string {
+  if (html.includes('id="services-gallery-mount"')) return html;
+  if (html.includes(GALLERY_MARKER)) {
+    return html.replace(GALLERY_MARKER, GALLERY_MOUNT_HTML);
+  }
+  return html;
 }
 
 export function ServicesPage() {
@@ -40,7 +40,7 @@ export function ServicesPage() {
     () => normalizeServicesGalleryTiles(galleryData?.tiles),
     [galleryData?.tiles],
   );
-  const { before, after } = useMemo(() => splitServicesLandingHtml(landingHtml), [landingHtml]);
+  const pageHtml = useMemo(() => injectGalleryMount(landingHtml), [landingHtml]);
 
   useEffect(() => {
     document.body.classList.add('services-page-body');
@@ -50,7 +50,7 @@ export function ServicesPage() {
   useEffect(() => {
     const el = document.getElementById('client-confessions-marquee');
     if (el) renderConfessionsIntoMarquee(el as HTMLElement);
-  }, [landingHtml]);
+  }, [pageHtml]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,16 +75,15 @@ export function ServicesPage() {
       cancelAnimationFrame(frame);
       dispose?.();
     };
-  }, [landingHtml]);
+  }, [pageHtml]);
 
   return (
     <>
       <Helmet>
         <title>Services · Kamaan | Brand, Web & Pitch Decks</title>
       </Helmet>
-      <div dangerouslySetInnerHTML={{ __html: before }} />
-      <ServicesGallerySection tiles={galleryTiles} />
-      <div dangerouslySetInnerHTML={{ __html: after }} />
+      <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
+      <ServicesGalleryPortal tiles={galleryTiles} landingRevision={pageHtml} />
     </>
   );
 }

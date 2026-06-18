@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   SERVICES_GALLERY_CATEGORIES,
   normalizeServicesGalleryTiles,
@@ -7,6 +8,8 @@ import {
   type ServicesGalleryTile,
 } from '@/data/servicesGalleryDefaults';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
+
+const GALLERY_MOUNT_ID = 'services-gallery-mount';
 
 type ServicesGallerySectionProps = {
   tiles: ServicesGalleryTile[];
@@ -44,7 +47,7 @@ function ServicesGalleryTileView({ tile }: { tile: ServicesGalleryTile }) {
   return <div className={className} style={style} />;
 }
 
-export function ServicesGallerySection({ tiles }: ServicesGallerySectionProps) {
+function ServicesGalleryPanels({ tiles }: ServicesGallerySectionProps) {
   const items = normalizeServicesGalleryTiles(tiles);
 
   useEffect(() => {
@@ -52,7 +55,7 @@ export function ServicesGallerySection({ tiles }: ServicesGallerySectionProps) {
   }, [items]);
 
   return (
-    <div className="services-v2-frame-visual">
+    <>
       {SERVICES_GALLERY_CATEGORIES.map((category, index) => (
         <div
           key={category}
@@ -66,6 +69,38 @@ export function ServicesGallerySection({ tiles }: ServicesGallerySectionProps) {
           </div>
         </div>
       ))}
+    </>
+  );
+}
+
+type ServicesGalleryPortalProps = ServicesGallerySectionProps & {
+  /** Re-query mount node after landing HTML is injected. */
+  landingRevision: string;
+};
+
+export function ServicesGalleryPortal({ tiles, landingRevision }: ServicesGalleryPortalProps) {
+  const [mount, setMount] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let frame = 0;
+    const findMount = () => {
+      setMount(document.getElementById(GALLERY_MOUNT_ID));
+    };
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(findMount);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [landingRevision, tiles]);
+
+  if (!mount) return null;
+  return createPortal(<ServicesGalleryPanels tiles={tiles} />, mount);
+}
+
+/** @deprecated Use ServicesGalleryPortal — panels must live inside .services-v2-frame */
+export function ServicesGallerySection({ tiles }: ServicesGallerySectionProps) {
+  return (
+    <div className="services-v2-frame-visual">
+      <ServicesGalleryPanels tiles={tiles} />
     </div>
   );
 }
