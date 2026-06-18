@@ -27,6 +27,21 @@ export function ServicesPage() {
     if (el) renderConfessionsIntoMarquee(el as HTMLElement);
   }, [landingHtml]);
 
+  useEffect(() => {
+    let cancelled = false;
+    let dispose: (() => void) | null = null;
+
+    void import('@/motion/initServicesPage').then(({ initServicesPage }) => {
+      if (cancelled) return;
+      dispose = initServicesPage();
+    });
+
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, [landingHtml]);
+
   return (
     <>
       <Helmet>

@@ -30,6 +30,11 @@ html { scroll-behavior: smooth; overflow-x: clip; }
   overflow-x: clip;
 }
 
+/* Sticky services rails/frame need a non-clipping ancestor (overflow-x: clip breaks sticky). */
+html[data-kamaan-route^="/services"] #root {
+  overflow: visible;
+}
+
 html.lenis,
 html.lenis body {
   scroll-behavior: auto !important;

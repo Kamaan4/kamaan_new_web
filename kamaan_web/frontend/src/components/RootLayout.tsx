@@ -12,7 +12,7 @@ function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/admin')) return true;
   if (pathname.startsWith('/blog')) return true;
   if (pathname.startsWith('/white-label')) return true;
-  if (/^\/services\/[^/]+\/[^/]+$/.test(pathname)) return true;
+  if (pathname.startsWith('/services')) return true;
   return false;
 }
 
