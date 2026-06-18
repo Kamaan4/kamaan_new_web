@@ -1,13 +1,7 @@
 /**
  * /services landing — sticky rail, scroll-driven panels, confessions marquee.
- * Runs on its own Lenis instance (homepage kamaanMainPage is skipped on /services).
+ * Uses native window scroll so position:sticky works on desktop (Lenis breaks sticky).
  */
-import 'lenis/dist/lenis.css';
-import Lenis from 'lenis';
-import { gsap } from '@/motion/gsapSetup';
-import { registerLenisControl, unregisterLenisControl } from '@/motion/lenisControl';
-import { resetNativeScrollProxy } from '@/motion/spaScrollReset';
-
 const MOBILE_MQ = '(max-width: 700px)';
 
 function clamp(n: number, a: number, b: number): number {
@@ -15,6 +9,11 @@ function clamp(n: number, a: number, b: number): number {
 }
 
 let activeDispose: (() => void) | null = null;
+
+function scrollToElement(el: HTMLElement, offset = 0): void {
+  const y = el.getBoundingClientRect().top + window.scrollY - offset;
+  window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+}
 
 export function initServicesPage(): () => void {
   activeDispose?.();
@@ -30,30 +29,12 @@ export function initServicesPage(): () => void {
   const isMobile = () =>
     typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_MQ).matches;
 
-  const lenis = new Lenis({
-    duration: 1.12,
-    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    smoothWheel: true,
-    wheelMultiplier: 1,
-  });
-
-  registerLenisControl(
-    () => lenis.stop(),
-    () => lenis.start(),
-  );
-
-  document.documentElement.classList.add('lenis');
-
-  const lenisTick = (time: number) => {
-    lenis.raf(time * 1000);
-  };
-  gsap.ticker.add(lenisTick);
+  const cleanups: Array<() => void> = [];
 
   const bindScroll = (fn: () => void) => {
-    lenis.on('scroll', fn);
+    window.addEventListener('scroll', fn, { passive: true });
+    cleanups.push(() => window.removeEventListener('scroll', fn));
   };
-
-  const cleanups: Array<() => void> = [];
 
   if (serviceRails.length && servicePanels.length) {
     const railById = new Map(
@@ -129,15 +110,16 @@ export function initServicesPage(): () => void {
         activateRail(id);
         if (isMobile()) {
           const anchor = document.getElementById(`service-${id}`);
-          const navOffset = 84;
-          if (anchor) {
-            lenis.scrollTo(anchor, { offset: -navOffset, duration: 1.05 });
-          }
+          if (anchor) scrollToElement(anchor, 84);
           return;
         }
         const step = document.querySelector(`[data-service-step="${id}"]`);
         if (step instanceof HTMLElement) {
-          lenis.scrollTo(step, { offset: 0, duration: 1.1 });
+          const navInset = parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--site-nav-height'),
+          );
+          const railOffset = Number.isFinite(navInset) ? navInset + 118 : 118;
+          scrollToElement(step, railOffset);
         }
       };
       rail.addEventListener('click', onClick);
@@ -435,24 +417,12 @@ export function initServicesPage(): () => void {
 
   try {
     window.scrollTo(0, 0);
-    lenis.scrollTo(0, { immediate: true });
   } catch {
     /* ignore */
   }
 
-  requestAnimationFrame(() => lenis.resize());
-
   const dispose = () => {
     cleanups.forEach((fn) => fn());
-    gsap.ticker.remove(lenisTick);
-    try {
-      lenis.destroy();
-    } catch {
-      /* ignore */
-    }
-    unregisterLenisControl();
-    resetNativeScrollProxy();
-    document.documentElement.classList.remove('lenis', 'lenis-scrolling');
     if (activeDispose === dispose) activeDispose = null;
   };
 

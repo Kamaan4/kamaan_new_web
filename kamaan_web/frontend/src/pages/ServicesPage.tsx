@@ -30,14 +30,25 @@ export function ServicesPage() {
   useEffect(() => {
     let cancelled = false;
     let dispose: (() => void) | null = null;
+    let frame = 0;
 
-    void import('@/motion/initServicesPage').then(({ initServicesPage }) => {
+    const run = () => {
       if (cancelled) return;
-      dispose = initServicesPage();
+      void import('@/motion/initServicesPage').then(({ initServicesPage }) => {
+        if (cancelled) return;
+        dispose?.();
+        dispose = initServicesPage();
+      });
+    };
+
+    // After RootLayout purge + data-kamaan-route (layout effects run parent-last).
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(run);
     });
 
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
       dispose?.();
     };
   }, [landingHtml]);

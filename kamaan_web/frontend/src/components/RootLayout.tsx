@@ -22,11 +22,10 @@ export function RootLayout() {
   const disposeMainRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-kamaan-route', pathname);
     purgeSpaScrollSurface();
     disposeMainRef.current?.();
     disposeMainRef.current = null;
-
-    document.documentElement.setAttribute('data-kamaan-route', pathname);
 
     if (shouldSkipKamaanMain(pathname)) {
       return () => {
