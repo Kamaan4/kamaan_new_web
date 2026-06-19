@@ -44,7 +44,7 @@ export function AdminField({
     <label className="k-admin__field">
       <span>
         {label}
-        {hint ? <span className="k-admin__hint"> — {hint}</span> : null}
+        {hint ? <span className="k-admin__hint">: {hint}</span> : null}
       </span>
       {children}
     </label>

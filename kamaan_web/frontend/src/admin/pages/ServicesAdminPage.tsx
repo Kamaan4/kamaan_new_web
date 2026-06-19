@@ -134,7 +134,7 @@ export function ServicesAdminPage() {
     return (
       <>
         <AdminPageHeader
-          title="Services — landing page"
+          title="Services: landing page"
           hint="HTML for /services. Confessions marquee is managed under Client confessions."
         />
         <AdminActions>
@@ -280,7 +280,7 @@ export function ServicesAdminPage() {
   return (
     <>
       <AdminPageHeader
-        title="Services — offerings"
+        title="Services: offerings"
         hint="Catalog for /services/:category/:slug. Import defaults once, then edit here."
       />
       <AdminActions>

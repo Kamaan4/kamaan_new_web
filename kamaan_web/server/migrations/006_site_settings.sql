@@ -25,7 +25,7 @@ VALUES (
     "social_linkedin_url": "https://www.linkedin.com/company/kamaansolutions",
     "footer_contact_heading": "Interested but don''t know where to start?",
     "seo_site_title_suffix": "· Kamaan",
-    "seo_default_description": "The design partner for top-tier companies — strategy-led design, development, and marketing.",
+    "seo_default_description": "The design partner for top-tier companies, with strategy-led design, development, and marketing.",
     "seo_og_image_url": "",
     "home_hero_title": "The ©reative partner brands trust to scale",
     "home_hero_subcopy": "Strategy-led design, development, and marketing for brands that want to move fast without sacrificing craft.",

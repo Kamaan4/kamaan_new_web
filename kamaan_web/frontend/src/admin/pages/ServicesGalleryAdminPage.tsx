@@ -149,7 +149,7 @@ export function ServicesGalleryAdminPage() {
     <>
       <AdminPageHeader
         title="Services gallery"
-        hint="Four category columns on /services — six tiles each. Use image upload or a CSS linear-gradient for Market/Manage placeholders. Large vs small tiles match the desktop scroll grid."
+        hint="Four category columns on /services, six tiles each. Use image upload or a CSS linear-gradient for Market/Manage placeholders. Large vs small tiles match the desktop scroll grid."
       />
       <div className="k-admin__tabs" role="tablist" aria-label="Gallery category">
         {SERVICES_GALLERY_CATEGORIES.map((category) => (
@@ -167,7 +167,7 @@ export function ServicesGalleryAdminPage() {
       </div>
       <form onSubmit={(e) => void save(e)}>
         {slots.map((slot, i) => (
-          <AdminCard key={`${activeCategory}-${i}`} title={`${CATEGORY_LABELS[activeCategory]} — slot ${i + 1}`}>
+          <AdminCard key={`${activeCategory}-${i}`} title={`${CATEGORY_LABELS[activeCategory]}: slot ${i + 1}`}>
             <div className="k-admin__row">
               <AdminField label="Tile type">
                 <select

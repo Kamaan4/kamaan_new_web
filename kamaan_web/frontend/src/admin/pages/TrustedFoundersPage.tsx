@@ -94,7 +94,7 @@ export function TrustedFoundersPage() {
     <>
       <AdminPageHeader
         title="Trust by founders"
-        hint="Homepage fan — slot 3 is center when all five are filled. Upload MP4/WEBM/MOV; optional label shows on the card and in the video lightbox. Empty slots are hidden on the site."
+        hint="Homepage fan: slot 3 is center when all five are filled. Upload MP4/WEBM/MOV; optional label shows on the card and in the video lightbox. Empty slots are hidden on the site."
       />
       <AdminCard title="Section text">
         <form onSubmit={(e) => void saveSettings(e)}>

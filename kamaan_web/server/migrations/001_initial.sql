@@ -46,7 +46,7 @@ INSERT INTO agency_hero (id, headline_lines, subheadline, video_poster_url, vide
 VALUES (
   1,
   '["Shape brands people remember", "Ship experiences that convert", "Partner from strategy to launch"]'::jsonb,
-  'Strategy-led design and development for teams who care about growth — not just aesthetics.',
+  'Strategy-led design and development for teams who care about growth, not just aesthetics.',
   '',
   'media/buisnessmeeting.mp4',
   '',
@@ -236,7 +236,7 @@ INSERT INTO case_studies (
   client_name, client_country_code, location_label, timezone, book_call_url, is_published
 ) VALUES
 ('qonnect', 'Qonnect', 2025, 'Telecom', 'Feel the True 5G Freedom, Anywhere.', '#6d28d9', 'ba', 'Brand Appart', 'FR', 'Paris, France', 'Europe/Paris', '', 1),
-('helvetic-padel-series', 'Helvetic Padel Series', 2024, 'Sport', 'The premier padel league — built to compete at the top.', '#0f172a', 'hp', 'Kamaan Studio', 'CH', 'Zürich, Switzerland', 'Europe/Zurich', '', 1),
+('helvetic-padel-series', 'Helvetic Padel Series', 2024, 'Sport', 'The premier padel league, built to compete at the top.', '#0f172a', 'hp', 'Kamaan Studio', 'CH', 'Zürich, Switzerland', 'Europe/Zurich', '', 1),
 ('shaal', 'Shaal', 2024, 'E-commerce', 'Luxury craft, told through an editorial shopping experience.', '#78350f', 'sh', 'Shaal', 'PK', 'Lahore, Pakistan', 'Asia/Karachi', '', 1),
 ('ebbnflow', 'EbbnFlow', 2024, 'SaaS', 'Analytics that feel as fluid as the data they surface.', '#134e4a', 'ef', 'EbbnFlow Inc.', 'US', 'San Francisco, USA', 'America/Los_Angeles', '', 1),
 ('maraya-rituals', 'Maraya Rituals', 2024, 'Beauty', 'Ritual-led beauty, calm and confident at every touchpoint.', '#4c0519', 'mr', 'Maraya', 'AE', 'Dubai, UAE', 'Asia/Dubai', '', 1),
@@ -245,7 +245,7 @@ INSERT INTO case_studies (
 ('interior-moderna', 'Interior Moderna', 2024, 'Interior', 'Spatial branding for studios that sell vision, not just square metres.', '#292524', 'im', 'Interior Moderna', 'IT', 'Milan, Italy', 'Europe/Rome', '', 1),
 ('wasssl', 'Wasssl', 2023, 'Beverage', 'Launch energy for a drink brand ready to own the shelf.', '#14532d', 'ws', 'Wasssl', 'FR', 'Lyon, France', 'Europe/Paris', '', 1),
 ('ebbnflow-analytics', 'EbbnFlow Analytics', 2024, 'SaaS', 'Finance and AI signals, packaged for operators who decide fast.', '#0c4a6e', 'ea', 'EbbnFlow', 'US', 'New York, USA', 'America/New_York', '', 1),
-('northline-capital', 'Northline Capital', 2024, 'Finance', 'Capital with conviction — decks and narrative for serious investors.', '#171717', 'nc', 'Northline', 'CA', 'Toronto, Canada', 'America/Toronto', '', 1)
+('northline-capital', 'Northline Capital', 2024, 'Finance', 'Capital with conviction: decks and narrative for serious investors.', '#171717', 'nc', 'Northline', 'CA', 'Toronto, Canada', 'America/Toronto', '', 1)
 ON CONFLICT (slug) DO NOTHING;
 -- @end
 UPDATE case_studies SET

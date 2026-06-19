@@ -232,7 +232,7 @@ export function initCaseStudyPage(slug: string): () => void {
           '<img src="' +
           escapeHtml(urls[i]) +
           '" alt="' +
-          escapeHtml(title + ' — image ' + (i + 1)) +
+          escapeHtml(title + ', image ' + (i + 1)) +
           '" width="1200" height="740" loading="' +
           (i === 0 ? 'eager' : 'lazy') +
           '" decoding="async">' +

@@ -638,8 +638,8 @@ export function WorksAdminPage() {
                   setCaseStudy((c) => ({ ...c, is_published: e.target.value === '1' ? 1 : 0 }))
                 }
               >
-                <option value="1">Yes — visible at /case-study/:slug</option>
-                <option value="0">No — hidden from public</option>
+                <option value="1">Yes, visible at /case-study/:slug</option>
+                <option value="0">No, hidden from public</option>
               </select>
             </AdminField>
 

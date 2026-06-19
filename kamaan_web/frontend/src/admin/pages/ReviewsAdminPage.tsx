@@ -92,7 +92,7 @@ export function ReviewsAdminPage() {
               <input
                 value={form.cite}
                 onChange={(e) => setForm((f) => ({ ...f, cite: e.target.value }))}
-                placeholder="Alex Kim — VP Marketing, Acme"
+                placeholder="Alex Kim, VP Marketing, Acme"
                 required
               />
             </AdminField>

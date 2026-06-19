@@ -42,7 +42,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsPayload = {
   footer_contact_heading: "Interested but don't know where to start?",
   seo_site_title_suffix: '· Kamaan',
   seo_default_description:
-    'The design partner for top-tier companies — strategy-led design, development, and marketing.',
+    'The design partner for top-tier companies, with strategy-led design, development, and marketing.',
   seo_og_image_url: '',
   home_hero_title: 'The ©reative partner brands trust to scale',
   home_hero_subcopy:
