@@ -103,6 +103,7 @@ export function CaseStudyPage() {
 
   useEffect(() => {
     if (!slug) return;
+    document.documentElement.classList.add('case-study-lock');
     document.body.className = 'case-study-page case-study-page--case-ref';
 
     let cancelled = false;
@@ -128,6 +129,7 @@ export function CaseStudyPage() {
       cancelled = true;
       if (rippleTimer) window.clearTimeout(rippleTimer);
       cleanupCaseStudy();
+      document.documentElement.classList.remove('case-study-lock');
       document.body.className = '';
       try {
         const w = window as unknown as {

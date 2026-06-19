@@ -5,8 +5,6 @@
 .case-study-page.case-study-page--case-ref {
   margin: 0;
   min-height: 100vh;
-  overflow-x: clip;
-  overflow-y: visible;
   background:
     radial-gradient(circle at 14% 38%, rgba(126, 232, 211, 0.06), transparent 32%),
     radial-gradient(circle at 76% 72%, rgba(58, 88, 162, 0.09), transparent 30%),
@@ -85,18 +83,13 @@
   }
 }
 
-#case-study-root {
-  position: relative;
-  z-index: 1;
-}
-
 .cs-ref-shell {
   position: relative;
   z-index: 5;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  overflow: visible;
+  overflow: hidden;
   min-height: calc(100vh - var(--site-nav-height, 64px));
   --cs-shell-pad-x: clamp(16px, 3.6vw, 30px);
   padding: calc(var(--site-nav-height, 64px) + clamp(16px, 2vw, 24px)) var(--cs-shell-pad-x) clamp(18px, 2.4vw, 28px);
@@ -769,6 +762,15 @@
   min-height: clamp(240px, 34vh, 400px);
 }
 
+/* Case study: one image at a time — snap as you scroll horizontally. */
+.case-study-page .blog-spotlight__track {
+  scroll-snap-type: x mandatory;
+}
+
+.case-study-page .blog-spotlight-card.blog-spotlight-card--case {
+  scroll-snap-align: center;
+}
+
 /* Case study gallery: free horizontal flow (no snap fighting wheel momentum). */
 .case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow {
   scroll-snap-type: none;
@@ -801,47 +803,6 @@
 
 .cs-ref-scroll-cue[hidden] {
   display: none !important;
-}
-
-.cs-ref-scroll-gallery {
-  position: relative;
-  z-index: 4;
-  padding: clamp(48px, 8vh, 96px) var(--cs-shell-pad-x, 24px) clamp(64px, 10vh, 120px);
-  background: #0a0a0a;
-  color: #fff;
-}
-
-.cs-ref-scroll-gallery[hidden] {
-  display: none !important;
-}
-
-.cs-ref-scroll-gallery__inner {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(28px, 4vw, 48px);
-  max-width: min(1200px, 100%);
-  margin: 0 auto;
-}
-
-.cs-ref-scroll-gallery__item {
-  margin: 0;
-  border-radius: 6px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.cs-ref-scroll-gallery__item img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: cover;
-}
-
-.cs-ref-scroll-gallery__caption {
-  padding: 12px 16px 16px;
-  font-size: 0.92rem;
-  line-height: 1.5;
-  opacity: 0.82;
 }
 
 @media (max-width: 900px) {

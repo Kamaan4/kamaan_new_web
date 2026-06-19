@@ -2,7 +2,6 @@
  * Case study hero loader (injected markup + API).
  * Data: GET /api/case-study.php?slug=
  */
-import Lenis from 'lenis';
 import { setupSpotlightTrack } from './spotlightTrack';
 
 export function initCaseStudyPage(slug: string): () => void {
@@ -136,6 +135,11 @@ export function initCaseStudyPage(slug: string): () => void {
     }
 
     pushUrl(data.cover_url || '');
+
+    var gallery = collectGalleryItems(data);
+    for (var g = 0; g < gallery.length; g++) {
+      pushUrl(gallery[g].url);
+    }
     return urls;
   }
 
@@ -146,50 +150,6 @@ export function initCaseStudyPage(slug: string): () => void {
       h = Math.max(0, Math.round(nav.getBoundingClientRect().height)) || 64;
     }
     document.documentElement.style.setProperty('--site-nav-height', h + 'px');
-  }
-
-  function refreshPageScroll() {
-    syncSiteNavHeight();
-    if (lenis) {
-      lenis.resize();
-      window.requestAnimationFrame(function () {
-        lenis?.resize();
-      });
-    }
-  }
-
-  function applyScrollGallery(data) {
-    var section = document.getElementById('case-study-scroll-gallery');
-    var inner = document.getElementById('case-study-scroll-gallery-inner');
-    if (!section || !inner) return;
-
-    var gallery = collectGalleryItems(data);
-    if (!gallery.length) {
-      section.hidden = true;
-      inner.innerHTML = '';
-      refreshPageScroll();
-      return;
-    }
-
-    var title = (data.title || 'Project').replace(/</g, '').slice(0, 120);
-    section.hidden = false;
-    inner.innerHTML = gallery
-      .map(function (item, idx) {
-        return (
-          '<figure class="cs-ref-scroll-gallery__item">' +
-          '<img src="' +
-          escapeHtml(item.url) +
-          '" alt="' +
-          escapeHtml(title + ', gallery ' + (idx + 1)) +
-          '" loading="lazy" decoding="async">' +
-          (item.caption
-            ? '<figcaption class="cs-ref-scroll-gallery__caption">' + escapeHtml(item.caption) + '</figcaption>'
-            : '') +
-          '</figure>'
-        );
-      })
-      .join('');
-    refreshPageScroll();
   }
 
   /**
@@ -315,13 +275,11 @@ export function initCaseStudyPage(slug: string): () => void {
 
     setupSpotlightTrack(strip, prevBtn, nextBtn, {
       enableHoverAutoAdvance: false,
-      horizontalFlow: urls.length > 1,
-      passVerticalWheel: true,
+      horizontalFlow: false,
     });
 
     var scrollCue = document.getElementById('case-study-scroll-cue');
-    var galleryCount = collectGalleryItems(data).length;
-    if (scrollCue) scrollCue.hidden = galleryCount === 0;
+    if (scrollCue) scrollCue.hidden = urls.length <= 1;
 
     var copyAside = document.querySelector('.cs-ref-copy');
     bindCaseStudyCopyGalleryOverlap(strip, copyAside);
@@ -414,8 +372,6 @@ export function initCaseStudyPage(slug: string): () => void {
     kick.hidden = !k;
   }
 
-  var lenis: Lenis | null = null;
-  var lenisRafId = 0;
   var controller = new AbortController();
   var timeoutMs = 15000;
   var timeoutId = window.setTimeout(function () {
@@ -426,37 +382,6 @@ export function initCaseStudyPage(slug: string): () => void {
     window.clearTimeout(timeoutId);
   }
 
-  function stopLenis() {
-    if (lenisRafId) {
-      window.cancelAnimationFrame(lenisRafId);
-      lenisRafId = 0;
-    }
-    if (lenis) {
-      lenis.destroy();
-      lenis = null;
-    }
-    document.documentElement.classList.remove('lenis');
-  }
-
-  function startLenis() {
-    stopLenis();
-    lenis = new Lenis({
-      duration: 1.28,
-      easing: function (t) {
-        return Math.min(1, 1.001 - Math.pow(2, -10 * t));
-      },
-      smoothWheel: true,
-      wheelMultiplier: 0.92,
-      touchMultiplier: 1.06,
-    });
-    document.documentElement.classList.add('lenis');
-    function lenisRaf(t: number) {
-      lenis?.raf(t);
-      lenisRafId = window.requestAnimationFrame(lenisRaf);
-    }
-    lenisRafId = window.requestAnimationFrame(lenisRaf);
-  }
-
   function teardown() {
     clearApiTimeout();
     controller.abort();
@@ -464,7 +389,6 @@ export function initCaseStudyPage(slug: string): () => void {
       caseStudyOverlapTeardown();
       caseStudyOverlapTeardown = null;
     }
-    stopLenis();
   }
 
   if (!normalizedSlug) {
@@ -473,7 +397,7 @@ export function initCaseStudyPage(slug: string): () => void {
     return () => {};
   }
 
-  startLenis();
+  syncSiteNavHeight();
 
   var apiUrl = new URL('/api/case-study.php', window.location.origin);
   apiUrl.searchParams.set('slug', normalizedSlug);
@@ -523,8 +447,7 @@ export function initCaseStudyPage(slug: string): () => void {
       applyServices(data);
       resetHeroShellState();
       applyHeroImageStrip(data);
-      applyScrollGallery(data);
-      refreshPageScroll();
+      syncSiteNavHeight();
 
       document.title = (data.title || 'Case study') + ' - Kamaan';
     })
