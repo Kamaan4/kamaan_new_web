@@ -54,7 +54,6 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
     const ySwing = Math.min(isNarrow ? 12 : 18, Math.max(6, height * (isNarrow ? 0.03 : 0.04)));
     const ySafe = Math.max(0, height / 2 - cardHalf - ORBIT_EDGE_BUFFER);
     const yAmp = Math.min(ySwing, ySafe);
-    const orbitYOffset = isNarrow ? Math.min(56, height * 0.1) : 0;
     const scaleMin = isNarrow ? 0.58 : 0.74;
     const scaleRange = isNarrow ? 0.3 : 0.38;
 
@@ -65,7 +64,7 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
 
       const x = Math.cos(a) * rx;
       const z = Math.sin(a) * rz;
-      const y = Math.sin(a * 1.45) * yAmp + orbitYOffset;
+      const y = Math.sin(a * 1.45) * yAmp;
 
       const depth = (z + rz) / (2 * rz);
       const scale = scaleMin + depth * scaleRange;

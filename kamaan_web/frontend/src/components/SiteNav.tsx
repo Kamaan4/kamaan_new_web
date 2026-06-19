@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SiteLogoLink } from '@/components/SiteLogoLink';
-import { prefetchTeamPageData, prefetchWhiteLabelPage } from '@/lib/prefetchRoutes';
+import { prefetchTeamPageData, prefetchWhiteLabelPage, prefetchWorksPageData } from '@/lib/prefetchRoutes';
 import { startAppScroll, stopAppScroll } from '@/motion/lenisControl';
 
 export function SiteNav() {
@@ -38,6 +38,7 @@ export function SiteNav() {
 
   const warmWhiteLabel = () => prefetchWhiteLabelPage();
   const warmTeam = () => prefetchTeamPageData();
+  const warmWorks = () => prefetchWorksPageData();
 
   return (
     <nav className="site-nav" aria-label="Main">
@@ -57,7 +58,13 @@ export function SiteNav() {
       >
         <ul className="nav-mobile-links">
           <li>
-            <Link to="/works" aria-current={pathname.startsWith('/works') ? 'page' : undefined} onClick={close}>
+            <Link
+              to="/works"
+              aria-current={pathname.startsWith('/works') ? 'page' : undefined}
+              onClick={close}
+              onMouseEnter={warmWorks}
+              onFocus={warmWorks}
+            >
               Works
             </Link>
           </li>
@@ -119,7 +126,14 @@ export function SiteNav() {
 
         <ul className="nav-links">
           <li>
-            <Link to="/works" aria-current={pathname.startsWith('/works') ? 'page' : undefined}>Works</Link>
+            <Link
+              to="/works"
+              aria-current={pathname.startsWith('/works') ? 'page' : undefined}
+              onMouseEnter={warmWorks}
+              onFocus={warmWorks}
+            >
+              Works
+            </Link>
           </li>
           <li>
             <Link to="/services" aria-current={pathname.startsWith('/services') ? 'page' : undefined}>Services</Link>

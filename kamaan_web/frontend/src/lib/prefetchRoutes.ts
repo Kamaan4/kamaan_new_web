@@ -13,3 +13,11 @@ export function prefetchTeamPageData(): void {
     queryFn: () => apiFetch('/api/team-page.php'),
   });
 }
+
+/** Warm works playground API data before navigation. */
+export function prefetchWorksPageData(): void {
+  void queryClient.prefetchQuery({
+    queryKey: ['works-projects'],
+    queryFn: () => apiFetch('/api/works-projects.php'),
+  });
+}

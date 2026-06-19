@@ -2726,6 +2726,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   margin: 0 auto;
   max-width: min(100%, 980px);
   box-sizing: border-box;
+  overflow: visible;
 }
 
 /* Eyebrow: solid type. Headline below stays hollow outlined. */
@@ -2842,9 +2843,13 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   }
 
   .team-intro-orbit {
-    top: 24%;
-    bottom: 0;
-    z-index: 5;
+    z-index: 1;
+  }
+
+  .team-intro-eyebrow,
+  .team-intro-title {
+    position: relative;
+    z-index: 2;
   }
 
   .team-intro-card {
@@ -2859,10 +2864,6 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
 }
 
 @media (max-width: 480px) {
-  .team-intro-orbit {
-    top: 28%;
-  }
-
   .team-intro-card {
     --size: clamp(calc(38px * var(--size-mod, 1)), calc(11.5vw * var(--size-mod, 1)), calc(54px * var(--size-mod, 1)));
   }

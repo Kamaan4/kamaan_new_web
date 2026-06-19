@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { useEffect, useMemo, useState } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
+import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
 import { apiFetch, type WorksProject } from '@/lib/api';
 
 export function WorksPage() {
@@ -16,7 +17,7 @@ export function WorksPage() {
     };
   }, []);
 
-  const { data: items } = useQuery({
+  const { data: items, isPending } = useQuery({
     queryKey: ['works-projects'],
     queryFn: () => apiFetch<WorksProject[]>('/api/works-projects.php'),
   });
@@ -29,8 +30,9 @@ export function WorksPage() {
   }, [list, industry]);
 
   useEffect(() => {
+    if (isPending || !filtered.length) return;
     window.dispatchEvent(new CustomEvent('kamaan:works-rendered'));
-  }, [filtered]);
+  }, [filtered, isPending]);
 
   return (
     <>
@@ -74,24 +76,28 @@ export function WorksPage() {
           <p className="works-playground-section-label reveal">Explore case studies</p>
 
           <div className="works-playground-grid">
-            {filtered.map((it) => {
-              const slug = String(it.slug || '').trim();
-              const title = String(it.title || '').trim();
-              const mediaUrl = String(it.main_media_url || '').trim();
-              if (!slug || !title || !mediaUrl) return null;
-              return (
-                <WorksPlaygroundCard
-                  key={slug}
-                  slug={slug}
-                  title={title}
-                  categories={String(it.categories || '').trim() || undefined}
-                  mediaType={String(it.main_media_type || 'image')}
-                  mediaUrl={mediaUrl}
-                  industry={String(it.industry || 'all').trim().toLowerCase()}
-                />
-              );
-            })}
-            {filtered.length === 0 && list.length > 0 && (
+            {isPending ? (
+              <WorksPlaygroundSkeleton count={4} />
+            ) : (
+              filtered.map((it) => {
+                const slug = String(it.slug || '').trim();
+                const title = String(it.title || '').trim();
+                const mediaUrl = String(it.main_media_url || '').trim();
+                if (!slug || !title || !mediaUrl) return null;
+                return (
+                  <WorksPlaygroundCard
+                    key={slug}
+                    slug={slug}
+                    title={title}
+                    categories={String(it.categories || '').trim() || undefined}
+                    mediaType={String(it.main_media_type || 'image')}
+                    mediaUrl={mediaUrl}
+                    industry={String(it.industry || 'all').trim().toLowerCase()}
+                  />
+                );
+              })
+            )}
+            {!isPending && filtered.length === 0 && list.length > 0 && (
               <p style={{ gridColumn: '1/-1', opacity: 0.5, fontFamily: 'var(--brand-font-body)' }}>
                 No projects in this category yet.
               </p>

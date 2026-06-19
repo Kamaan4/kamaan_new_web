@@ -566,30 +566,30 @@ export function HomePage() {
               <span id="team-intro-line-1">{line1}</span>
               <span id="team-intro-line-2">{line2}</span>
             </h2>
+            <div className="team-intro-orbit" id="team-intro-orbit" ref={orbitRef} aria-hidden="true">
+              {orbitMembers.map((member, index) => (
+                <figure
+                  key={`${member.image_url}-${index}`}
+                  className="team-intro-card"
+                  style={teamIntroCardMotionStyle(index)}
+                  data-base-angle={String((360 / Math.max(orbitMembers.length, 1)) * index)}
+                  data-speed="0.22"
+                >
+                  <img
+                    src={resolveMediaUrl(String(member.image_url).trim())}
+                    alt={
+                      (member.alt_text && String(member.alt_text).trim()) ||
+                      (member.member_name && String(member.member_name).trim()) ||
+                      'Team member'
+                    }
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </figure>
+              ))}
+            </div>
           </div>
           <TeamIntroCta href={ctaHref} label={ctaLabel} />
-          <div className="team-intro-orbit" id="team-intro-orbit" ref={orbitRef} aria-hidden="true">
-            {orbitMembers.map((member, index) => (
-              <figure
-                key={`${member.image_url}-${index}`}
-                className="team-intro-card"
-                style={teamIntroCardMotionStyle(index)}
-                data-base-angle={String((360 / Math.max(orbitMembers.length, 1)) * index)}
-                data-speed="0.22"
-              >
-                <img
-                  src={resolveMediaUrl(String(member.image_url).trim())}
-                  alt={
-                    (member.alt_text && String(member.alt_text).trim()) ||
-                    (member.member_name && String(member.member_name).trim()) ||
-                    'Team member'
-                  }
-                  loading="lazy"
-                  decoding="async"
-                />
-              </figure>
-            ))}
-          </div>
         </div>
       </section>
 
