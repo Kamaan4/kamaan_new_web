@@ -772,28 +772,68 @@
   min-height: clamp(240px, 34vh, 400px);
 }
 
-/* Case study: one image at a time — snap as you scroll horizontally. */
-.case-study-page .blog-spotlight__track {
-  scroll-snap-type: x mandatory;
+/* Case study desktop: smooth horizontal flow — no snap, no card scale jumps. */
+@media (min-width: 901px) {
+  .case-study-page .blog-spotlight__track {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+  }
+
+  .case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow .blog-spotlight-card,
+  .case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow .blog-spotlight-card.is-near,
+  .case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow .blog-spotlight-card.is-center {
+    scroll-snap-align: none;
+    transform: scale(1);
+    opacity: 1;
+    filter: none;
+    box-shadow: none;
+    transition: none;
+  }
+
+  .case-study-page
+    .blog-spotlight__track.blog-spotlight__track--smooth-flow
+    .blog-spotlight-card
+    .blog-spotlight-card__media,
+  .case-study-page
+    .blog-spotlight__track.blog-spotlight__track--smooth-flow
+    .blog-spotlight-card.is-near
+    .blog-spotlight-card__media,
+  .case-study-page
+    .blog-spotlight__track.blog-spotlight__track--smooth-flow
+    .blog-spotlight-card.is-center
+    .blog-spotlight-card__media {
+    opacity: 1;
+    filter: none;
+  }
 }
 
-.case-study-page .blog-spotlight__track.is-dragging {
-  scroll-snap-type: none;
+/* Mobile: stacked hero copy + centered inline images (no horizontal gallery). */
+.cs-ref-mobile-gallery {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(20px, 5vw, 32px);
+  width: 100%;
+  padding: 0 0 clamp(36px, 10vw, 56px);
 }
 
-/* Case study gallery: free horizontal flow (no snap fighting wheel momentum). */
-.case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow {
-  scroll-snap-type: none;
-  scroll-behavior: auto;
+.cs-ref-mobile-gallery[hidden] {
+  display: none !important;
 }
 
-.case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow .blog-spotlight-card {
-  scroll-snap-align: none;
-  transition:
-    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.34s ease,
-    filter 0.34s ease,
-    box-shadow 0.34s ease;
+.cs-ref-mobile-figure {
+  margin: 0;
+  width: min(92vw, 560px);
+}
+
+.cs-ref-mobile-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(16px, 3vw, 24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #121820;
+  object-fit: cover;
 }
 
 .cs-ref-scroll-cue {
@@ -813,34 +853,6 @@
 
 .cs-ref-scroll-cue[hidden] {
   display: none !important;
-}
-
-.cs-ref-gallery-dots {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 0 2px;
-}
-
-.cs-ref-gallery-dots[hidden] {
-  display: none !important;
-}
-
-.cs-ref-gallery-dot {
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.28);
-  cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.cs-ref-gallery-dot.is-active {
-  background: var(--cs-accent, #7ee8d3);
-  transform: scale(1.2);
 }
 
 @media (max-width: 900px) {
@@ -883,33 +895,15 @@
   }
 
   .cs-ref-visual {
-    grid-column: auto;
-    grid-row: auto;
-    width: 100%;
-    max-width: 100%;
-    left: auto;
-    transform: none;
-    margin-right: 0;
-    min-height: 0;
-    pointer-events: auto;
+    display: none !important;
   }
 
-  .case-study-page .blog-spotlight-card.blog-spotlight-card--case {
-    flex: 0 0 min(92vw, 520px);
-    width: min(92vw, 520px);
-    min-height: clamp(220px, 48vw, 360px);
-  }
-
-  .case-study-page .blog-spotlight-card.blog-spotlight-card--case .blog-spotlight-card__media,
-  .case-study-page .blog-spotlight-card.blog-spotlight-card--case .blog-spotlight-card__media img {
-    min-height: clamp(200px, 46vw, 340px);
+  .cs-ref-mobile-gallery:not([hidden]) {
+    display: flex;
   }
 
   .cs-ref-scroll-cue {
-    position: static;
-    text-align: center;
-    margin: 10px 0 0;
-    padding-right: 0;
+    display: none !important;
   }
 
   .cs-ref-shell {

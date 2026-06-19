@@ -10,6 +10,9 @@ export type SpotlightTrackOptions = {
   passVerticalWheel?: boolean;
   /** Case study: wheel advances one slide at a time (avoids snap vs lerp fighting). */
   discreteWheel?: boolean;
+  /** Momentum scroll tuning when horizontalFlow is enabled. */
+  flowGain?: number;
+  flowMaxVel?: number;
   /** Called on scroll / wheel lerp so case-study copy can fade with gallery motion. */
   onScroll?: () => void;
 };
@@ -506,12 +509,14 @@ export function setupSpotlightTrack(
             } else if (e.deltaMode === 2) {
               d *= Math.max(320, trackEl.clientWidth * 0.85);
             }
-            var impulse = d * 0.44;
-            if (impulse > 36) impulse = 36;
-            if (impulse < -36) impulse = -36;
+            var impulse = d * (opts.flowGain != null ? opts.flowGain : 0.44);
+            var maxImpulse = opts.flowMaxVel != null ? opts.flowMaxVel * 0.58 : 36;
+            if (impulse > maxImpulse) impulse = maxImpulse;
+            if (impulse < -maxImpulse) impulse = -maxImpulse;
             st.vel = st.vel * 0.82 + impulse;
-            if (st.vel > 78) st.vel = 78;
-            if (st.vel < -78) st.vel = -78;
+            var maxVel = opts.flowMaxVel != null ? opts.flowMaxVel : 78;
+            if (st.vel > maxVel) st.vel = maxVel;
+            if (st.vel < -maxVel) st.vel = -maxVel;
             if (!st.raf) {
               st.raf = window.requestAnimationFrame(runWheelMomentum);
             }

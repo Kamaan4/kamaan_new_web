@@ -11,6 +11,8 @@ export function initCaseStudyPage(slug: string): () => void {
   var shell = document.getElementById('case-study-hero');
   var caseStudyOverlapTeardown = null;
   var caseStudyGalleryTeardown = null;
+  var lastHeroData = null;
+  var galleryLayoutMobile = false;
 
   function escapeHtml(s) {
     var d = document.createElement('div');
@@ -270,92 +272,115 @@ export function initCaseStudyPage(slug: string): () => void {
     return scheduleUpdate;
   }
 
-  function bindGalleryDots(strip, dotsEl) {
-    if (!strip || !dotsEl) return function () {};
+  function teardownDesktopGallery(strip) {
+    if (caseStudyOverlapTeardown) {
+      caseStudyOverlapTeardown();
+      caseStudyOverlapTeardown = null;
+    }
+    if (caseStudyGalleryTeardown) {
+      caseStudyGalleryTeardown();
+      caseStudyGalleryTeardown = null;
+    }
+    if (strip) strip.innerHTML = '';
+  }
 
-    function renderDots(index, total) {
-      if (total <= 1) {
-        dotsEl.hidden = true;
-        dotsEl.innerHTML = '';
+  function applyMobileGallery(urls, title) {
+    var mobileGal = document.getElementById('case-study-mobile-gallery');
+    var visual = document.getElementById('case-study-visual');
+    var strip = document.getElementById('case-study-h-strip');
+
+    teardownDesktopGallery(strip);
+
+    if (visual) visual.hidden = true;
+
+    if (!mobileGal) return;
+
+    if (!urls.length) {
+      mobileGal.hidden = true;
+      mobileGal.innerHTML = '';
+      return;
+    }
+
+    var html = '';
+    var i;
+    for (i = 0; i < urls.length; i++) {
+      html +=
+        '<figure class="cs-ref-mobile-figure">' +
+        '<img src="' +
+        escapeHtml(urls[i]) +
+        '" alt="' +
+        escapeHtml(title + ', image ' + (i + 1)) +
+        '" width="1200" height="740" loading="' +
+        (i === 0 ? 'eager' : 'lazy') +
+        '" decoding="async">' +
+        '</figure>';
+    }
+    mobileGal.innerHTML = html;
+    mobileGal.hidden = false;
+  }
+
+  function bindGalleryLayoutResize(strip, syncCopyFade) {
+    if (caseStudyGalleryTeardown) caseStudyGalleryTeardown();
+
+    function onResizeLayout() {
+      if (!lastHeroData) return;
+      var nowMobile = isCaseStudyMobile();
+      if (nowMobile !== galleryLayoutMobile) {
+        applyHeroImageStrip(lastHeroData);
         return;
       }
-      dotsEl.hidden = false;
-      var html = '';
-      var i;
-      for (i = 0; i < total; i++) {
-        html +=
-          '<button type="button" class="cs-ref-gallery-dot' +
-          (i === index ? ' is-active' : '') +
-          '" data-dot-index="' +
-          i +
-          '" aria-label="Go to image ' +
-          (i + 1) +
-          ' of ' +
-          total +
-          '"></button>';
+      if (nowMobile || !strip) return;
+      applyStripAlignment(strip);
+      if (typeof strip._kamaanReflow === 'function') {
+        strip._kamaanReflow();
       }
-      dotsEl.innerHTML = html;
+      if (syncCopyFade) syncCopyFade();
     }
 
-    function onIndex(e) {
-      var detail = e && e.detail;
-      if (!detail) return;
-      renderDots(Number(detail.index) || 0, Number(detail.total) || 0);
-    }
-
-    function onDotClick(e) {
-      var btn = e.target && e.target.closest ? e.target.closest('[data-dot-index]') : null;
-      if (!btn || !strip._kamaanSpotlightStep) return;
-      var target = Number(btn.getAttribute('data-dot-index'));
-      var current = 0;
-      try {
-        var active = dotsEl.querySelector('.cs-ref-gallery-dot.is-active');
-        if (active) current = Number(active.getAttribute('data-dot-index')) || 0;
-      } catch (ignore) {
-        /* ignore */
-      }
-      var delta = target - current;
-      if (delta !== 0) strip._kamaanSpotlightStep(delta);
-    }
-
-    strip.addEventListener('kamaan-spotlight-index', onIndex);
-    dotsEl.addEventListener('click', onDotClick);
-
-    var cards = strip.querySelectorAll('.blog-spotlight-card');
-    renderDots(0, cards.length);
-
-    return function () {
-      strip.removeEventListener('kamaan-spotlight-index', onIndex);
-      dotsEl.removeEventListener('click', onDotClick);
-      dotsEl.hidden = true;
-      dotsEl.innerHTML = '';
+    window.addEventListener('resize', onResizeLayout);
+    caseStudyGalleryTeardown = function () {
+      window.removeEventListener('resize', onResizeLayout);
     };
   }
 
-  /** Same markup/classes as blog spotlight — behavior from spotlightTrack module */
+  /** Desktop: smooth horizontal strip with copy fade. Mobile: stacked centered images. */
   function applyHeroImageStrip(data) {
+    lastHeroData = data;
+
     var strip = document.getElementById('case-study-h-strip');
     var prevBtn = document.getElementById('case-study-spot-prev');
     var nextBtn = document.getElementById('case-study-spot-next');
     var visual = document.getElementById('case-study-visual');
+    var mobileGal = document.getElementById('case-study-mobile-gallery');
+    var scrollCue = document.getElementById('case-study-scroll-cue');
 
     if (!strip) return;
 
     var urls = collectHeroStripUrls(data);
     var title = (data.title || 'Project').replace(/</g, '').slice(0, 120);
 
-    strip.innerHTML = '';
+    if (isCaseStudyMobile()) {
+      applyMobileGallery(urls, title);
+      if (scrollCue) scrollCue.hidden = true;
+      galleryLayoutMobile = true;
+      bindGalleryLayoutResize(null, null);
+      return;
+    }
+
+    if (mobileGal) {
+      mobileGal.hidden = true;
+      mobileGal.innerHTML = '';
+    }
+
+    teardownDesktopGallery(strip);
 
     if (urls.length === 0) {
-      if (caseStudyOverlapTeardown) {
-        caseStudyOverlapTeardown();
-        caseStudyOverlapTeardown = null;
-      }
       strip.innerHTML =
         '<p class="blog-cat__empty" style="padding:24px;">No images yet.</p>';
       if (prevBtn) prevBtn.disabled = true;
       if (nextBtn) nextBtn.disabled = true;
       if (visual) visual.hidden = false;
+      if (scrollCue) scrollCue.hidden = true;
       return;
     }
 
@@ -384,35 +409,18 @@ export function initCaseStudyPage(slug: string): () => void {
 
     var copyAside = document.querySelector('.cs-ref-copy');
     var syncCopyFade = bindCaseStudyCopyScrollFade(strip, copyAside, shell);
-    var dotsEl = document.getElementById('case-study-gallery-dots');
-    var teardownDots = bindGalleryDots(strip, dotsEl);
 
     setupSpotlightTrack(strip, prevBtn, nextBtn, {
       enableHoverAutoAdvance: false,
-      horizontalFlow: false,
-      discreteWheel: true,
+      horizontalFlow: true,
+      flowGain: 0.34,
+      flowMaxVel: 62,
       onScroll: syncCopyFade || undefined,
     });
 
-    var scrollCue = document.getElementById('case-study-scroll-cue');
+    bindGalleryLayoutResize(strip, syncCopyFade);
 
-    function onResizeLayout() {
-      applyStripAlignment(strip);
-      if (typeof strip._kamaanReflow === 'function') {
-        strip._kamaanReflow();
-      }
-      if (syncCopyFade) syncCopyFade();
-      if (scrollCue) {
-        scrollCue.textContent = isCaseStudyMobile() ? 'Swipe to explore >>' : 'Scroll to explore >>';
-      }
-    }
-    window.addEventListener('resize', onResizeLayout);
-
-    if (caseStudyGalleryTeardown) caseStudyGalleryTeardown();
-    caseStudyGalleryTeardown = function () {
-      teardownDots();
-      window.removeEventListener('resize', onResizeLayout);
-    };
+    galleryLayoutMobile = false;
 
     if (typeof strip._kamaanReflow === 'function') {
       strip._kamaanReflow();
@@ -421,7 +429,7 @@ export function initCaseStudyPage(slug: string): () => void {
 
     if (scrollCue) {
       scrollCue.hidden = urls.length <= 1;
-      scrollCue.textContent = isCaseStudyMobile() ? 'Swipe to explore >>' : 'Scroll to explore >>';
+      scrollCue.textContent = 'Scroll to explore >>';
     }
   }
 
