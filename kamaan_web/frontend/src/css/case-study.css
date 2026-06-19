@@ -5,6 +5,8 @@
 .case-study-page.case-study-page--case-ref {
   margin: 0;
   min-height: 100vh;
+  overflow-x: clip;
+  overflow-y: visible;
   background:
     radial-gradient(circle at 14% 38%, rgba(126, 232, 211, 0.06), transparent 32%),
     radial-gradient(circle at 76% 72%, rgba(58, 88, 162, 0.09), transparent 30%),
@@ -83,13 +85,18 @@
   }
 }
 
+#case-study-root {
+  position: relative;
+  z-index: 1;
+}
+
 .cs-ref-shell {
   position: relative;
   z-index: 5;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  overflow: hidden;
+  overflow: visible;
   min-height: calc(100vh - var(--site-nav-height, 64px));
   --cs-shell-pad-x: clamp(16px, 3.6vw, 30px);
   padding: calc(var(--site-nav-height, 64px) + clamp(16px, 2vw, 24px)) var(--cs-shell-pad-x) clamp(18px, 2.4vw, 28px);

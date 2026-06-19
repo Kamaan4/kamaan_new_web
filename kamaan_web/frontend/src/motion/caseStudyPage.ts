@@ -139,6 +139,25 @@ export function initCaseStudyPage(slug: string): () => void {
     return urls;
   }
 
+  function syncSiteNavHeight() {
+    var nav = document.querySelector('nav:not(.cs-ref-pills)');
+    var h = 64;
+    if (nav) {
+      h = Math.max(0, Math.round(nav.getBoundingClientRect().height)) || 64;
+    }
+    document.documentElement.style.setProperty('--site-nav-height', h + 'px');
+  }
+
+  function refreshPageScroll() {
+    syncSiteNavHeight();
+    if (lenis) {
+      lenis.resize();
+      window.requestAnimationFrame(function () {
+        lenis?.resize();
+      });
+    }
+  }
+
   function applyScrollGallery(data) {
     var section = document.getElementById('case-study-scroll-gallery');
     var inner = document.getElementById('case-study-scroll-gallery-inner');
@@ -148,6 +167,7 @@ export function initCaseStudyPage(slug: string): () => void {
     if (!gallery.length) {
       section.hidden = true;
       inner.innerHTML = '';
+      refreshPageScroll();
       return;
     }
 
@@ -169,6 +189,7 @@ export function initCaseStudyPage(slug: string): () => void {
         );
       })
       .join('');
+    refreshPageScroll();
   }
 
   /**
@@ -503,6 +524,7 @@ export function initCaseStudyPage(slug: string): () => void {
       resetHeroShellState();
       applyHeroImageStrip(data);
       applyScrollGallery(data);
+      refreshPageScroll();
 
       document.title = (data.title || 'Case study') + ' - Kamaan';
     })
