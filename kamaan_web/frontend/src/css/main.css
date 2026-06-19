@@ -2715,7 +2715,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   justify-content: center;
   text-align: center;
   isolation: isolate;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* Type stack on cream: eyebrow solid; main headline hollow outlined. */
@@ -2785,6 +2785,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   pointer-events: none;
   perspective: 1200px;
   transform-style: preserve-3d;
+  overflow: visible;
   z-index: 10;
 }
 
