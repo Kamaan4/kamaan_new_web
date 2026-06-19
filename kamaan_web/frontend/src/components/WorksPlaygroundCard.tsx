@@ -7,7 +7,7 @@ type WorksPlaygroundCardProps = {
   categories?: string;
   mediaType: string;
   mediaUrl: string;
-  industry: string;
+  type: string;
 };
 
 export function WorksPlaygroundCard({
@@ -16,7 +16,7 @@ export function WorksPlaygroundCard({
   categories,
   mediaType,
   mediaUrl,
-  industry,
+  type,
 }: WorksPlaygroundCardProps) {
   return (
     <PlaygroundHoverCard
@@ -25,7 +25,7 @@ export function WorksPlaygroundCard({
       categories={categories}
       mediaType={mediaType}
       mediaUrl={mediaUrl}
-      data-industry={industry}
+      data-type={type}
     />
   );
 }

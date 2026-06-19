@@ -6,10 +6,11 @@ import {
   AdminButton,
   AdminCard,
   AdminField,
+  AdminHint,
   AdminPageHeader,
 } from '../components/ui';
 import { slugifyTitle } from '@/lib/slugify';
-import { WORKS_INDUSTRIES } from '@/lib/worksIndustries';
+import { WORKS_TYPES, normalizeWorksType } from '@/lib/worksTypes';
 
 type View = 'list' | 'edit';
 
@@ -65,10 +66,7 @@ export function WorksAdminPage() {
     is_published: '1',
   });
   const [blockForm, setBlockForm] = useState({
-    media_type: 'image',
-    layout_type: 'long',
     caption: '',
-    sort_order: '0',
   });
 
   const loadProjects = () => {
@@ -147,6 +145,10 @@ export function WorksAdminPage() {
 
   const onSave = async (e: FormEvent) => {
     e.preventDefault();
+    if (!form.industry || !normalizeWorksType(form.industry)) {
+      window.alert('Select a type: Design, Development, Marketing, or Management.');
+      return;
+    }
     if (!editId && !mediaFile) {
       window.alert('Cover image or video is required for new case studies.');
       return;
@@ -185,10 +187,13 @@ export function WorksAdminPage() {
         is_published: published,
       });
 
-      setView('list');
-      resetForm();
+      setMediaFile(null);
       loadProjects();
-      window.alert(wasEdit ? 'Case study updated.' : 'Case study created.');
+      window.alert(
+        wasEdit
+          ? 'Saved. Add more gallery images below if needed.'
+          : 'Created. You can now add gallery images below.',
+      );
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Could not save case study.');
     } finally {
@@ -209,24 +214,24 @@ export function WorksAdminPage() {
   const onAddBlock = async (e: FormEvent) => {
     e.preventDefault();
     if (!editId) {
-      window.alert('Save the case study first, then add gallery media.');
+      window.alert('Save the case study first (cover + title), then add gallery images.');
       return;
     }
     if (!blockFile) {
-      window.alert('Upload a media file.');
+      window.alert('Choose an image to upload.');
       return;
     }
     const fd = new FormData();
     fd.append('project_id', editId);
-    fd.append('media_type', blockForm.media_type);
-    fd.append('layout_type', blockForm.layout_type);
+    fd.append('media_type', 'image');
+    fd.append('layout_type', 'long');
     fd.append('caption', blockForm.caption);
-    fd.append('sort_order', blockForm.sort_order);
+    fd.append('sort_order', String(blocks.length));
     fd.append('media', blockFile);
     try {
       await worksApi.addBlock(fd);
       setBlockFile(null);
-      setBlockForm({ media_type: 'image', layout_type: 'long', caption: '', sort_order: '0' });
+      setBlockForm({ caption: '' });
       if (editSlug) {
         const full = await worksApi.getBySlug(editSlug);
         setBlocks(full.blocks || []);
@@ -315,18 +320,19 @@ export function WorksAdminPage() {
                 <input value={previewUrl} readOnly disabled />
               </AdminField>
             ) : null}
-            <AdminField label="Industry">
+            <AdminField label="Type" hint="Shown on the Our Works filter.">
               <select
                 value={form.industry}
                 onChange={(e) => {
                   setForm((f) => ({ ...f, industry: e.target.value }));
                   setCaseStudy((c) => ({ ...c, industry: e.target.value }));
                 }}
+                required
               >
-                <option value="">Select industry…</option>
-                {WORKS_INDUSTRIES.map((ind) => (
-                  <option key={ind.value} value={ind.value}>
-                    {ind.label}
+                <option value="">Select type…</option>
+                {WORKS_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
                   </option>
                 ))}
               </select>
@@ -382,6 +388,98 @@ export function WorksAdminPage() {
             </AdminField>
           </AdminCard>
 
+          <AdminCard title="Gallery images (detail page)">
+            <AdminHint>
+              Add as many images as you need — they appear when visitors open the case study. The cover above is
+              separate.
+            </AdminHint>
+            {!editId ? (
+              <p className="k-admin__hint">Save the case study once (title, type, cover), then add images here.</p>
+            ) : (
+              <>
+                <form onSubmit={(e) => void onAddBlock(e)}>
+                  <AdminField label="Image file">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setBlockFile(e.target.files?.[0] || null)}
+                      required
+                    />
+                  </AdminField>
+                  <AdminField label="Caption (optional)">
+                    <input
+                      value={blockForm.caption}
+                      onChange={(e) => setBlockForm((f) => ({ ...f, caption: e.target.value }))}
+                    />
+                  </AdminField>
+                  <AdminActions>
+                    <AdminButton type="submit">Add image</AdminButton>
+                  </AdminActions>
+                </form>
+
+                {blocks.length === 0 ? (
+                  <p className="k-admin__hint">No gallery images yet.</p>
+                ) : (
+                  <div className="k-admin__table-wrap">
+                    <table className="k-admin__table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Caption</th>
+                          <th className="k-admin__table-actions">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {blocks.map((b, idx) => (
+                          <tr key={String(b.id)}>
+                            <td>{idx + 1}</td>
+                            <td>{b.caption || '—'}</td>
+                            <td className="k-admin__table-actions">
+                              <AdminButton
+                                size="sm"
+                                variant="secondary"
+                                disabled={idx === 0}
+                                onClick={() => void reorderBlock(b.id, -1)}
+                              >
+                                ▲
+                              </AdminButton>{' '}
+                              <AdminButton
+                                size="sm"
+                                variant="secondary"
+                                disabled={idx === blocks.length - 1}
+                                onClick={() => void reorderBlock(b.id, 1)}
+                              >
+                                ▼
+                              </AdminButton>{' '}
+                              <AdminButton size="sm" variant="secondary" onClick={() => setEditBlock({ ...b })}>
+                                Edit
+                              </AdminButton>{' '}
+                              <AdminButton
+                                size="sm"
+                                variant="danger"
+                                onClick={() => {
+                                  if (!window.confirm('Delete this image?')) return;
+                                  void worksApi.deleteBlock(b.id).then(async () => {
+                                    if (editSlug) {
+                                      const full = await worksApi.getBySlug(editSlug);
+                                      setBlocks(full.blocks || []);
+                                    }
+                                  });
+                                }}
+                              >
+                                Delete
+                              </AdminButton>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </AdminCard>
+
           <AdminCard title="Detail page copy">
             <AdminField label="Intro paragraph">
               <textarea
@@ -423,108 +521,6 @@ export function WorksAdminPage() {
             </AdminField>
           </AdminCard>
 
-          {editId ? (
-            <AdminCard title="Gallery media">
-              <form onSubmit={(e) => void onAddBlock(e)}>
-                <AdminField label="Media type">
-                  <select
-                    value={blockForm.media_type}
-                    onChange={(e) => setBlockForm((f) => ({ ...f, media_type: e.target.value }))}
-                  >
-                    <option value="image">Image</option>
-                    <option value="video">Video</option>
-                  </select>
-                </AdminField>
-                <AdminField label="Layout">
-                  <select
-                    value={blockForm.layout_type}
-                    onChange={(e) => setBlockForm((f) => ({ ...f, layout_type: e.target.value }))}
-                  >
-                    <option value="long">Long</option>
-                    <option value="short">Short</option>
-                  </select>
-                </AdminField>
-                <AdminField label="Upload file">
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    onChange={(e) => setBlockFile(e.target.files?.[0] || null)}
-                    required
-                  />
-                </AdminField>
-                <AdminField label="Caption">
-                  <input
-                    value={blockForm.caption}
-                    onChange={(e) => setBlockForm((f) => ({ ...f, caption: e.target.value }))}
-                  />
-                </AdminField>
-                <AdminActions>
-                  <AdminButton type="submit">Add to gallery</AdminButton>
-                </AdminActions>
-              </form>
-
-              <div className="k-admin__table-wrap">
-                <table className="k-admin__table">
-                  <thead>
-                    <tr>
-                      <th>Type</th>
-                      <th>Layout</th>
-                      <th>Caption</th>
-                      <th className="k-admin__table-actions">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {blocks.map((b, idx) => (
-                      <tr key={String(b.id)}>
-                        <td>{b.media_type}</td>
-                        <td>{b.layout_type}</td>
-                        <td>{b.caption}</td>
-                        <td className="k-admin__table-actions">
-                          <AdminButton
-                            size="sm"
-                            variant="secondary"
-                            disabled={idx === 0}
-                            onClick={() => void reorderBlock(b.id, -1)}
-                          >
-                            ▲
-                          </AdminButton>{' '}
-                          <AdminButton
-                            size="sm"
-                            variant="secondary"
-                            disabled={idx === blocks.length - 1}
-                            onClick={() => void reorderBlock(b.id, 1)}
-                          >
-                            ▼
-                          </AdminButton>{' '}
-                          <AdminButton size="sm" variant="secondary" onClick={() => setEditBlock({ ...b })}>
-                            Edit
-                          </AdminButton>{' '}
-                          <AdminButton
-                            size="sm"
-                            variant="danger"
-                            onClick={() => {
-                              if (!window.confirm('Delete this gallery item?')) return;
-                              void worksApi.deleteBlock(b.id).then(async () => {
-                                if (editSlug) {
-                                  const full = await worksApi.getBySlug(editSlug);
-                                  setBlocks(full.blocks || []);
-                                }
-                              });
-                            }}
-                          >
-                            Delete
-                          </AdminButton>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </AdminCard>
-          ) : (
-            <p className="k-admin__hint">Save once to add gallery media.</p>
-          )}
-
           {editBlock ? (
             <AdminCard title="Edit gallery item" highlight>
               <form onSubmit={(e) => void onSaveBlockEdit(e)}>
@@ -557,7 +553,7 @@ export function WorksAdminPage() {
                 resetForm();
               }}
             >
-              Cancel
+              Back to list
             </AdminButton>
           </AdminActions>
         </form>

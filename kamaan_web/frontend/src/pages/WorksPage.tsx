@@ -5,11 +5,11 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
 import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
 import { apiFetch, type WorksProject } from '@/lib/api';
-import { WORKS_INDUSTRIES } from '@/lib/worksIndustries';
+import { WORKS_TYPES, normalizeWorksType } from '@/lib/worksTypes';
 
 export function WorksPage() {
   usePurgeSpaScrollOnUnmount();
-  const [industry, setIndustry] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
 
   useEffect(() => {
     document.body.classList.add('works-page-body', 'works-playground-body');
@@ -26,9 +26,9 @@ export function WorksPage() {
   const list = useMemo(() => (Array.isArray(items) ? items : []), [items]);
 
   const filtered = useMemo(() => {
-    if (industry === 'all') return list;
-    return list.filter((it) => String(it.industry || '').trim().toLowerCase() === industry);
-  }, [list, industry]);
+    if (typeFilter === 'all') return list;
+    return list.filter((it) => normalizeWorksType(String(it.industry || '')) === typeFilter);
+  }, [list, typeFilter]);
 
   useEffect(() => {
     if (isPending || !filtered.length) return;
@@ -50,20 +50,20 @@ export function WorksPage() {
                 businesses.
               </p>
               <div className="works-filter-wrap">
-                <label htmlFor="works-industry" className="works-filter-label">
-                  Industry
+                <label htmlFor="works-type" className="works-filter-label">
+                  Type
                 </label>
                 <select
-                  id="works-industry"
+                  id="works-type"
                   className="works-filter"
-                  aria-label="Filter by industry"
-                  value={industry}
-                  onChange={(e) => setIndustry(e.target.value)}
+                  aria-label="Filter by type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
                 >
                   <option value="all">All</option>
-                  {WORKS_INDUSTRIES.map((ind) => (
-                    <option key={ind.value} value={ind.value}>
-                      {ind.label}
+                  {WORKS_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
                     </option>
                   ))}
                 </select>
@@ -82,6 +82,7 @@ export function WorksPage() {
                 const title = String(it.title || '').trim();
                 const mediaUrl = String(it.main_media_url || '').trim();
                 if (!slug || !title || !mediaUrl) return null;
+                const type = normalizeWorksType(String(it.industry || '')) || 'design';
                 return (
                   <WorksPlaygroundCard
                     key={slug}
@@ -90,14 +91,14 @@ export function WorksPage() {
                     categories={String(it.categories || '').trim() || undefined}
                     mediaType={String(it.main_media_type || 'image')}
                     mediaUrl={mediaUrl}
-                    industry={String(it.industry || 'all').trim().toLowerCase()}
+                    type={type}
                   />
                 );
               })
             )}
             {!isPending && filtered.length === 0 && list.length > 0 && (
               <p style={{ gridColumn: '1/-1', opacity: 0.5, fontFamily: 'var(--brand-font-body)' }}>
-                No projects in this category yet.
+                No projects in this type yet.
               </p>
             )}
           </div>

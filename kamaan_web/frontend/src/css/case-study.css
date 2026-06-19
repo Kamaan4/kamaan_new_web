@@ -90,9 +90,9 @@
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--site-nav-height, 64px));
   --cs-shell-pad-x: clamp(16px, 3.6vw, 30px);
-  padding: clamp(22px, 3vw, 34px) var(--cs-shell-pad-x) clamp(18px, 2.4vw, 28px);
+  padding: calc(var(--site-nav-height, 64px) + clamp(16px, 2vw, 24px)) var(--cs-shell-pad-x) clamp(18px, 2.4vw, 28px);
   color: #fff;
   background:
     radial-gradient(circle at 18% 44%, rgba(255, 255, 255, 0.02), transparent 34%),

@@ -9,6 +9,8 @@ type PlaygroundHoverCardProps = {
   mediaType?: string;
   mediaUrl: string;
   className?: string;
+  'data-type'?: string;
+  /** @deprecated use data-type */
   'data-industry'?: string;
 };
 
@@ -19,6 +21,7 @@ export function PlaygroundHoverCard({
   mediaType = 'image',
   mediaUrl,
   className = '',
+  'data-type': dataType,
   'data-industry': dataIndustry,
 }: PlaygroundHoverCardProps) {
   const mediaRef = useRef<HTMLDivElement>(null);
@@ -86,11 +89,13 @@ export function PlaygroundHoverCard({
     </div>
   );
 
+  const typeAttr = dataType || dataIndustry;
+
   if (!to) {
     return (
       <div
         className={cardClass}
-        {...(dataIndustry ? { 'data-industry': dataIndustry } : {})}
+        {...(typeAttr ? { 'data-type': typeAttr, 'data-industry': typeAttr } : {})}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
@@ -103,7 +108,7 @@ export function PlaygroundHoverCard({
     <Link
       to={to}
       className={cardClass}
-      {...(dataIndustry ? { 'data-industry': dataIndustry } : {})}
+      {...(typeAttr ? { 'data-type': typeAttr, 'data-industry': typeAttr } : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >

@@ -81,8 +81,8 @@ html[data-landing-page] .cta-footer {
 /* --------------------------------------------
    NAV
 -------------------------------------------- */
-/* Case study page uses its own <nav class="cs-ref-pills"> — exclude from site chrome */
-body:not(.case-study-page--case-ref) nav.site-nav {
+/* Site header — shown on all public routes including works detail pages. */
+nav.site-nav {
   position: fixed;
   top: 0; left: 0; right: 0;
   z-index: 100;
@@ -108,7 +108,7 @@ body:not(.case-study-page--case-ref) nav.site-nav {
 }
 
 /* During GSAP fullscreen pin phases, hide chrome so media is never covered by nav. */
-body.is-gsap-fullscreen-active:not(.case-study-page--case-ref) nav.site-nav {
+body.is-gsap-fullscreen-active nav.site-nav {
   transform: translateY(-115%) !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -5262,7 +5262,7 @@ a.services-v2-field-btn {
    RESPONSIVE
 -------------------------------------------- */
 @media (max-width: 700px) {
-  body:not(.case-study-page--case-ref) nav.site-nav {
+  nav.site-nav {
     padding: 16px 20px;
     padding-top: max(16px, env(safe-area-inset-top));
     padding-left: max(20px, env(safe-area-inset-left));

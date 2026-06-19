@@ -23,6 +23,12 @@ export function installContentRoutes(app: Express): void {
   app.all('/api/works-projects.php', json, uploadMem.any(), worksProjectsHandler);
 }
 
+function normalizeWorksTypeField(raw: string): string {
+  const v = raw.trim().toLowerCase();
+  const allowed = new Set(['design', 'development', 'marketing', 'management']);
+  return allowed.has(v) ? v : '';
+}
+
 function normalizeSlug(s: string): string {
   return s
     .toLowerCase()
@@ -479,7 +485,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
 
     if (action === 'create-project') {
       const title = String(body.title ?? '').trim();
-      const industry = String(body.industry ?? 'all').trim();
+      const industry = normalizeWorksTypeField(String(body.industry ?? '')) || 'design';
       const categories = String(body.categories ?? '').trim();
       const summary = String(body.summary ?? '').trim();
       let mainMediaType = String(body.main_media_type ?? 'image').trim();
@@ -567,7 +573,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         return;
       }
       const title = String(body.title ?? '').trim();
-      const industry = String(body.industry ?? 'all').trim();
+      const industry = normalizeWorksTypeField(String(body.industry ?? '')) || 'design';
       const categories = String(body.categories ?? '').trim();
       const summary = String(body.summary ?? '').trim();
       let mainMediaType = String(body.main_media_type ?? 'image').trim();
@@ -628,7 +634,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         return;
       }
       const title = String(data.title ?? '').trim();
-      const industry = String(data.industry ?? 'all').trim();
+      const industry = normalizeWorksTypeField(String(data.industry ?? '')) || 'design';
       const categories = String(data.categories ?? '').trim();
       const summary = String(data.summary ?? '').trim();
       const sortOrder = Number(data.sort_order ?? 0);
