@@ -24,7 +24,8 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     id: 'design',
     title: 'Design',
     suit: 'diamonds',
-    kicker: 'Visual systems',
+    kicker:
+      'Design is decision-making made visible, not decoration. Every color, typeface, and pixel argues for how a brand should be understood. We build branding, UI/UX, 3D/AI imagery, and product photography that make trust instant.',
     items: [
       'Brand identity',
       'UI/UX design',
@@ -37,7 +38,8 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     id: 'development',
     title: 'Development',
     suit: 'spades',
-    kicker: 'Web & product',
+    kicker:
+      'Code is the part nobody sees, yet the part that holds everything together. We build for permanence, not just polish. Full-stack React and Node.js builds, advanced Shopify systems, SaaS products, and dashboards engineered to scale.',
     items: [
       'Landing pages',
       'Frontend builds',
@@ -50,7 +52,8 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     id: 'marketing',
     title: 'Marketing',
     suit: 'hearts',
-    kicker: 'Growth execution',
+    kicker:
+      'What goes unseen is usually what makes everything else possible. We run the behind-the-scenes work that keeps a brand moving daily, ongoing social media management, website retainers, and direct VA support, all handled with the same accountability as the work people actually see.',
     items: [
       'Campaign strategy',
       'Paid media',
@@ -75,4 +78,4 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
 ] as const;
 
 export const EXPERTISE_HERO_COPY =
-  'Design, build, market, and manage — one team from brief to shipped work.';
+  'We hold the whole deck. Design, develop, market, manage, one team playing every hand from brief to shipped work.';
