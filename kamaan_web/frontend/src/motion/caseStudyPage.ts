@@ -136,11 +136,6 @@ export function initCaseStudyPage(slug: string): () => void {
     }
 
     pushUrl(data.cover_url || '');
-
-    var gallery = collectGalleryItems(data);
-    for (var g = 0; g < gallery.length; g++) {
-      pushUrl(gallery[g].url);
-    }
     return urls;
   }
 
@@ -299,12 +294,13 @@ export function initCaseStudyPage(slug: string): () => void {
 
     setupSpotlightTrack(strip, prevBtn, nextBtn, {
       enableHoverAutoAdvance: false,
-      horizontalFlow: true,
+      horizontalFlow: urls.length > 1,
+      passVerticalWheel: true,
     });
 
     var scrollCue = document.getElementById('case-study-scroll-cue');
     var galleryCount = collectGalleryItems(data).length;
-    if (scrollCue) scrollCue.hidden = galleryCount === 0 && urls.length <= 1;
+    if (scrollCue) scrollCue.hidden = galleryCount === 0;
 
     var copyAside = document.querySelector('.cs-ref-copy');
     bindCaseStudyCopyGalleryOverlap(strip, copyAside);

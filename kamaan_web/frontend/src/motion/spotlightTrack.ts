@@ -6,6 +6,8 @@
 export type SpotlightTrackOptions = {
   horizontalFlow?: boolean;
   enableHoverAutoAdvance?: boolean;
+  /** When true, vertical wheel passes through to page scroll (Lenis) instead of moving the track. */
+  passVerticalWheel?: boolean;
 };
 
 export function setupSpotlightTrack(
@@ -384,6 +386,9 @@ export function setupSpotlightTrack(
           isHovering = false;
           clearHoverAdvanceTimer();
           var mostlyVertical = Math.abs(e.deltaY) > Math.abs(e.deltaX);
+          if (opts.passVerticalWheel && mostlyVertical) {
+            return;
+          }
           var delta = mostlyVertical ? e.deltaY : e.deltaX;
           if (Math.abs(delta) < 0.5) return;
           var maxLeftNow = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
