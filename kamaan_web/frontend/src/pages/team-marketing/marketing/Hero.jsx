@@ -1,43 +1,47 @@
 import { tmAsset } from '../teamMarketingAssets';
 
-export default function Hero() {
-  return (
-    <section className="hero" id="home">
-      <div className="hero-inner">
-        <div className="hero-ghost">KAMAAN</div>
+const DEFAULT_HERO_PHOTO = tmAsset('/images/hero-photo.png');
 
-        <div className="hero-type-top">
+export default function Hero({ heroPhotoSrc = DEFAULT_HERO_PHOTO }) {
+  return (
+    <section className="tm-hero" id="home">
+      <div className="tm-hero-inner">
+        <div className="tm-hero-ghost">KAMAAN</div>
+
+        <div className="tm-hero-type-top">
           FOUNDER<br />
           <span>OPERATOR</span><br />
           <span>BUILDER</span><br />
           <span>STRATEGIST</span>
         </div>
 
-        <p className="hero-info">
+        <p className="tm-hero-info">
           Serving US / EU / Asia
-          <span className="hero-info-gap" aria-hidden="true">
+          <span className="tm-hero-info-gap" aria-hidden="true">
             {' '}
             ·{' '}
           </span>
           Islamabad, PK
         </p>
-        <p className="hero-year-block">
-          <span className="hero-est-year">2023</span>
-          <span className="hero-est"> EST.</span>
+        <p className="tm-hero-year-block">
+          <span className="tm-hero-est-year">2023</span>
+          <span className="tm-hero-est"> EST.</span>
         </p>
 
-        <div className="hero-name-right">
-          <span className="hero-name-first">Aubi</span>
-          <span className="hero-name-last">Khan</span>
+        <div className="tm-hero-name-right">
+          <span className="tm-hero-name-first">Aubi</span>
+          <span className="tm-hero-name-last">Khan</span>
         </div>
 
-        <div className="hero-photo-wrap">
-          <div className="hero-photo-placeholder">
-            <img src={tmAsset('/images/hero-photo.png')} alt="Aubi Khan" />
+        <div className="tm-hero-photo-wrap">
+          <div className="tm-hero-photo-placeholder">
+            <img src={heroPhotoSrc} alt="Aubi Khan" fetchPriority="high" decoding="async" />
           </div>
         </div>
 
-        <a href="#work" className="hero-btn">See My Work</a>
+        <a href="#work" className="tm-hero-btn">
+          See My Work
+        </a>
       </div>
     </section>
   );

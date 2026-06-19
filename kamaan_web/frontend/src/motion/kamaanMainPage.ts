@@ -1992,10 +1992,8 @@ export function initKamaanMainPage(): () => void {
           const card = document.createElement('figure');
           card.className = 'team-intro-card';
           const baseAngle = (360 / Math.max(total, 1)) * index;
-          const sizeMod = index % 3 === 0 ? 1.05 : index % 3 === 1 ? 0.92 : 1;
           const tilt = (index % 2 === 0 ? -1 : 1) * (4 + (index % 3) * 1.8);
           card.style.setProperty('--tilt', `${tilt}deg`);
-          card.style.setProperty('--size', `clamp(${Math.round(74 * sizeMod)}px, ${Math.round(9.5 * sizeMod)}vw, ${Math.round(130 * sizeMod)}px)`);
           card.setAttribute('data-base-angle', String(baseAngle));
           card.setAttribute('data-speed', '0.22');
 

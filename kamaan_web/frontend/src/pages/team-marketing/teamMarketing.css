@@ -1,38 +1,33 @@
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Anton&family=Barlow+Condensed:ital,wght@0,400;0,600;0,700;1,400;1,700&family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif:ital@0;1&display=swap');
 
-*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-:root {
+.team-marketing-root {
   --blue: #b33631;
   --black: #0a0a0a;
   --white: #fbf9ef;
   --off: #e8e4dc;
   --mid: #b0aba0;
   --accent: #e84030;
-}
-
-html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; }
-
-body {
   background: var(--white);
   color: var(--black);
   font-family: 'Barlow Condensed', sans-serif;
   overflow-x: clip;
   max-width: 100%;
-  cursor: default;
-}
-#root {
-  overflow-x: clip;
-  max-width: 100%;
 }
 
-a { color: inherit; }
+.team-marketing-root,
+.team-marketing-root *,
+.team-marketing-root *::before,
+.team-marketing-root *::after {
+  box-sizing: border-box;
+}
+
+.team-marketing-root a { color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; clip: rect(0,0,0,0); overflow: hidden; }
 
-/* Site chrome uses global `css/main.css` (SiteNav + BottomNav). */
+/* Site chrome uses global css/main.css (SiteNav + SiteFooter). */
 
 /* ── HERO ── */
-.hero {
+.tm-hero {
   min-height: 100vh;
   padding-top: 64px;
   position: relative;
@@ -40,13 +35,13 @@ a { color: inherit; }
   display: grid;
   grid-template-columns: 1fr;
 }
-.hero-inner {
+.tm-hero-inner {
   position: relative;
   min-height: calc(100vh - 64px);
   display: flex; flex-direction: column; justify-content: flex-end;
   padding: 0 40px 48px;
 }
-.hero-ghost {
+.tm-hero-ghost {
   position: absolute; top: -30px; left: -10px; right: 0;
   font-family: 'Bebas Neue', sans-serif;
   font-size: clamp(160px, 22vw, 320px);
@@ -56,12 +51,12 @@ a { color: inherit; }
   pointer-events: none; user-select: none;
   white-space: nowrap; overflow: hidden;
 }
-.hero-photo-wrap {
+.tm-hero-photo-wrap {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
   display: flex; align-items: flex-start; justify-content: center;
 }
-.hero-photo-placeholder {
+.tm-hero-photo-placeholder {
   width: 340px; height: 100%;
   background: transparent;
   overflow: hidden;
@@ -69,10 +64,10 @@ a { color: inherit; }
   flex-direction: column; gap: 12px;
   position: relative;
 }
-.hero-photo-placeholder img {
+.tm-hero-photo-placeholder img {
   width: 100%; height: 100%; object-fit: cover;
 }
-.hero-type-top {
+.tm-hero-type-top {
   position: absolute; top: 32px; left: 40px; right: auto;
   max-width: min(560px, calc(100vw - 240px));
   width: max-content;
@@ -81,8 +76,8 @@ a { color: inherit; }
   font-size: clamp(80px, 12vw, 168px);
   line-height: 0.88; color: var(--blue); z-index: 2;
 }
-.hero-type-top span { color: var(--white); -webkit-text-stroke: 2px var(--blue); }
-.hero-info {
+.tm-hero-type-top span { color: var(--white); -webkit-text-stroke: 2px var(--blue); }
+.tm-hero-info {
   position: absolute;
   top: 50%;
   right: 40px;
@@ -104,11 +99,11 @@ a { color: inherit; }
   transform: translateY(-50%) rotate(-90deg) scale(0.58);
   transform-origin: right center;
 }
-.hero-info-gap {
+.tm-hero-info-gap {
   display: inline-block;
   padding: 0 1.35em;
 }
-.hero-year-block {
+.tm-hero-year-block {
   position: absolute;
   left: 40px;
   bottom: 200px;
@@ -122,17 +117,17 @@ a { color: inherit; }
   opacity: 0.35;
   color: var(--black);
 }
-.hero-est {
+.tm-hero-est {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 9px;
   letter-spacing: 0.1em;
 }
-.hero-est-year {
+.tm-hero-est-year {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 11px;
   letter-spacing: 0.08em;
 }
-.hero-type-bottom {
+.tm-hero-type-bottom {
   position: relative; z-index: 4;
   font-family: 'Bebas Neue', sans-serif;
   font-size: clamp(72px, 11vw, 154px);
@@ -140,15 +135,15 @@ a { color: inherit; }
   display: flex; align-items: flex-end; gap: 0;
   flex-wrap: wrap;
 }
-.hero-type-bottom .blue { color: var(--blue); }
-.hero-type-bottom .script {
+.tm-hero-type-bottom .blue { color: var(--blue); }
+.tm-hero-type-bottom .script {
   font-family: 'DM Serif Display', serif;
   font-style: italic;
   font-size: clamp(48px, 6vw, 88px);
   color: var(--black); opacity: 0.45;
   line-height: 1; margin-left: 16px; align-self: flex-end; margin-bottom: 8px;
 }
-.hero-btn {
+.tm-hero-btn {
   position: relative; z-index: 4;
   display: inline-block; margin-top: 32px; align-self: flex-start;
   font-family: 'IBM Plex Mono', monospace; font-size: 11px;
@@ -157,23 +152,23 @@ a { color: inherit; }
   border: 1px solid var(--black); padding: 10px 24px;
   transition: all 0.25s;
 }
-.hero-btn:hover { background: var(--black); color: var(--white); }
+.tm-hero-btn:hover { background: var(--black); color: var(--white); }
 
-.hero-name-right {
+.tm-hero-name-right {
   position: absolute;
   right: 40px; bottom: 120px;
   z-index: 4;
   display: flex; flex-direction: row; align-items: baseline; gap: 16px;
   line-height: 0.85;
 }
-.hero-name-first {
+.tm-hero-name-first {
   font-family: 'DM Serif Display', serif;
   font-style: italic;
   font-size: clamp(64px, 9vw, 130px);
   color: var(--blue);
   letter-spacing: 0.01em;
 }
-.hero-name-last {
+.tm-hero-name-last {
   font-family: 'DM Serif Display', serif;
   font-style: italic;
   font-size: clamp(48px, 7vw, 100px);
@@ -671,18 +666,18 @@ a { color: inherit; }
 @media (max-width: 768px) {
 
   /* Hero */
-  .hero { min-height: 100svh; }
-  .hero-inner { min-height: calc(100svh - 64px); padding: 0 20px 40px; }
-  .hero-ghost { font-size: 20vw; top: -10px; }
-  .hero-photo-placeholder { width: 200px; }
-  .hero-type-top {
+  .tm-hero { min-height: 100svh; }
+  .tm-hero-inner { min-height: calc(100svh - 64px); padding: 0 20px 40px; }
+  .tm-hero-ghost { font-size: 20vw; top: -10px; }
+  .tm-hero-photo-placeholder { width: 200px; }
+  .tm-hero-type-top {
     left: 20px; top: 24px; right: auto;
     max-width: min(92vw, 420px);
     width: max-content;
     text-align: left;
     font-size: clamp(45px, 11.4vw, 91px);
   }
-  .hero-info {
+  .tm-hero-info {
     top: 50%;
     right: 16px;
     bottom: auto;
@@ -690,14 +685,14 @@ a { color: inherit; }
     font-size: 9px;
     transform: translateY(-50%) rotate(-90deg) scale(0.52);
   }
-  .hero-year-block {
+  .tm-hero-year-block {
     left: 20px;
     bottom: 100px;
   }
-  .hero-name-right { right: 20px; bottom: 84px; gap: 8px; }
-  .hero-name-first { font-size: clamp(38px, 11vw, 70px); }
-  .hero-name-last  { font-size: clamp(28px, 8vw, 52px); }
-  .hero-btn { right: 20px; bottom: 20px; position: absolute; margin-top: 0; }
+  .tm-hero-name-right { right: 20px; bottom: 84px; gap: 8px; }
+  .tm-hero-name-first { font-size: clamp(38px, 11vw, 70px); }
+  .tm-hero-name-last  { font-size: clamp(28px, 8vw, 52px); }
+  .tm-hero-btn { right: 20px; bottom: 20px; position: absolute; margin-top: 0; }
 
   /* Marquee */
   .marquee-text { font-size: 11px; letter-spacing: 0.1em; }

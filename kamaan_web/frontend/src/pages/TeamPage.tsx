@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useEffect, useMemo } from 'react';
 import { PlaygroundHoverCard } from '@/components/PlaygroundHoverCard';
+import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch } from '@/lib/api';
 import { tmAsset } from '@/pages/team-marketing/teamMarketingAssets';
@@ -40,22 +41,27 @@ export function TeamPage() {
     };
   }, []);
 
-  const { data } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey: ['team-page'],
     queryFn: () => apiFetch<TeamPagePayload>('/api/team-page.php'),
   });
 
   const members = useMemo(() => {
+    if (isPending) return [];
     const rows = Array.isArray(data?.members) ? data.members : [];
     const active = rows.filter(
-      (m) => m.is_active !== false && m.is_active !== 0
-        && String(m.image_url || '').trim()
-        && String(m.member_name || '').trim()
+      (m) =>
+        m.is_active !== false &&
+        m.is_active !== 0 &&
+        String(m.image_url || '').trim() &&
+        String(m.member_name || '').trim(),
     );
-    return active.length ? active : FALLBACK_MEMBERS;
-  }, [data]);
+    if (active.length) return active;
+    return isError ? FALLBACK_MEMBERS : [];
+  }, [data, isPending, isError]);
 
   useEffect(() => {
+    if (!members.length) return;
     window.dispatchEvent(new CustomEvent('kamaan:works-rendered'));
   }, [members]);
 
@@ -78,22 +84,26 @@ export function TeamPage() {
           <p className="works-playground-section-label reveal">Meet the team</p>
 
           <div className="works-playground-grid">
-            {members.map((member, index) => {
-              const name = String(member.member_name || '').trim();
-              const image = String(member.image_url || '').trim();
-              if (!name || !image) return null;
-              const role = String(member.member_role || '').trim();
-              return (
-                <PlaygroundHoverCard
-                  key={String(member.id)}
-                  to={index === 0 ? AUBI_HREF : undefined}
-                  title={name}
-                  categories={role || undefined}
-                  mediaType="image"
-                  mediaUrl={image}
-                />
-              );
-            })}
+            {isPending ? (
+              <WorksPlaygroundSkeleton count={4} />
+            ) : (
+              members.map((member, index) => {
+                const name = String(member.member_name || '').trim();
+                const image = String(member.image_url || '').trim();
+                if (!name || !image) return null;
+                const role = String(member.member_role || '').trim();
+                return (
+                  <PlaygroundHoverCard
+                    key={String(member.id)}
+                    to={index === 0 ? AUBI_HREF : undefined}
+                    title={name}
+                    categories={role || undefined}
+                    mediaType="image"
+                    mediaUrl={image}
+                  />
+                );
+              })
+            )}
           </div>
         </div>
       </main>

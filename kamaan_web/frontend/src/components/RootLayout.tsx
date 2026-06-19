@@ -8,12 +8,16 @@ import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
 function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/case-study')) return true;
   if (pathname === '/booking') return true;
-  if (pathname.startsWith('/team/founder')) return true;
+  if (pathname.startsWith('/team/aubi') || pathname.startsWith('/team/founder')) return true;
   if (pathname.startsWith('/admin')) return true;
   if (pathname.startsWith('/blog')) return true;
   if (pathname.startsWith('/white-label')) return true;
   if (pathname.startsWith('/services')) return true;
   return false;
+}
+
+function isTeamMarketingRoute(pathname: string) {
+  return pathname.startsWith('/team/aubi') || pathname.startsWith('/team/founder');
 }
 
 export function RootLayout() {
@@ -24,6 +28,14 @@ export function RootLayout() {
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-kamaan-route', pathname);
     purgeSpaScrollSurface();
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    if (isTeamMarketingRoute(pathname)) {
+      document.body.classList.add('team-marketing-body');
+    } else {
+      document.body.classList.remove('team-marketing-body');
+    }
     disposeMainRef.current?.();
     disposeMainRef.current = null;
 
@@ -32,6 +44,7 @@ export function RootLayout() {
         disposeMainRef.current?.();
         disposeMainRef.current = null;
         document.documentElement.removeAttribute('data-kamaan-route');
+        document.body.classList.remove('team-marketing-body');
       };
     }
 
@@ -47,6 +60,7 @@ export function RootLayout() {
       disposeMainRef.current?.();
       disposeMainRef.current = null;
       document.documentElement.removeAttribute('data-kamaan-route');
+      document.body.classList.remove('team-marketing-body');
     };
   }, [pathname]);
 

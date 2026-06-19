@@ -208,12 +208,10 @@ type TeamIntroMember = {
   member_name?: string;
 };
 
-function teamIntroCardMotionStyle(index: number, total: number): CSSProperties {
-  const sizeMod = index % 3 === 0 ? 1.05 : index % 3 === 1 ? 0.92 : 1;
+function teamIntroCardMotionStyle(index: number): CSSProperties {
   const tilt = (index % 2 === 0 ? -1 : 1) * (4 + (index % 3) * 1.8);
   return {
     '--tilt': `${tilt}deg`,
-    '--size': `clamp(${Math.round(74 * sizeMod)}px, ${Math.round(9.5 * sizeMod)}vw, ${Math.round(130 * sizeMod)}px)`
   } as CSSProperties;
 }
 
@@ -575,7 +573,7 @@ export function HomePage() {
               <figure
                 key={`${member.image_url}-${index}`}
                 className="team-intro-card"
-                style={teamIntroCardMotionStyle(index, orbitMembers.length)}
+                style={teamIntroCardMotionStyle(index)}
                 data-base-angle={String((360 / Math.max(orbitMembers.length, 1)) * index)}
                 data-speed="0.22"
               >

@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SiteLogoLink } from '@/components/SiteLogoLink';
+import { prefetchTeamPageData, prefetchWhiteLabelPage } from '@/lib/prefetchRoutes';
 import { startAppScroll, stopAppScroll } from '@/motion/lenisControl';
 
 export function SiteNav() {
@@ -35,6 +36,9 @@ export function SiteNav() {
 
   const close = () => setMenuOpen(false);
 
+  const warmWhiteLabel = () => prefetchWhiteLabelPage();
+  const warmTeam = () => prefetchTeamPageData();
+
   return (
     <nav className="site-nav" aria-label="Main">
       <button
@@ -67,6 +71,8 @@ export function SiteNav() {
               to="/white-label"
               aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}
               onClick={close}
+              onMouseEnter={warmWhiteLabel}
+              onFocus={warmWhiteLabel}
             >
               White Label
             </Link>
@@ -76,6 +82,8 @@ export function SiteNav() {
               to="/team"
               aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
               onClick={close}
+              onMouseEnter={warmTeam}
+              onFocus={warmTeam}
             >
               Team
             </Link>
@@ -117,12 +125,22 @@ export function SiteNav() {
             <Link to="/services" aria-current={pathname.startsWith('/services') ? 'page' : undefined}>Services</Link>
           </li>
           <li>
-            <Link to="/white-label" aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}>
+            <Link
+              to="/white-label"
+              aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}
+              onMouseEnter={warmWhiteLabel}
+              onFocus={warmWhiteLabel}
+            >
               White Label
             </Link>
           </li>
           <li>
-            <Link to="/team" aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}>
+            <Link
+              to="/team"
+              aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
+              onMouseEnter={warmTeam}
+              onFocus={warmTeam}
+            >
               Team
             </Link>
           </li>
