@@ -106,7 +106,25 @@ export function initCaseStudyPage(slug: string): () => void {
     return new URL(s, window.location.href).href;
   }
 
-  function collectImageUrls(data) {
+  function collectGalleryItems(data) {
+    var items = data.gallery;
+    if (!Array.isArray(items)) return [];
+    var out = [];
+    var i;
+    for (i = 0; i < items.length; i++) {
+      var mediaType = (items[i].media_type != null ? String(items[i].media_type) : 'image').trim().toLowerCase();
+      if (mediaType === 'video') continue;
+      var url = resolveMediaUrl(items[i].image_url || items[i].media_url || '');
+      if (!url) continue;
+      out.push({
+        url: url,
+        caption: String(items[i].caption || '').trim(),
+      });
+    }
+    return out;
+  }
+
+  function collectHeroStripUrls(data) {
     var urls = [];
     var seen = {};
 
@@ -118,18 +136,44 @@ export function initCaseStudyPage(slug: string): () => void {
     }
 
     pushUrl(data.cover_url || '');
-    var poster = (data.promo_video_poster_url || '').trim();
-    if (poster) pushUrl(poster);
 
-    var items = data.gallery;
-    if (Array.isArray(items)) {
-      for (var i = 0; i < items.length; i++) {
-        var mediaType = (items[i].media_type != null ? String(items[i].media_type) : 'image').trim().toLowerCase();
-        if (mediaType === 'video') continue;
-        pushUrl(items[i].image_url || '');
-      }
+    var gallery = collectGalleryItems(data);
+    for (var g = 0; g < gallery.length; g++) {
+      pushUrl(gallery[g].url);
     }
     return urls;
+  }
+
+  function applyScrollGallery(data) {
+    var section = document.getElementById('case-study-scroll-gallery');
+    var inner = document.getElementById('case-study-scroll-gallery-inner');
+    if (!section || !inner) return;
+
+    var gallery = collectGalleryItems(data);
+    if (!gallery.length) {
+      section.hidden = true;
+      inner.innerHTML = '';
+      return;
+    }
+
+    var title = (data.title || 'Project').replace(/</g, '').slice(0, 120);
+    section.hidden = false;
+    inner.innerHTML = gallery
+      .map(function (item, idx) {
+        return (
+          '<figure class="cs-ref-scroll-gallery__item">' +
+          '<img src="' +
+          escapeHtml(item.url) +
+          '" alt="' +
+          escapeHtml(title + ', gallery ' + (idx + 1)) +
+          '" loading="lazy" decoding="async">' +
+          (item.caption
+            ? '<figcaption class="cs-ref-scroll-gallery__caption">' + escapeHtml(item.caption) + '</figcaption>'
+            : '') +
+          '</figure>'
+        );
+      })
+      .join('');
   }
 
   /**
@@ -214,7 +258,7 @@ export function initCaseStudyPage(slug: string): () => void {
 
     if (!strip) return;
 
-    var urls = collectImageUrls(data);
+    var urls = collectHeroStripUrls(data);
     var title = (data.title || 'Project').replace(/</g, '').slice(0, 120);
 
     strip.innerHTML = '';
@@ -259,7 +303,8 @@ export function initCaseStudyPage(slug: string): () => void {
     });
 
     var scrollCue = document.getElementById('case-study-scroll-cue');
-    if (scrollCue) scrollCue.hidden = urls.length <= 1;
+    var galleryCount = collectGalleryItems(data).length;
+    if (scrollCue) scrollCue.hidden = galleryCount === 0 && urls.length <= 1;
 
     var copyAside = document.querySelector('.cs-ref-copy');
     bindCaseStudyCopyGalleryOverlap(strip, copyAside);
@@ -461,19 +506,7 @@ export function initCaseStudyPage(slug: string): () => void {
       applyServices(data);
       resetHeroShellState();
       applyHeroImageStrip(data);
-
-      var bookEl = document.getElementById('case-study-book');
-      if (bookEl) {
-        var bookUrl = (data.book_call_url || '').trim() || '/contact';
-        bookEl.setAttribute('href', bookUrl);
-        if (/^https?:\/\//i.test(bookUrl)) {
-          bookEl.setAttribute('rel', 'noopener noreferrer');
-          bookEl.setAttribute('target', '_blank');
-        } else {
-          bookEl.removeAttribute('target');
-          bookEl.removeAttribute('rel');
-        }
-      }
+      applyScrollGallery(data);
 
       document.title = (data.title || 'Case study') + ' - Kamaan';
     })

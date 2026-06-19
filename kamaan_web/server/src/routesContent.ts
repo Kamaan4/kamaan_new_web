@@ -527,18 +527,17 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
     if (action === 'add-block') {
       const projectId = parsePositiveIntField(body.project_id);
       let mediaType = String(body.media_type ?? 'image').trim();
-      let layoutType = String(body.layout_type ?? 'short').trim();
+      let layoutType = String(body.layout_type ?? 'long').trim();
       const caption = String(body.caption ?? '').trim();
       const sortOrder = Number(body.sort_order ?? 0);
       if (!projectId) {
         res.status(400).json({
-          error:
-            'Valid project_id required. In Works portfolio, choose a project in “Case study / project”, then add the media block.',
+          error: 'Valid project_id required.',
         });
         return;
       }
       if (mediaType !== 'image' && mediaType !== 'video') mediaType = 'image';
-      if (layoutType !== 'long' && layoutType !== 'short') layoutType = 'short';
+      if (layoutType !== 'long' && layoutType !== 'short') layoutType = 'long';
       const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === 'media');
       if (!file) {
         res.status(400).json({ error: 'Missing uploaded file.' });
@@ -557,6 +556,46 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         [projectId, mediaType, layoutType, mediaUrl, caption, sortOrder]
       );
       res.json({ ok: true, id: String(ins.rows[0].id) });
+      return;
+    }
+
+    if (action === 'add-blocks-bulk') {
+      const projectId = parsePositiveIntField(body.project_id);
+      if (!projectId) {
+        res.status(400).json({ error: 'Valid project_id required.' });
+        return;
+      }
+      const files =
+        (req.files as Express.Multer.File[] | undefined)?.filter(
+          (f) => f.fieldname === 'media' && f.size > 0
+        ) ?? [];
+      if (!files.length) {
+        res.status(400).json({ error: 'Upload at least one image.' });
+        return;
+      }
+      const ord = await pool.query(
+        `SELECT COALESCE(MAX(sort_order), -1) AS max_ord FROM works_project_blocks WHERE project_id = $1`,
+        [projectId]
+      );
+      let sortOrder = Number(ord.rows[0]?.max_ord ?? -1) + 1;
+      const ids: string[] = [];
+      for (const file of files) {
+        let mediaUrl: string;
+        try {
+          mediaUrl = await uploadWorksMedia(file);
+        } catch {
+          res.status(400).json({ error: 'Allowed files: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV.' });
+          return;
+        }
+        const ins = await pool.query(
+          `INSERT INTO works_project_blocks (project_id, media_type, layout_type, media_url, caption, sort_order)
+           VALUES ($1,'image','long',$2,'',$3) RETURNING id`,
+          [projectId, mediaUrl, sortOrder]
+        );
+        ids.push(String(ins.rows[0].id));
+        sortOrder += 1;
+      }
+      res.json({ ok: true, ids, count: ids.length });
       return;
     }
 
@@ -665,6 +704,24 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
       }
       for (let i = 0; i < ids.length; i++) {
         await pool.query(`UPDATE works_projects SET sort_order = $1 WHERE id = $2`, [i, ids[i]]);
+      }
+      res.json({ ok: true });
+      return;
+    }
+
+    if (action === 'reorder-blocks') {
+      const rawIds = data.ids;
+      if (!Array.isArray(rawIds) || rawIds.length === 0) {
+        res.status(400).json({ error: 'ids array required.' });
+        return;
+      }
+      const ids = rawIds.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+      if (!ids.length) {
+        res.status(400).json({ error: 'Valid block ids required.' });
+        return;
+      }
+      for (let i = 0; i < ids.length; i++) {
+        await pool.query(`UPDATE works_project_blocks SET sort_order = $1 WHERE id = $2`, [i, ids[i]]);
       }
       res.json({ ok: true });
       return;

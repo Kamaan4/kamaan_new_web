@@ -80,6 +80,10 @@ export const worksApi = {
     form.append('action', 'add-block');
     return adminForm('/api/works-projects.php', form);
   },
+  addBlocksBulk: (form: FormData) => {
+    form.append('action', 'add-blocks-bulk');
+    return adminForm<{ ok: boolean; count?: number; ids?: string[] }>('/api/works-projects.php', form);
+  },
   updateBlock: (payload: Record<string, unknown>) =>
     adminJson('/api/works-projects.php', {
       method: 'PUT',
@@ -89,6 +93,12 @@ export const worksApi = {
   deleteBlock: (id: string | number) =>
     adminJson(`/api/works-projects.php?entity=block&id=${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
+    }),
+  reorderBlocks: (orderedIds: (string | number)[]) =>
+    adminJson('/api/works-projects.php', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reorder-blocks', ids: orderedIds.map(Number) }),
     }),
   reorderProjects: (orderedIds: (string | number)[]) =>
     adminJson('/api/works-projects.php', {
