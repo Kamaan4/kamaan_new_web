@@ -8,6 +8,8 @@ export type SpotlightTrackOptions = {
   enableHoverAutoAdvance?: boolean;
   /** When true, vertical wheel passes through to page scroll (Lenis) instead of moving the track. */
   passVerticalWheel?: boolean;
+  /** Called on scroll / wheel lerp so case-study copy can fade with gallery motion. */
+  onScroll?: () => void;
 };
 
 export function setupSpotlightTrack(
@@ -90,22 +92,56 @@ export function setupSpotlightTrack(
       trackEl.style.paddingRight = rightPad + 'px';
     }
 
+    /** Case study: cover sits on the right, clear of the left copy column; next slides peek from the right. */
+    function caseAlignPadding() {
+      var first = cards[0];
+      if (!first) return;
+      var cw = trackEl.clientWidth;
+      var cardW = first.offsetWidth;
+      var copyEl = document.querySelector('#case-study-hero .cs-ref-copy');
+      var copyW = copyEl ? copyEl.getBoundingClientRect().width : Math.round(cw * 0.42);
+      var gap = Math.max(20, Math.round(cw * 0.02));
+      var leftPad = Math.round(Math.max(copyW + gap, cw * 0.36));
+      var rightPeek = Math.max(48, Math.round(cw * 0.07));
+      var rightPad = Math.max(leftPad, cw - cardW - leftPad + rightPeek);
+      trackEl.style.paddingLeft = leftPad + 'px';
+      trackEl.style.paddingRight = rightPad + 'px';
+    }
+
     function applyTrackPadding() {
-      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
+      var align = trackEl.getAttribute('data-spotlight-align');
+      if (align === 'case') {
+        caseAlignPadding();
+      } else if (align === 'start') {
         startAlignPadding();
       } else {
         centerPadding();
       }
     }
 
+    function scrollAlignLeftGutter() {
+      var align = trackEl.getAttribute('data-spotlight-align');
+      if (align === 'case' || align === 'start') {
+        return parseFloat(trackEl.style.paddingLeft) || 18;
+      }
+      return 0;
+    }
+
     /** For left-aligned blog hero, “focus” sits on the leading card; centered mode uses viewport middle. */
     function spotlightFocusX(m) {
-      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
+      var align = trackEl.getAttribute('data-spotlight-align');
+      if (align === 'start' || align === 'case') {
         var first = cards[0];
         var fw = first ? first.offsetWidth : m.cw * 0.88;
         return m.sl + Math.min(m.cw * 0.34, Math.max(160, fw * 0.36));
       }
       return m.sl + m.cw / 2;
+    }
+
+    function notifyScroll() {
+      if (typeof opts.onScroll === 'function') {
+        opts.onScroll();
+      }
     }
 
     function activeIndex(mOpt) {
@@ -114,8 +150,8 @@ export function setupSpotlightTrack(
       var i;
       /* Start-aligned strip: index from scroll position vs each card's scroll target (same as scrollToIndex).
        * The old "focus X vs card center" metric disagreed with max scroll / padding and kept ← disabled. */
-      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
-        var lg = parseFloat(trackEl.style.paddingLeft) || 18;
+      if (trackEl.getAttribute('data-spotlight-align') === 'start' || trackEl.getAttribute('data-spotlight-align') === 'case') {
+        var lg = scrollAlignLeftGutter();
         var sl = m.sl;
         var bestDist = Infinity;
         for (i = 0; i < cards.length; i++) {
@@ -154,8 +190,8 @@ export function setupSpotlightTrack(
       var w = card.offsetWidth;
       var cw = trackEl.clientWidth;
       var target;
-      if (trackEl.getAttribute('data-spotlight-align') === 'start') {
-        var lg = parseFloat(trackEl.style.paddingLeft) || 18;
+      if (trackEl.getAttribute('data-spotlight-align') === 'start' || trackEl.getAttribute('data-spotlight-align') === 'case') {
+        var lg = scrollAlignLeftGutter();
         target = left - lg;
       } else {
         target = left - (cw - w) / 2;
@@ -200,7 +236,9 @@ export function setupSpotlightTrack(
     function updateDepthAndButtons() {
       var m = trackScrollMetrics();
       var focus = spotlightFocusX(m);
-      var startAlign = trackEl.getAttribute('data-spotlight-align') === 'start';
+      var startAlign =
+        trackEl.getAttribute('data-spotlight-align') === 'start' ||
+        trackEl.getAttribute('data-spotlight-align') === 'case';
       var maxDistance = m.cw * (startAlign ? 0.52 : 0.46);
       var innerRatio = startAlign ? 0.4 : 0.34;
       var i;
@@ -251,6 +289,7 @@ export function setupSpotlightTrack(
           if (typeof trackEl._kamaanUpdateDepthAndButtons === 'function') {
             trackEl._kamaanUpdateDepthAndButtons();
           }
+          notifyScroll();
         },
         { passive: true }
       );
@@ -322,6 +361,7 @@ export function setupSpotlightTrack(
           var dx = e.clientX - startX;
           if (Math.abs(dx) > 4) moved = true;
           trackEl.scrollLeft = startLeft - dx;
+          notifyScroll();
         },
         { passive: true }
       );
@@ -353,9 +393,11 @@ export function setupSpotlightTrack(
         if (Math.abs(diff) < 0.6) {
           trackEl.scrollLeft = st.target;
           st.raf = 0;
+          notifyScroll();
           return;
         }
         trackEl.scrollLeft += diff * 0.18;
+        notifyScroll();
         st.raf = window.requestAnimationFrame(runWheelLerp);
       }
 
@@ -365,6 +407,7 @@ export function setupSpotlightTrack(
         if (Math.abs(st.vel) < 0.065) {
           st.vel = 0;
           st.raf = 0;
+          notifyScroll();
           return;
         }
         var next = trackEl.scrollLeft + st.vel;
@@ -377,6 +420,7 @@ export function setupSpotlightTrack(
         }
         trackEl.scrollLeft = next;
         st.vel *= 0.948;
+        notifyScroll();
         st.raf = window.requestAnimationFrame(runWheelMomentum);
       }
 
@@ -472,6 +516,7 @@ export function setupSpotlightTrack(
     trackEl._kamaanReflow = function () {
       applyTrackPadding();
       updateDepthAndButtons();
+      notifyScroll();
     };
 
     applyTrackPadding();

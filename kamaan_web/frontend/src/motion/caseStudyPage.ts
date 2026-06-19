@@ -153,52 +153,88 @@ export function initCaseStudyPage(slug: string): () => void {
   }
 
   /**
-   * Hide hero copy while spotlight cards geometrically overlap it (desktop).
+   * Devin-style: copy stays readable on the cover slide, then fades as gallery slides in from the right.
    */
-  function bindCaseStudyCopyGalleryOverlap(strip, copyEl) {
+  function bindCaseStudyCopyScrollFade(strip, copyEl, heroShell) {
     if (caseStudyOverlapTeardown) {
       caseStudyOverlapTeardown();
       caseStudyOverlapTeardown = null;
     }
     if (!strip || !copyEl) return;
 
-    var OVERLAP_RATIO = 0.055;
-
-    function rectOverlapArea(a, b) {
-      var left = Math.max(a.left, b.left);
-      var top = Math.max(a.top, b.top);
-      var right = Math.min(a.right, b.right);
-      var bottom = Math.min(a.bottom, b.bottom);
-      var w = right - left;
-      var h = bottom - top;
-      if (w <= 0 || h <= 0) return 0;
-      return w * h;
+    function resetCopyVisual() {
+      copyEl.classList.remove('cs-ref-copy--hidden-by-gallery');
+      copyEl.style.opacity = '';
+      copyEl.style.transform = '';
+      copyEl.style.filter = '';
+      copyEl.style.pointerEvents = '';
+      copyEl.style.visibility = '';
+      if (heroShell) {
+        heroShell.style.removeProperty('--cs-gallery');
+        heroShell.classList.remove('cs-ref--gallery-scroll');
+      }
     }
 
     function update() {
       if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px)').matches) {
-        copyEl.classList.remove('cs-ref-copy--hidden-by-gallery');
+        resetCopyVisual();
         return;
       }
+
       var cards = strip.querySelectorAll('.blog-spotlight-card');
       if (!cards.length) {
-        copyEl.classList.remove('cs-ref-copy--hidden-by-gallery');
+        resetCopyVisual();
         return;
       }
-      var copyRect = copyEl.getBoundingClientRect();
-      var copyArea = copyRect.width * copyRect.height;
-      if (!copyArea) return;
 
-      var totalOverlap = 0;
+      var copyRect = copyEl.getBoundingClientRect();
+      if (!copyRect.width) return;
+
+      var opacity = 1;
       var i;
-      for (i = 0; i < cards.length; i++) {
-        totalOverlap += rectOverlapArea(copyRect, cards[i].getBoundingClientRect());
+
+      if (cards.length > 1) {
+        var first = cards[0];
+        var second = cards[1];
+        var step = second.offsetLeft - first.offsetLeft;
+        if (step > 0) {
+          var progress = strip.scrollLeft / step;
+          if (progress < 0) progress = 0;
+          if (progress > 1) progress = 1;
+          opacity = 1 - progress;
+        }
       }
-      copyEl.classList.toggle('cs-ref-copy--hidden-by-gallery', totalOverlap / copyArea >= OVERLAP_RATIO);
+
+      for (i = 0; i < cards.length; i++) {
+        if (i === 0 && strip.scrollLeft < 4) continue;
+        var cardRect = cards[i].getBoundingClientRect();
+        if (cardRect.right <= copyRect.left || cardRect.left >= copyRect.right) continue;
+        var overlap =
+          (Math.min(cardRect.right, copyRect.right) - Math.max(cardRect.left, copyRect.left)) /
+          copyRect.width;
+        if (overlap > 0) {
+          opacity = Math.min(opacity, 1 - overlap * 1.15);
+        }
+      }
+
+      if (opacity < 0) opacity = 0;
+      if (opacity > 1) opacity = 1;
+
+      copyEl.classList.remove('cs-ref-copy--hidden-by-gallery');
+      copyEl.style.opacity = String(opacity);
+      copyEl.style.transform = opacity < 1 ? 'translateX(' + (-10 * (1 - opacity)).toFixed(2) + 'px)' : '';
+      copyEl.style.filter = opacity < 1 ? 'blur(' + ((1 - opacity) * 3.5).toFixed(2) + 'px)' : '';
+      copyEl.style.pointerEvents = opacity < 0.2 ? 'none' : '';
+      copyEl.style.visibility = opacity < 0.04 ? 'hidden' : 'visible';
+
+      if (heroShell) {
+        heroShell.style.setProperty('--cs-gallery', String(1 - opacity));
+        heroShell.classList.toggle('cs-ref--gallery-scroll', opacity < 0.98);
+      }
     }
 
     var raf = 0;
-    function onScrollOrResize() {
+    function scheduleUpdate() {
       if (raf) return;
       raf = window.requestAnimationFrame(function () {
         raf = 0;
@@ -206,23 +242,25 @@ export function initCaseStudyPage(slug: string): () => void {
       });
     }
 
-    strip.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    strip.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
 
     var imgs = strip.querySelectorAll('img');
     for (var j = 0; j < imgs.length; j++) {
       if (!imgs[j].complete) {
-        imgs[j].addEventListener('load', onScrollOrResize, { once: true });
+        imgs[j].addEventListener('load', scheduleUpdate, { once: true });
       }
     }
 
-    update();
+    scheduleUpdate();
 
     caseStudyOverlapTeardown = function () {
-      strip.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
-      copyEl.classList.remove('cs-ref-copy--hidden-by-gallery');
+      strip.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      resetCopyVisual();
     };
+
+    return scheduleUpdate;
   }
 
   /** Same markup/classes as blog spotlight — behavior from spotlightTrack module */
@@ -273,16 +311,24 @@ export function initCaseStudyPage(slug: string): () => void {
 
     if (visual) visual.hidden = false;
 
+    strip.setAttribute('data-spotlight-align', 'case');
+
+    var copyAside = document.querySelector('.cs-ref-copy');
+    var syncCopyFade = bindCaseStudyCopyScrollFade(strip, copyAside, shell);
+
     setupSpotlightTrack(strip, prevBtn, nextBtn, {
       enableHoverAutoAdvance: false,
       horizontalFlow: false,
+      onScroll: syncCopyFade || undefined,
     });
+
+    if (typeof strip._kamaanReflow === 'function') {
+      strip._kamaanReflow();
+    }
+    if (syncCopyFade) syncCopyFade();
 
     var scrollCue = document.getElementById('case-study-scroll-cue');
     if (scrollCue) scrollCue.hidden = urls.length <= 1;
-
-    var copyAside = document.querySelector('.cs-ref-copy');
-    bindCaseStudyCopyGalleryOverlap(strip, copyAside);
   }
 
   function buildServicesList(data) {

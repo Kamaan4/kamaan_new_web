@@ -570,22 +570,16 @@
   max-width: min(920px, 100%);
   padding: clamp(28px, 8vh, 80px) 0 clamp(28px, 6vh, 60px);
   transition:
-    opacity 0.42s ease,
-    visibility 0.42s ease,
+    opacity 0.08s linear,
+    visibility 0.08s linear,
     transform 0.75s cubic-bezier(0.22, 1, 0.2, 1),
-    filter 0.45s ease;
+    filter 0.35s ease;
+  will-change: opacity, transform, filter;
 }
 
 @media (min-width: 901px) {
   .cs-ref-copy {
     max-width: min(640px, 100%);
-  }
-
-  /* Faded by JS when gallery cards overlap the copy rect */
-  .cs-ref-copy.cs-ref-copy--hidden-by-gallery {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
   }
 }
 
@@ -752,6 +746,16 @@
 .case-study-page .blog-spotlight-card.blog-spotlight-card--case {
   grid-template-columns: 1fr;
   min-height: clamp(260px, 36vh, 420px);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.case-study-page .blog-spotlight__track[data-spotlight-align='case'] {
+  scroll-padding-inline: 0 clamp(48px, 7vw, 96px);
+}
+
+.cs-ref-shell.cs-ref--gallery-scroll .cs-ref-scroll-cue {
+  opacity: calc(0.35 + (1 - var(--cs-gallery, 0)) * 0.57);
 }
 
 .case-study-page .blog-spotlight-card.blog-spotlight-card--case .blog-spotlight-card__media {
@@ -765,10 +769,6 @@
 /* Case study: one image at a time — snap as you scroll horizontally. */
 .case-study-page .blog-spotlight__track {
   scroll-snap-type: x mandatory;
-}
-
-.case-study-page .blog-spotlight-card.blog-spotlight-card--case {
-  scroll-snap-align: center;
 }
 
 /* Case study gallery: free horizontal flow (no snap fighting wheel momentum). */
