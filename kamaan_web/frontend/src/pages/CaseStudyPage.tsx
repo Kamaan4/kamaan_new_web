@@ -109,6 +109,23 @@ export function CaseStudyPage() {
   useLayoutEffect(() => {
     if (!slug) return;
     wireWorksDetailPath(slug);
+
+    try {
+      if (sessionStorage.getItem('cs-slide-enter') === '1') {
+        sessionStorage.removeItem('cs-slide-enter');
+        document.body.classList.add('cs-ref-slide-enter-pending');
+        requestAnimationFrame(() => {
+          document.body.classList.remove('cs-ref-slide-enter-pending');
+          document.body.classList.add('cs-ref-slide-entering');
+        });
+        const enterTimer = window.setTimeout(() => {
+          document.body.classList.remove('cs-ref-slide-entering');
+        }, 540);
+        return () => window.clearTimeout(enterTimer);
+      }
+    } catch {
+      /* ignore */
+    }
   }, [slug]);
 
   useEffect(() => {
@@ -144,6 +161,7 @@ export function CaseStudyPage() {
       if (rippleTimer) window.clearTimeout(rippleTimer);
       cleanupCaseStudy();
       document.documentElement.classList.remove('case-study-lock');
+      document.body.classList.remove('cs-ref-slide-exiting', 'cs-ref-slide-entering', 'cs-ref-slide-enter-pending');
       document.body.className = '';
       try {
         const w = window as unknown as {
