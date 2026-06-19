@@ -330,7 +330,12 @@ async function fetchBlocks(projectId: number) {
   }));
 }
 
-async function ensureCaseStudyExists(slug: string, title: string, industry: string): Promise<void> {
+async function syncCaseStudy(
+  slug: string,
+  title: string,
+  industry: string,
+  isPublished: number
+): Promise<void> {
   const s = slug.trim();
   if (!s) return;
   const year = new Date().getFullYear();
@@ -341,12 +346,12 @@ async function ensureCaseStudyExists(slug: string, title: string, industry: stri
   await pool.query(
     `INSERT INTO case_studies
        (slug, title, year, industry, tagline, hero_color, hero_initials, client_name, client_country_code, location_label, timezone, book_call_url, is_published)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 1)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (slug) DO UPDATE SET
        title = EXCLUDED.title,
        industry = EXCLUDED.industry,
        year = EXCLUDED.year,
-       is_published = 1`,
+       is_published = EXCLUDED.is_published`,
     [
       s,
       title || s.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -360,8 +365,22 @@ async function ensureCaseStudyExists(slug: string, title: string, industry: stri
       '',
       'UTC',
       '',
+      isPublished ? 1 : 0,
     ]
   );
+}
+
+async function uniqueWorksSlug(title: string): Promise<string> {
+  let base = normalizeSlug(title);
+  if (!base) base = 'work';
+  let candidate = base;
+  let n = 2;
+  while (true) {
+    const { rows } = await pool.query(`SELECT 1 FROM works_projects WHERE slug = $1 LIMIT 1`, [candidate]);
+    if (!rows[0]) return candidate;
+    candidate = `${base}-${n}`;
+    n += 1;
+  }
 }
 
 async function uploadWorksMedia(file: Express.Multer.File): Promise<string> {
@@ -460,17 +479,17 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
 
     if (action === 'create-project') {
       const title = String(body.title ?? '').trim();
-      const slug = String(body.slug ?? '').trim();
       const industry = String(body.industry ?? 'all').trim();
       const categories = String(body.categories ?? '').trim();
       const summary = String(body.summary ?? '').trim();
       let mainMediaType = String(body.main_media_type ?? 'image').trim();
       const sortOrder = Number(body.sort_order ?? 0);
       const isPublished = String(body.is_published ?? '1') === '0' ? 0 : 1;
-      if (!title || !slug) {
-        res.status(400).json({ error: 'Title and slug are required.' });
+      if (!title) {
+        res.status(400).json({ error: 'Title is required.' });
         return;
       }
+      const slug = await uniqueWorksSlug(title);
       if (mainMediaType !== 'image' && mainMediaType !== 'video') mainMediaType = 'image';
       const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === 'main_media');
       if (!file) {
@@ -494,8 +513,8 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
         [title, slug, industry, categories, summary, mainMediaType, mainMediaUrl, isPublished, sortOrder]
       );
-      await ensureCaseStudyExists(slug, title, industry);
-      res.json({ ok: true, id: String(ins.rows[0].id) });
+      await syncCaseStudy(slug, title, industry, isPublished);
+      res.json({ ok: true, id: String(ins.rows[0].id), slug });
       return;
     }
 
@@ -541,16 +560,21 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         res.status(400).json({ error: 'Valid id required.' });
         return;
       }
+      const existing = await pool.query(`SELECT slug FROM works_projects WHERE id = $1 LIMIT 1`, [id]);
+      const slug = String(existing.rows[0]?.slug ?? '').trim();
+      if (!slug) {
+        res.status(404).json({ error: 'Project not found.' });
+        return;
+      }
       const title = String(body.title ?? '').trim();
-      const slug = String(body.slug ?? '').trim();
       const industry = String(body.industry ?? 'all').trim();
       const categories = String(body.categories ?? '').trim();
       const summary = String(body.summary ?? '').trim();
       let mainMediaType = String(body.main_media_type ?? 'image').trim();
       const sortOrder = Number(body.sort_order ?? 0);
       const isPublished = String(body.is_published ?? '1') === '0' ? 0 : 1;
-      if (!title || !slug) {
-        res.status(400).json({ error: 'Title and slug are required.' });
+      if (!title) {
+        res.status(400).json({ error: 'Title is required.' });
         return;
       }
       if (mainMediaType !== 'image' && mainMediaType !== 'video') mainMediaType = 'image';
@@ -565,20 +589,20 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         }
         await pool.query(
           `UPDATE works_projects SET
-             title = $1, slug = $2, industry = $3, categories = $4, summary = $5, main_media_type = $6, main_media_url = $7, sort_order = $8, is_published = $9
-           WHERE id = $10`,
-          [title, slug, industry, categories, summary, mainMediaType, newMain, sortOrder, isPublished, id]
+             title = $1, industry = $2, categories = $3, summary = $4, main_media_type = $5, main_media_url = $6, sort_order = $7, is_published = $8
+           WHERE id = $9`,
+          [title, industry, categories, summary, mainMediaType, newMain, sortOrder, isPublished, id]
         );
       } else {
         await pool.query(
           `UPDATE works_projects SET
-             title = $1, slug = $2, industry = $3, categories = $4, summary = $5, main_media_type = $6, sort_order = $7, is_published = $8
-           WHERE id = $9`,
-          [title, slug, industry, categories, summary, mainMediaType, sortOrder, isPublished, id]
+             title = $1, industry = $2, categories = $3, summary = $4, main_media_type = $5, sort_order = $6, is_published = $7
+           WHERE id = $8`,
+          [title, industry, categories, summary, mainMediaType, sortOrder, isPublished, id]
         );
       }
-      await ensureCaseStudyExists(slug, title, industry);
-      res.json({ ok: true, id: String(id) });
+      await syncCaseStudy(slug, title, industry, isPublished);
+      res.json({ ok: true, id: String(id), slug });
       return;
     }
 
@@ -597,22 +621,46 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         res.status(400).json({ error: 'Valid id required.' });
         return;
       }
+      const existing = await pool.query(`SELECT slug FROM works_projects WHERE id = $1 LIMIT 1`, [id]);
+      const slug = String(existing.rows[0]?.slug ?? '').trim();
+      if (!slug) {
+        res.status(404).json({ error: 'Project not found.' });
+        return;
+      }
       const title = String(data.title ?? '').trim();
-      const slug = String(data.slug ?? '').trim();
       const industry = String(data.industry ?? 'all').trim();
       const categories = String(data.categories ?? '').trim();
       const summary = String(data.summary ?? '').trim();
       const sortOrder = Number(data.sort_order ?? 0);
       const isPublished = Number(data.is_published) === 1 ? 1 : 0;
-      if (!title || !slug) {
-        res.status(400).json({ error: 'Title and slug are required.' });
+      if (!title) {
+        res.status(400).json({ error: 'Title is required.' });
         return;
       }
       await pool.query(
-        `UPDATE works_projects SET title = $1, slug = $2, industry = $3, categories = $4, summary = $5, sort_order = $6, is_published = $7 WHERE id = $8`,
-        [title, slug, industry, categories, summary, sortOrder, isPublished, id]
+        `UPDATE works_projects SET title = $1, industry = $2, categories = $3, summary = $4, sort_order = $5, is_published = $6 WHERE id = $7`,
+        [title, industry, categories, summary, sortOrder, isPublished, id]
       );
-      res.json({ ok: true, id: String(id) });
+      await syncCaseStudy(slug, title, industry, isPublished);
+      res.json({ ok: true, id: String(id), slug });
+      return;
+    }
+
+    if (action === 'reorder-projects') {
+      const rawIds = data.ids;
+      if (!Array.isArray(rawIds) || rawIds.length === 0) {
+        res.status(400).json({ error: 'ids array required.' });
+        return;
+      }
+      const ids = rawIds.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+      if (!ids.length) {
+        res.status(400).json({ error: 'Valid ids required.' });
+        return;
+      }
+      for (let i = 0; i < ids.length; i++) {
+        await pool.query(`UPDATE works_projects SET sort_order = $1 WHERE id = $2`, [i, ids[i]]);
+      }
+      res.json({ ok: true });
       return;
     }
 

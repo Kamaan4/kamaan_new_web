@@ -11,6 +11,7 @@ import { ContactPage } from '@/pages/ContactPage';
 import { BookingPage } from '@/pages/BookingPage';
 import { CaseStudyPage } from '@/pages/CaseStudyPage';
 import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
+import { LegacyCaseStudySlugRedirect } from '@/pages/LegacyCaseStudySlugRedirect';
 import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="/" element={<RootLayout />}>
           <Route index element={<HomePage />} />
           <Route path="works" element={<WorksPage />} />
+          <Route path="works/:slug" element={<CaseStudyPage />} />
           <Route path="services" element={<ServicesPage />} />
           <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
           <Route path="blog" element={<BlogPage />} />
@@ -63,7 +65,7 @@ export default function App() {
             }
           />
           <Route path="case-study" element={<LegacyCaseStudyQueryRedirect />} />
-          <Route path="case-study/:slug" element={<CaseStudyPage />} />
+          <Route path="case-study/:slug" element={<LegacyCaseStudySlugRedirect />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

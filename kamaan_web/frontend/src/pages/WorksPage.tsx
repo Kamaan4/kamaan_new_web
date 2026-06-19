@@ -5,6 +5,7 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
 import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
 import { apiFetch, type WorksProject } from '@/lib/api';
+import { WORKS_INDUSTRIES } from '@/lib/worksIndustries';
 
 export function WorksPage() {
   usePurgeSpaScrollOnUnmount();
@@ -60,14 +61,11 @@ export function WorksPage() {
                   onChange={(e) => setIndustry(e.target.value)}
                 >
                   <option value="all">All</option>
-                  <option value="sport">Sport</option>
-                  <option value="ecommerce">E-commerce</option>
-                  <option value="saas">SaaS</option>
-                  <option value="beauty">Beauty & Wellness</option>
-                  <option value="finance">Finance</option>
-                  <option value="telecom">Telecom</option>
-                  <option value="interior">Interior</option>
-                  <option value="water">Beverage</option>
+                  {WORKS_INDUSTRIES.map((ind) => (
+                    <option key={ind.value} value={ind.value}>
+                      {ind.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

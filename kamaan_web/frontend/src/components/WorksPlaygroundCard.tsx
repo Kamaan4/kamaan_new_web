@@ -1,4 +1,5 @@
 import { PlaygroundHoverCard } from '@/components/PlaygroundHoverCard';
+import { worksDetailPath } from '@/lib/slugify';
 
 type WorksPlaygroundCardProps = {
   slug: string;
@@ -19,7 +20,7 @@ export function WorksPlaygroundCard({
 }: WorksPlaygroundCardProps) {
   return (
     <PlaygroundHoverCard
-      to={`/case-study/${encodeURIComponent(slug)}`}
+      to={worksDetailPath(slug)}
       title={title}
       categories={categories}
       mediaType={mediaType}

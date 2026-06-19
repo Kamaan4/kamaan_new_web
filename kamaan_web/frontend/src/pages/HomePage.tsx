@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { apiFetch, type OurWorksGalleryPayload, type TrustedFoundersPayload, type WorksProject } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
+import { worksDetailPath } from '@/lib/slugify';
 import { ExpertiseSection } from '@/components/ExpertiseSection';
 import { OurWorksGallerySection } from '@/components/OurWorksGallerySection';
 import { SiteCta } from '@/components/SiteCta';
@@ -485,7 +486,7 @@ export function HomePage() {
                 <div key={item.key} className="orbit-card">
                   {item.kind === 'work' ? (
                     <Link
-                      to={`/case-study/${encodeURIComponent(item.slug)}`}
+                      to={worksDetailPath(item.slug)}
                       className="orbit-card__link"
                       title={item.title}
                     >

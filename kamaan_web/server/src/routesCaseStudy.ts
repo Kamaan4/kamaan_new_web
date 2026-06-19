@@ -4,11 +4,14 @@ import { pool } from './db.js';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession } from './auth.js';
 
-const CASE_SELECT_PUBLIC = `SELECT id, slug, title, year, industry, tagline, hero_intro, hero_color, hero_initials,
-  client_name, client_country_code, location_label, timezone, book_call_url, launch_project_url, launch_project_label,
-  promo_kicker, promo_headline, promo_badge, promo_video_url, promo_video_poster_url, promo_overlay_label,
-  case_study_video_title, case_study_video_title_color, post_video_heading, post_video_description
-  FROM case_studies WHERE slug = $1 AND is_published = 1 LIMIT 1`;
+const CASE_SELECT_PUBLIC = `SELECT cs.id, cs.slug, cs.title, cs.year, cs.industry, cs.tagline, cs.hero_intro, cs.hero_color, cs.hero_initials,
+  cs.client_name, cs.client_country_code, cs.location_label, cs.timezone, cs.book_call_url, cs.launch_project_url, cs.launch_project_label,
+  cs.promo_kicker, cs.promo_headline, cs.promo_badge, cs.promo_video_url, cs.promo_video_poster_url, cs.promo_overlay_label,
+  cs.case_study_video_title, cs.case_study_video_title_color, cs.post_video_heading, cs.post_video_description,
+  wp.main_media_url AS cover_url, wp.main_media_type AS cover_media_type
+  FROM case_studies cs
+  INNER JOIN works_projects wp ON wp.slug = cs.slug AND wp.is_published = 1
+  WHERE cs.slug = $1 AND cs.is_published = 1 LIMIT 1`;
 
 export function installCaseStudyRoutes(app: Express): void {
   app.all('/api/case-study.php', caseStudyPublicHandler);
@@ -280,6 +283,7 @@ async function caseStudyAdminHandler(req: Request, res: Response): Promise<void>
           ]
         );
       }
+      await pool.query(`UPDATE works_projects SET is_published = $1 WHERE slug = $2`, [isPublished, slug]);
       res.json({ ok: true, slug });
     } catch (e: unknown) {
       const err = e as { code?: string; message?: string };

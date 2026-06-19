@@ -90,7 +90,13 @@ export const worksApi = {
     adminJson(`/api/works-projects.php?entity=block&id=${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
     }),
-  reorderProjects: (a: WorksProject, b: WorksProject, ordA: number, ordB: number) =>
+  reorderProjects: (orderedIds: (string | number)[]) =>
+    adminJson('/api/works-projects.php', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reorder-projects', ids: orderedIds.map(Number) }),
+    }),
+  reorderProjectsSwap: (a: WorksProject, b: WorksProject, ordA: number, ordB: number) =>
     Promise.all([
       adminJson('/api/works-projects.php', {
         method: 'PUT',

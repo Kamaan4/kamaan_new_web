@@ -6,10 +6,11 @@ import caseStudyRootHtml from '@/markup/case-study-root.html?raw';
 import { initCaseStudyPage } from '@/motion/caseStudyPage';
 import { loadScript } from '@/lib/loadScript';
 
-function wireCaseStudySlug(slug: string) {
-  const path = `/case-study/${encodeURIComponent(slug)}`;
-  const search = `slug=${encodeURIComponent(slug)}`;
-  window.history.replaceState(window.history.state, '', `${path}?${search}`);
+import { worksDetailPath } from '@/lib/slugify';
+
+function wireWorksDetailPath(slug: string) {
+  const path = worksDetailPath(slug);
+  window.history.replaceState(window.history.state, '', path);
 }
 
 function initRipples() {
@@ -97,7 +98,7 @@ export function CaseStudyPage() {
 
   useLayoutEffect(() => {
     if (!slug) return;
-    wireCaseStudySlug(slug);
+    wireWorksDetailPath(slug);
   }, [slug]);
 
   useEffect(() => {

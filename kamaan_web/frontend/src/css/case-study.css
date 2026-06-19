@@ -777,6 +777,25 @@
     box-shadow 0.34s ease;
 }
 
+.cs-ref-scroll-cue {
+  position: fixed;
+  right: clamp(20px, 4vw, 48px);
+  bottom: clamp(20px, 4vh, 36px);
+  z-index: 12;
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cs-accent, #7ee8d3);
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.cs-ref-scroll-cue[hidden] {
+  display: none !important;
+}
+
 @media (max-width: 900px) {
   .cs-ref-shell {
     padding-bottom: 24px;

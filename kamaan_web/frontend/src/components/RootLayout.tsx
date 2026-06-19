@@ -7,6 +7,7 @@ import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
 
 function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/case-study')) return true;
+  if (/^\/works\/[^/]+/.test(pathname)) return true;
   if (pathname === '/booking') return true;
   if (pathname.startsWith('/team/aubi') || pathname.startsWith('/team/founder')) return true;
   if (pathname.startsWith('/admin')) return true;

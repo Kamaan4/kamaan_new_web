@@ -146,7 +146,7 @@ export type ServiceOfferingAdmin = {
 };
 
 export const ADMIN_TABS = [
-  { id: 'works', label: 'Works portfolio', path: '/admin/works' },
+  { id: 'works', label: 'Case studies', path: '/admin/works' },
   { id: 'blog', label: 'Blog posts', path: '/admin/blog' },
   { id: 'settings', label: 'Site settings', path: '/admin/settings' },
   { id: 'services', label: 'Services', path: '/admin/services' },

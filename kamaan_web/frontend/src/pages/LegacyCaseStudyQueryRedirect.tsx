@@ -4,6 +4,6 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 export function LegacyCaseStudyQueryRedirect() {
   const [params] = useSearchParams();
   const slug = (params.get('slug') || '').trim();
-  if (slug) return <Navigate to={`/case-study/${encodeURIComponent(slug)}`} replace />;
+  if (slug) return <Navigate to={`/works/${encodeURIComponent(slug)}`} replace />;
   return <Navigate to="/works" replace />;
 }

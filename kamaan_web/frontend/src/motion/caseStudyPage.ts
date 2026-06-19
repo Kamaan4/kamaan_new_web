@@ -95,29 +95,38 @@ export function initCaseStudyPage(slug: string): () => void {
     if (!s) return '';
     if (/^https?:\/\//i.test(s)) return s;
     if (s.indexOf('//') === 0) return s;
-    // DB / uploads use ./media/... — relative to current path that becomes /case-study/media/... (404).
+    // DB / uploads use ./media/... — relative to current path that becomes /works/.../media/... (404).
     if (s.indexOf('./media/') === 0) {
       s = '/media/' + s.slice('./media/'.length);
     } else if (s.charAt(0) !== '/' && s.indexOf('media/') === 0) {
       s = '/' + s;
     }
-    // Root-relative (/media/...) must resolve from origin, not from /case-study/...
+    // Root-relative (/media/...) must resolve from origin, not from /works/:slug/
     if (s.charAt(0) === '/') return new URL(s, window.location.origin).href;
     return new URL(s, window.location.href).href;
   }
 
   function collectImageUrls(data) {
     var urls = [];
+    var seen = {};
+
+    function pushUrl(raw) {
+      var u = resolveMediaUrl(raw || '');
+      if (!u || seen[u]) return;
+      seen[u] = true;
+      urls.push(u);
+    }
+
+    pushUrl(data.cover_url || '');
     var poster = (data.promo_video_poster_url || '').trim();
-    if (poster) urls.push(resolveMediaUrl(poster));
+    if (poster) pushUrl(poster);
 
     var items = data.gallery;
     if (Array.isArray(items)) {
       for (var i = 0; i < items.length; i++) {
         var mediaType = (items[i].media_type != null ? String(items[i].media_type) : 'image').trim().toLowerCase();
         if (mediaType === 'video') continue;
-        var u = resolveMediaUrl(items[i].image_url || '');
-        if (u) urls.push(u);
+        pushUrl(items[i].image_url || '');
       }
     }
     return urls;
@@ -248,6 +257,9 @@ export function initCaseStudyPage(slug: string): () => void {
       enableHoverAutoAdvance: false,
       horizontalFlow: true,
     });
+
+    var scrollCue = document.getElementById('case-study-scroll-cue');
+    if (scrollCue) scrollCue.hidden = urls.length <= 1;
 
     var copyAside = document.querySelector('.cs-ref-copy');
     bindCaseStudyCopyGalleryOverlap(strip, copyAside);
