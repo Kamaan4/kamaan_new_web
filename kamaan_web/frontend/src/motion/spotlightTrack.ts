@@ -8,6 +8,8 @@ export type SpotlightTrackOptions = {
   enableHoverAutoAdvance?: boolean;
   /** When true, vertical wheel passes through to page scroll (Lenis) instead of moving the track. */
   passVerticalWheel?: boolean;
+  /** Case study: wheel advances one slide at a time (avoids snap vs lerp fighting). */
+  discreteWheel?: boolean;
   /** Called on scroll / wheel lerp so case-study copy can fade with gallery motion. */
   onScroll?: () => void;
 };
@@ -106,6 +108,7 @@ export function setupSpotlightTrack(
       var rightPad = Math.max(leftPad, cw - cardW - leftPad + rightPeek);
       trackEl.style.paddingLeft = leftPad + 'px';
       trackEl.style.paddingRight = rightPad + 'px';
+      trackEl.style.scrollPaddingInlineStart = leftPad + 'px';
     }
 
     function applyTrackPadding() {
@@ -386,6 +389,8 @@ export function setupSpotlightTrack(
 
     if (!trackEl._kamaanWheelBound) {
       trackEl._kamaanWheelState = { target: trackEl.scrollLeft, vel: 0, raf: 0 };
+      var lastDiscreteWheelAt = 0;
+      var DISCRETE_WHEEL_MS = 420;
 
       function runWheelLerp() {
         var st = trackEl._kamaanWheelState;
@@ -473,6 +478,24 @@ export function setupSpotlightTrack(
           } catch (ignore) {
             /* ignore */
           }
+
+          if (opts.discreteWheel) {
+            stopWheelAnimation();
+            var nowDiscrete = Date.now();
+            if (nowDiscrete - lastDiscreteWheelAt < DISCRETE_WHEEL_MS) {
+              return;
+            }
+            lastDiscreteWheelAt = nowDiscrete;
+            var curIdx = activeIndex();
+            if (delta > 0 && curIdx < cards.length - 1) {
+              scrollToIndex(curIdx + 1, reduceMotion ? 'auto' : 'smooth');
+            } else if (delta < 0 && curIdx > 0) {
+              scrollToIndex(curIdx - 1, reduceMotion ? 'auto' : 'smooth');
+            }
+            notifyScroll();
+            return;
+          }
+
           var useFlow = !!trackEl._kamaanUseHorizontalFlow && !reduceMotion;
 
           if (useFlow) {

@@ -209,43 +209,28 @@ export function initCaseStudyPage(slug: string): () => void {
         return;
       }
 
-      var copyRect = copyEl.getBoundingClientRect();
-      if (!copyRect.width) return;
-
-      var opacity = 1;
-      var i;
-
-      if (cards.length > 1) {
-        var first = cards[0];
-        var second = cards[1];
-        var step = second.offsetLeft - first.offsetLeft;
-        if (step > 0) {
-          var progress = strip.scrollLeft / step;
-          if (progress < 0) progress = 0;
-          if (progress > 1) progress = 1;
-          opacity = 1 - progress;
-        }
+      if (cards.length <= 1 || strip.scrollLeft < 6) {
+        resetCopyVisual();
+        return;
       }
 
-      for (i = 0; i < cards.length; i++) {
-        if (i === 0 && strip.scrollLeft < 4) continue;
-        var cardRect = cards[i].getBoundingClientRect();
-        if (cardRect.right <= copyRect.left || cardRect.left >= copyRect.right) continue;
-        var overlap =
-          (Math.min(cardRect.right, copyRect.right) - Math.max(cardRect.left, copyRect.left)) /
-          copyRect.width;
-        if (overlap > 0) {
-          opacity = Math.min(opacity, 1 - overlap * 1.15);
-        }
+      var first = cards[0];
+      var second = cards[1];
+      var step = second.offsetLeft - first.offsetLeft;
+      if (step <= 0) {
+        resetCopyVisual();
+        return;
       }
 
-      if (opacity < 0) opacity = 0;
-      if (opacity > 1) opacity = 1;
+      var progress = strip.scrollLeft / step;
+      if (progress < 0) progress = 0;
+      if (progress > 1) progress = 1;
+      var opacity = 1 - progress;
 
       copyEl.classList.remove('cs-ref-copy--hidden-by-gallery');
       copyEl.style.opacity = String(opacity);
       copyEl.style.transform = opacity < 1 ? 'translateX(' + (-10 * (1 - opacity)).toFixed(2) + 'px)' : '';
-      copyEl.style.filter = opacity < 1 ? 'blur(' + ((1 - opacity) * 3.5).toFixed(2) + 'px)' : '';
+      copyEl.style.filter = '';
       copyEl.style.pointerEvents = opacity < 0.2 ? 'none' : '';
       copyEl.style.visibility = opacity < 0.04 ? 'hidden' : 'visible';
 
@@ -405,6 +390,7 @@ export function initCaseStudyPage(slug: string): () => void {
     setupSpotlightTrack(strip, prevBtn, nextBtn, {
       enableHoverAutoAdvance: false,
       horizontalFlow: false,
+      discreteWheel: true,
       onScroll: syncCopyFade || undefined,
     });
 

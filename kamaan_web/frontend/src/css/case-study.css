@@ -572,9 +572,8 @@
   transition:
     opacity 0.08s linear,
     visibility 0.08s linear,
-    transform 0.75s cubic-bezier(0.22, 1, 0.2, 1),
-    filter 0.35s ease;
-  will-change: opacity, transform, filter;
+    transform 0.75s cubic-bezier(0.22, 1, 0.2, 1);
+  will-change: opacity, transform;
 }
 
 @media (min-width: 901px) {
@@ -746,8 +745,15 @@
 .case-study-page .blog-spotlight-card.blog-spotlight-card--case {
   grid-template-columns: 1fr;
   min-height: clamp(260px, 36vh, 420px);
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
+  scroll-snap-align: start;
+  scroll-snap-stop: normal;
+}
+
+@media (min-width: 901px) {
+  .case-study-page .blog-spotlight-card.blog-spotlight-card--case {
+    flex: 0 0 min(54vw, 860px);
+    width: min(54vw, 860px);
+  }
 }
 
 .case-study-page .blog-spotlight__track[data-spotlight-align='case'] {
@@ -769,6 +775,10 @@
 /* Case study: one image at a time — snap as you scroll horizontally. */
 .case-study-page .blog-spotlight__track {
   scroll-snap-type: x mandatory;
+}
+
+.case-study-page .blog-spotlight__track.is-dragging {
+  scroll-snap-type: none;
 }
 
 /* Case study gallery: free horizontal flow (no snap fighting wheel momentum). */
