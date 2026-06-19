@@ -53,7 +53,7 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     title: 'Marketing',
     suit: 'hearts',
     kicker:
-      'What goes unseen is usually what makes everything else possible. We run the behind-the-scenes work that keeps a brand moving daily, ongoing social media management, website retainers, and direct VA support, all handled with the same accountability as the work people actually see.',
+      'Visibility without strategy is just noise. We treat attention as something earned, not chased. Meta Ads, social management, and content built around CTR, CPC, CPA, and ROAS, turning reach into results.',
     items: [
       'Campaign strategy',
       'Paid media',
@@ -66,7 +66,8 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     id: 'management',
     title: 'Management',
     suit: 'clubs',
-    kicker: 'Delivery ops',
+    kicker:
+      'What goes unseen is usually what makes everything else possible. We run the behind-the-scenes work that keeps a brand moving daily, ongoing social media management, website retainers, and direct VA support, all handled with the same accountability as the work people actually see.',
     items: [
       'Project planning',
       'Client communication',
