@@ -11,12 +11,37 @@
     #0a0a0a;
   color: #fff;
   font-family: "Inter", system-ui, sans-serif;
-  --cs-accent: #7ee8d3;
+  --cs-accent: #ff4d1c;
 }
 
 .case-study-lock,
 .case-study-page.case-study-page--case-ref {
   overflow-x: clip;
+}
+
+@media (max-width: 900px) {
+  html.case-study-lock {
+    height: auto;
+    max-height: none;
+    overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html.case-study-lock body.case-study-page--case-ref {
+    height: auto;
+    max-height: none;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .case-study-page.case-study-page--case-ref {
+    min-height: 100vh;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
 }
 
 @media (min-width: 901px) {
@@ -62,9 +87,9 @@
   height: 12px;
   border-radius: 999px;
   background:
-    radial-gradient(circle at 6px 6px, rgba(126, 232, 211, 1) 0 4px, transparent 4.5px),
-    radial-gradient(circle at 26px 6px, rgba(126, 232, 211, 0.65) 0 4px, transparent 4.5px),
-    radial-gradient(circle at 46px 6px, rgba(126, 232, 211, 0.35) 0 4px, transparent 4.5px);
+    radial-gradient(circle at 6px 6px, rgba(255, 77, 28, 1) 0 4px, transparent 4.5px),
+    radial-gradient(circle at 26px 6px, rgba(255, 77, 28, 0.65) 0 4px, transparent 4.5px),
+    radial-gradient(circle at 46px 6px, rgba(255, 77, 28, 0.35) 0 4px, transparent 4.5px);
   animation: csLoadingDots 0.9s ease-in-out infinite;
 }
 
@@ -98,7 +123,7 @@
     radial-gradient(circle at 18% 44%, rgba(255, 255, 255, 0.02), transparent 34%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.01), rgba(255, 255, 255, 0)),
     #0a0a0a;
-  --cs-accent: #7ee8d3;
+  --cs-accent: #ff4d1c;
   --cs-shell-bleed-r: calc(var(--cs-shell-pad-x) + max(0px, 100vw - 100%) + env(safe-area-inset-right, 0px));
   opacity: 0;
   transform: translateY(8px);
@@ -749,13 +774,6 @@
   scroll-snap-stop: normal;
 }
 
-@media (min-width: 901px) {
-  .case-study-page .blog-spotlight-card.blog-spotlight-card--case {
-    flex: 0 0 min(54vw, 860px);
-    width: min(54vw, 860px);
-  }
-}
-
 .case-study-page .blog-spotlight__track[data-spotlight-align='case'] {
   scroll-padding-inline: 0 clamp(48px, 7vw, 96px);
 }
@@ -777,6 +795,12 @@
   .case-study-page .blog-spotlight__track {
     scroll-snap-type: none;
     scroll-behavior: auto;
+    gap: clamp(40px, 5vw, 72px);
+  }
+
+  .case-study-page .blog-spotlight-card.blog-spotlight-card--case {
+    flex: 0 0 min(50vw, 820px);
+    width: min(50vw, 820px);
   }
 
   .case-study-page .blog-spotlight__track.blog-spotlight__track--smooth-flow .blog-spotlight-card,
@@ -909,5 +933,6 @@
   .cs-ref-shell {
     overflow: visible;
     min-height: auto;
+    height: auto;
   }
 }

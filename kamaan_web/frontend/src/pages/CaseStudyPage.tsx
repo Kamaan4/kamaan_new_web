@@ -8,6 +8,16 @@ import { loadScript } from '@/lib/loadScript';
 
 import { worksDetailPath } from '@/lib/slugify';
 
+const CASE_STUDY_MOBILE_MQ = '(max-width: 900px)';
+
+function isCaseStudyMobileViewport() {
+  return typeof window.matchMedia === 'function' && window.matchMedia(CASE_STUDY_MOBILE_MQ).matches;
+}
+
+function syncCaseStudyScrollLock() {
+  document.documentElement.classList.toggle('case-study-lock', !isCaseStudyMobileViewport());
+}
+
 function wireWorksDetailPath(slug: string) {
   const path = worksDetailPath(slug);
   window.history.replaceState(window.history.state, '', path);
@@ -103,12 +113,15 @@ export function CaseStudyPage() {
 
   useEffect(() => {
     if (!slug) return;
-    document.documentElement.classList.add('case-study-lock');
+    syncCaseStudyScrollLock();
     document.body.className = 'case-study-page case-study-page--case-ref';
 
     let cancelled = false;
     let rippleTimer = 0;
     const cleanupCaseStudy = initCaseStudyPage(slug);
+
+    const onResize = () => syncCaseStudyScrollLock();
+    window.addEventListener('resize', onResize, { passive: true });
 
     const runRipples = async () => {
       try {
@@ -127,6 +140,7 @@ export function CaseStudyPage() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener('resize', onResize);
       if (rippleTimer) window.clearTimeout(rippleTimer);
       cleanupCaseStudy();
       document.documentElement.classList.remove('case-study-lock');

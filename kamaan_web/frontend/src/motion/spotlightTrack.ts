@@ -13,6 +13,7 @@ export type SpotlightTrackOptions = {
   /** Momentum scroll tuning when horizontalFlow is enabled. */
   flowGain?: number;
   flowMaxVel?: number;
+  flowFriction?: number;
   /** Called on scroll / wheel lerp so case-study copy can fade with gallery motion. */
   onScroll?: () => void;
 };
@@ -107,7 +108,7 @@ export function setupSpotlightTrack(
       var copyW = copyEl ? copyEl.getBoundingClientRect().width : Math.round(cw * 0.42);
       var gap = Math.max(20, Math.round(cw * 0.02));
       var leftPad = Math.round(Math.max(copyW + gap, cw * 0.36));
-      var rightPeek = Math.max(48, Math.round(cw * 0.07));
+      var rightPeek = Math.max(72, Math.round(cw * 0.11));
       var rightPad = Math.max(leftPad, cw - cardW - leftPad + rightPeek);
       trackEl.style.paddingLeft = leftPad + 'px';
       trackEl.style.paddingRight = rightPad + 'px';
@@ -427,7 +428,7 @@ export function setupSpotlightTrack(
           st.vel *= 0.52;
         }
         trackEl.scrollLeft = next;
-        st.vel *= 0.948;
+        st.vel *= opts.flowFriction != null ? opts.flowFriction : 0.948;
         notifyScroll();
         st.raf = window.requestAnimationFrame(runWheelMomentum);
       }
