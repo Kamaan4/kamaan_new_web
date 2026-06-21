@@ -281,7 +281,8 @@ function WeSolveSection() {
                 </p>
               </div>
               <span className="we-solve-card__arrow" aria-hidden={isExpanded}>
-                ↘
+                {/* U+FE0E forces the plain text glyph so iOS doesn't render ↘ as a color emoji. */}
+                {'\u2198\uFE0E'}
               </span>
             </button>
           );
