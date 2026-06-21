@@ -65,7 +65,11 @@ export function initOurWorksGallery(): () => void {
     return () => {};
   }
 
-  const captionReserve = () => (isMobile() ? 100 : 132);
+  const captionReserve = () => {
+    if (isMobile()) return 100;
+    // Match CSS clamp(92px, 13vh, 132px) so JS reserve stays in sync with rendered height.
+    return Math.round(Math.min(132, Math.max(92, window.innerHeight * 0.13)));
+  };
 
   const cardStackHeight = (width: number) => width * (16 / 9) + captionReserve();
 
@@ -84,7 +88,14 @@ export function initOurWorksGallery(): () => void {
       const maxWFromHeight = h > cap + 120 ? (h - cap) * (9 / 16) : w * 0.62;
       return Math.round(Math.min(Math.max(220, w * 0.68), maxWFromHeight, 280));
     }
-    return Math.min(Math.max(260, w * 0.3), 380);
+    // Cap by available height so captions are never clipped by railWrap overflow:hidden.
+    // On laptop screens (~860px vh) the rail is only ~705px tall — a full-width 380px card
+    // produces a 675px 9:16 video leaving no room for the caption. Scale down to fit.
+    const cap = captionReserve();
+    const lift = liftMax();
+    const safeVideoH = Math.max(160, h - cap - lift);
+    const maxWFromHeight = safeVideoH * (9 / 16);
+    return Math.round(Math.min(Math.max(260, w * 0.3), maxWFromHeight, 380));
   };
 
   const liftMax = () =>
