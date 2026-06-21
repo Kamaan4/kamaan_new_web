@@ -2877,6 +2877,14 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   }
 }
 
+/* Mobile: hide the orbit headline + we-solve sections (desktop-only experiences). */
+@media (max-width: 767.98px) {
+  .team-intro-section,
+  .we-solve-section {
+    display: none !important;
+  }
+}
+
 /* --------------------------------------------
    OUR WORK — Case studies grid (dark)
 -------------------------------------------- */
