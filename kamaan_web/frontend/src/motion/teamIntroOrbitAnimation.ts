@@ -38,24 +38,21 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
     const t = timeMs * 0.001;
     const width = orbitEl.clientWidth || 1;
     const height = orbitEl.clientHeight || 1;
-    const countBoost = Math.max(0, orbitCards.length - 6);
     const isNarrow = width <= 820;
-    const rxMin = isNarrow ? 56 : 200;
-    const rxCap = isNarrow ? Math.min(width * 0.34, 130) : 920;
-    const rxDesired = Math.max(
-      rxMin,
-      Math.min(width * ((isNarrow ? 0.46 : 0.62) + countBoost * 0.028), rxCap)
-    );
     const cardHalf = getMaxCardHalfExtent(orbitCards, isNarrow);
-    const rxSafe = Math.max(rxMin, width / 2 - cardHalf - ORBIT_EDGE_BUFFER);
-    const rx = Math.min(rxDesired, rxSafe);
-    const rzCap = isNarrow ? Math.min(width * 0.18, 90) : 320;
-    const rz = Math.max(isNarrow ? 44 : 120, Math.min(width * ((isNarrow ? 0.22 : 0.28) + countBoost * 0.013), rzCap));
-    const ySwing = Math.min(isNarrow ? 12 : 18, Math.max(6, height * (isNarrow ? 0.03 : 0.04)));
-    const ySafe = Math.max(0, height / 2 - cardHalf - ORBIT_EDGE_BUFFER);
-    const yAmp = Math.min(ySwing, ySafe);
-    const scaleMin = isNarrow ? 0.58 : 0.74;
-    const scaleRange = isNarrow ? 0.3 : 0.38;
+
+    // On-screen ellipse (X–Y plane) sized to the headline box, inset by the card's
+    // own size + an edge buffer so photos always circle "OVER VOLUME" without ever
+    // overflowing the section on any viewport.
+    const rxMin = isNarrow ? 40 : 64;
+    const ryMin = isNarrow ? 40 : 64;
+    const rx = Math.max(rxMin, width / 2 - cardHalf - ORBIT_EDGE_BUFFER);
+    const ry = Math.max(ryMin, height / 2 - cardHalf - ORBIT_EDGE_BUFFER);
+
+    // Subtle depth so cards passing the bottom read closer (in front) than the top.
+    const rzDepth = isNarrow ? Math.min(width * 0.12, 60) : Math.min(width * 0.18, 200);
+    const scaleMin = isNarrow ? 0.62 : 0.78;
+    const scaleRange = isNarrow ? 0.28 : 0.34;
 
     orbitCards.forEach((card) => {
       const base = Number(card.getAttribute('data-base-angle') || 0);
@@ -63,12 +60,13 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
       const a = ((base + t * speed * 80) * Math.PI) / 180;
 
       const x = Math.cos(a) * rx;
-      const z = Math.sin(a) * rz;
-      const y = Math.sin(a * 1.45) * yAmp;
+      const y = Math.sin(a) * ry;
 
-      const depth = (z + rz) / (2 * rz);
+      // depth: 0 at the top of the ring, 1 at the bottom → bottom cards lean toward viewer.
+      const depth = (Math.sin(a) + 1) / 2;
+      const z = (depth - 0.5) * 2 * rzDepth;
       const scale = scaleMin + depth * scaleRange;
-      const alpha = isNarrow ? 0.42 + depth * 0.48 : 0.5 + depth * 0.6;
+      const alpha = isNarrow ? 0.5 + depth * 0.45 : 0.62 + depth * 0.38;
       const zIndex = isNarrow
         ? Math.min(MOBILE_MAX_CARD_Z, 2 + Math.round(depth * 2))
         : 6 + Math.round(depth * 44);

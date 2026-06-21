@@ -2768,6 +2768,14 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   display: block;
 }
 
+/* Positioning context for the orbit so photos circle the headline, not the eyebrow. */
+.team-intro-title-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
 .team-intro-cta {
   margin-top: clamp(18px, 3vw, 26px);
   color: #111;
