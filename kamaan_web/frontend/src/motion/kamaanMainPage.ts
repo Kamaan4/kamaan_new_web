@@ -1191,20 +1191,26 @@ export function initKamaanMainPage(): () => void {
     const narrowUi =
       typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 640px)').matches;
     const clientLogos = isSeeMoreClientLogosOrbit(orbit);
-    const fallback = Math.min(200, Math.max(72, w * 0.15));
-    let cardPx = fallback;
-    if (clientLogos) {
-      cardPx = narrowUi ? Math.min(w * 0.155, 82) : Math.min(Math.max(104, w * 0.22), 240);
-    } else {
-      cards.forEach((card) => {
-        if (card instanceof HTMLElement) {
-          const cw = card.getBoundingClientRect().width;
-          if (cw > 12) cardPx = Math.max(cardPx, cw);
-        }
-      });
+    // Always size the ring from the *actual* rendered tile (CSS clamps differ per
+    // breakpoint). Measuring it directly is what keeps logos from cutting off at the
+    // orbit edges on any viewport.
+    let cardPx = 0;
+    cards.forEach((card) => {
+      if (card instanceof HTMLElement) {
+        const cw = card.getBoundingClientRect().width;
+        if (cw > 12) cardPx = Math.max(cardPx, cw);
+      }
+    });
+    if (!(cardPx > 12)) {
+      cardPx = clientLogos
+        ? narrowUi
+          ? Math.min(w * 0.18, 88)
+          : Math.min(Math.max(96, w * 0.2), 200)
+        : Math.min(200, Math.max(72, w * 0.15));
     }
+    const cardHalf = cardPx * 0.5;
     const sinHalf = Math.sin(Math.PI / Math.max(N, 1));
-    const rChord = (cardPx * 1.1) / (2 * Math.max(sinHalf, 0.001));
+    const rChord = (cardPx * 1.1) / (2 * Math.max(sinHalf, 0.001)); // no tile↔tile overlap
     const ctaEl = orbit.querySelector('.spinning-cta');
     const labelEl = orbit.querySelector('.spinning-cta .center-text');
     const measureEl =
@@ -1228,29 +1234,19 @@ export function initKamaanMainPage(): () => void {
     } else if (narrowUi && clientLogos && labelRadius > w * 0.34) {
       labelRadius = w * 0.34;
     }
-    const centerPad = narrowUi && clientLogos ? 64 : 48;
-    const rClearCenter = labelRadius + cardPx * 0.55 + centerPad;
-    const ringMinFrac = clientLogos ? (narrowUi ? 0.4 : 0.46) : narrowUi ? 0.32 : 0.3;
-    const Rlo = Math.max(rChord, rClearCenter, w * ringMinFrac);
-    let R = Number.isFinite(Rlo) ? Rlo : Math.max(w * 0.32, 140);
-    if (clientLogos) {
-      const preferredR = w * (narrowUi ? 0.42 : 0.48);
-      R = Math.max(R, preferredR, rClearCenter * 1.06);
-    }
-    if (narrowUi && clientLogos) {
-      const Rcap = w * 0.48;
-      if (R > Rcap) R = Rcap;
-      if (R < rChord) R = rChord;
-    }
+    // Hard cap: a tile's outer edge must stay inside the orbit box → never cut off.
+    const edgeMargin = clientLogos ? (narrowUi ? 8 : 12) : 10;
+    const Rmax = Math.max(cardHalf, w / 2 - cardHalf - edgeMargin);
+    // Smallest ring that clears the centred headline (keeps tiles off the text).
+    const centerGap = clientLogos ? (narrowUi ? 14 : 22) : 16;
+    const rClearCenter = labelRadius + cardHalf + centerGap;
+    // Prefer the *minimal* ring that satisfies both spacings, so tiles sit close to
+    // the headline rather than flung out to the edges; then clamp so nothing overflows.
+    let R = Math.max(rChord, rClearCenter);
     if (seeMoreLockedRingR > 0 && orbit.classList.contains('is-forming')) {
       R = seeMoreLockedRingR;
     }
-    const edgeBleed = cardPx * 0.5 + (clientLogos ? 16 : 12);
-    const maxRingR = Math.max(
-      rChord * 0.96,
-      w * (clientLogos ? 0.58 : 0.5) - edgeBleed * 0.72
-    );
-    if (R > maxRingR) R = maxRingR;
+    if (R > Rmax) R = Rmax;
     const lineGap = Math.min(160, Math.max(36, (w * 0.92 - cardPx * N) / Math.max(N - 1, 1)));
     const circle = (i) => {
       const angle = -Math.PI / 2 + (i / N) * 2 * Math.PI;

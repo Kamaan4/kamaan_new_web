@@ -5718,7 +5718,7 @@ a.services-v2-field-btn {
   }
 
   .see-more-orbit--client-logos .orbit-card {
-    width: clamp(44px, 12.5vw, 72px);
+    width: clamp(56px, 15.5vw, 92px);
   }
 
   .see-more-orbit--client-logos .orbit-card__inner {
