@@ -731,12 +731,12 @@ export function initKamaanMainPage(): () => void {
     () => lenisInstance?.start(),
   );
 
-  lenisInstance.on('scroll', (e) => {
+  lenisInstance?.on('scroll', (e) => {
     const v = e && typeof e.velocity === 'number' ? e.velocity : 0;
     document.documentElement.classList.toggle('lenis-scrolling', Math.abs(v) > 0.02);
   });
 
-  lenisInstance.on('scroll', ScrollTrigger.update);
+  lenisInstance?.on('scroll', ScrollTrigger.update);
 
   ScrollTrigger.scrollerProxy(document.documentElement, {
     scrollTop(value) {
@@ -759,10 +759,10 @@ export function initKamaanMainPage(): () => void {
   ScrollTrigger.addEventListener('refresh', onLenisRefreshResize);
 
   const bindAppScroll = (fn) => {
-    lenisInstance.on('scroll', fn);
+    lenisInstance?.on('scroll', fn);
   };
 
-  const getAppScrollY = () => lenisInstance.scroll;
+  const getAppScrollY = () => lenisInstance?.scroll ?? 0;
 
   /** Must be removed on dispose — otherwise React re-runs init and GSAP keeps calling raf on a destroyed Lenis. */
   const lenisGsapTick = (time) => {

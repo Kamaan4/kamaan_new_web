@@ -66,13 +66,37 @@ if (fs.existsSync(uploadMediaDir)) {
   app.use('/media', express.static(uploadMediaDir));
 }
 
-app.use(express.static(distDir));
+app.use(
+  express.static(distDir, {
+    setHeaders(res, filePath) {
+      // Hashed build assets (Vite emits content-hashed names under /assets) never
+      // change for a given name, so let browsers/CDNs cache them forever.
+      if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        return;
+      }
+      // The HTML entry point must always be revalidated so a redeploy's new asset
+      // hashes are picked up instead of pointing at chunks that no longer exist.
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  })
+);
 
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     next();
     return;
   }
+  // Never fall back to index.html for missing build assets. Returning the HTML
+  // here is what makes the browser reject a stale chunk with a MIME-type error;
+  // a real 404 lets the client recover (and our chunk-error handler reload).
+  if (req.path.startsWith('/assets/')) {
+    res.status(404).type('text/plain').send('Not found');
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(distDir, 'index.html'), (err) => {
     if (err) next(err);
   });

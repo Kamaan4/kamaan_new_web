@@ -3298,7 +3298,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   font-size: clamp(1.35rem, 2.8vw, 2.35rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: #fff;
+  color: var(--accent-orange);
 }
 
 .works-playground .works-card-categories {
@@ -5648,7 +5648,8 @@ a.services-v2-field-btn {
   }
   .works-playground .works-header-sub { font-size: 13px; }
   .works-playground .works-card-media {
-    min-height: clamp(280px, 52vh, 480px);
+    min-height: 0;
+    aspect-ratio: 1 / 1;
   }
   .works-playground-title {
     font-size: clamp(2.6rem, 16vw, 4.5rem);
