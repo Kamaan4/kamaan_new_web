@@ -346,13 +346,18 @@ export function HomePage() {
       .map((row) => {
         const raw = String(row.video_url ?? '').trim();
         if (!raw) return null;
+        const poster = String(row.poster_url ?? '').trim();
         return {
           slot: Number(row.slot),
           src: resolveMediaUrl(raw),
           label: String(row.label ?? '').trim(),
+          poster: poster ? resolveMediaUrl(poster) : '',
         };
       })
-      .filter((row): row is { slot: number; src: string; label: string } => row !== null && row.slot >= 1)
+      .filter(
+        (row): row is { slot: number; src: string; label: string; poster: string } =>
+          row !== null && row.slot >= 1,
+      )
       .sort((a, b) => a.slot - b.slot);
   }, [trustedFounders]);
   const orbitItems = useMemo(() => buildOrbitItems(worksProjects), [worksProjects]);

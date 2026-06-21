@@ -6,6 +6,8 @@ export type TrustedFounderVideoItem = {
   slot: number;
   src: string;
   label: string;
+  /** First-frame cover. When present the heavy video only loads on click. */
+  poster?: string;
 };
 
 type LightboxProps = {
@@ -130,16 +132,29 @@ function TrustedFounderFanCard({ item, fanStyle, isActive, onActivate, onOpen }:
       onFocus={playPreview}
       onBlur={pausePreview}
     >
-      <video
-        ref={videoRef}
-        className="stacked-card-video"
-        src={src}
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-hidden="true"
-      />
+      {item.poster ? (
+        // Lightweight cover: the real video (10–20MB) loads only when the card is opened.
+        <img
+          className="stacked-card-video"
+          src={item.poster}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          aria-hidden="true"
+        />
+      ) : (
+        // No cover yet → still don't eagerly download; hover (desktop) loads on demand.
+        <video
+          ref={videoRef}
+          className="stacked-card-video"
+          src={src}
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden="true"
+        />
+      )}
       <span className="trusted-founder-card__play" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
           <circle cx="24" cy="24" r="23" stroke="currentColor" strokeWidth="1.5" opacity="0.9" />

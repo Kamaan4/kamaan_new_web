@@ -91,7 +91,7 @@ export type { SiteSettingsPayload } from '@/lib/siteSettings';
 
 export type TrustedFoundersData = {
   settings?: { main_title?: string; stat_line?: string };
-  videos?: { slot: number; video_url?: string; label?: string }[];
+  videos?: { slot: number; video_url?: string; label?: string; poster_url?: string }[];
   main_title?: string;
   stat_line?: string;
 };

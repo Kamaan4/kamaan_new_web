@@ -473,7 +473,7 @@ function defaultTrustedSettings() {
 }
 
 function defaultTrustedVideos() {
-  return Array.from({ length: 5 }, (_, i) => ({ slot: i + 1, video_url: '', label: '' }));
+  return Array.from({ length: 5 }, (_, i) => ({ slot: i + 1, video_url: '', label: '', poster_url: '' }));
 }
 
 async function loadTrustedPayload() {
@@ -492,20 +492,27 @@ async function loadTrustedPayload() {
     let vr;
     try {
       vr = await pool.query(
-        `SELECT slot, video_url, COALESCE(label, '') AS label FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
+        `SELECT slot, video_url, COALESCE(label, '') AS label, COALESCE(poster_url, '') AS poster_url FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
       );
     } catch {
-      vr = await pool.query(
-        `SELECT slot, video_url FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
-      );
+      try {
+        vr = await pool.query(
+          `SELECT slot, video_url, COALESCE(label, '') AS label FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
+        );
+      } catch {
+        vr = await pool.query(
+          `SELECT slot, video_url FROM trusted_founders_video_slots WHERE slot BETWEEN 1 AND 5 ORDER BY slot ASC`
+        );
+      }
     }
-    const bySlot: Record<number, { video_url: string; label: string }> = {};
+    const bySlot: Record<number, { video_url: string; label: string; poster_url: string }> = {};
     for (const r of vr.rows) {
       const sl = Number(r.slot);
       if (sl >= 1 && sl <= 5) {
         bySlot[sl] = {
           video_url: String(r.video_url ?? ''),
           label: String(r.label ?? '').trim(),
+          poster_url: String(r.poster_url ?? '').trim(),
         };
       }
     }
@@ -515,6 +522,9 @@ async function loadTrustedPayload() {
         ? bySlot[item.slot].video_url
         : item.video_url,
       label: Object.prototype.hasOwnProperty.call(bySlot, item.slot) ? bySlot[item.slot].label : '',
+      poster_url: Object.prototype.hasOwnProperty.call(bySlot, item.slot)
+        ? bySlot[item.slot].poster_url
+        : '',
     }));
   } catch {
     /* defaults */
@@ -574,6 +584,7 @@ async function trustedFoundersHandler(req: Request, res: Response): Promise<void
     if (action === 'save_videos') {
       const urls: Record<number, string> = {};
       const labels: Record<number, string> = {};
+      const posters: Record<number, string> = {};
       for (let slot = 1; slot <= 5; slot++) {
         const keyUrl = `video_url_${slot}`;
         const keyLabel = `label_${slot}`;
@@ -604,14 +615,39 @@ async function trustedFoundersHandler(req: Request, res: Response): Promise<void
           incoming = await writeMediaFile('trusted-founders', filename, file.buffer, mime);
         }
         urls[slot] = incoming;
+
+        // Cover image (first-frame poster) — captured client-side in admin and uploaded here.
+        let posterIncoming = sanitizeVideoUrl(String((req.body as Record<string, string>)[`poster_url_${slot}`] ?? ''));
+        const posterFile = (req.files as Express.Multer.File[] | undefined)?.find(
+          (f) => f.fieldname === `poster_file_${slot}`
+        );
+        if (posterFile && posterFile.size > 0) {
+          if (posterFile.size > 8 * 1024 * 1024) {
+            res.status(400).json({ error: 'Cover image too large (max 8MB).' });
+            return;
+          }
+          const pMime = await detectMime(posterFile.buffer);
+          const pAllowed: Record<string, string> = {
+            'image/jpeg': 'jpg',
+            'image/png': 'png',
+            'image/webp': 'webp',
+          };
+          if (!pMime || !pAllowed[pMime]) {
+            res.status(400).json({ error: 'Allowed cover types: JPG, PNG, WEBP.' });
+            return;
+          }
+          const pName = `slot${slot}-poster-${randomSuffix()}.${pAllowed[pMime]}`;
+          posterIncoming = await writeMediaFile('trusted-founders', pName, posterFile.buffer, pMime);
+        }
+        posters[slot] = posterIncoming;
       }
       try {
         await pool.query('BEGIN');
         for (let slot = 1; slot <= 5; slot++) {
           await pool.query(
-            `INSERT INTO trusted_founders_video_slots (slot, video_url, label) VALUES ($1, $2, $3)
-             ON CONFLICT (slot) DO UPDATE SET video_url = EXCLUDED.video_url, label = EXCLUDED.label`,
-            [slot, urls[slot] ?? '', labels[slot] ?? '']
+            `INSERT INTO trusted_founders_video_slots (slot, video_url, label, poster_url) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (slot) DO UPDATE SET video_url = EXCLUDED.video_url, label = EXCLUDED.label, poster_url = EXCLUDED.poster_url`,
+            [slot, urls[slot] ?? '', labels[slot] ?? '', posters[slot] ?? '']
           );
         }
         await pool.query('COMMIT');

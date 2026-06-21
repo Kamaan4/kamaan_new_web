@@ -102,7 +102,7 @@ export type WorksProject = {
 
 export type TrustedFoundersPayload = {
   settings?: { main_title?: string; stat_line?: string };
-  videos?: { slot: number; video_url?: string; label?: string }[];
+  videos?: { slot: number; video_url?: string; label?: string; poster_url?: string }[];
 };
 
 export type BlogPostRow = {
