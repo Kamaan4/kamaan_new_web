@@ -93,7 +93,7 @@ export function ServiceOfferingPage() {
               ))}
             </div>
             <Link to="/contact" className="service-offering-cta-primary">
-              Start a Project <span aria-hidden="true">↗</span>
+              Start a Project <span aria-hidden="true">{'\u2197\uFE0E'}</span>
             </Link>
           </header>
 
@@ -122,7 +122,7 @@ export function ServiceOfferingPage() {
                     {row.summary ? (
                       <span className="service-offering-related__card-summary">{row.summary}</span>
                     ) : null}
-                    <span className="service-offering-related__card-cta">Explore ↗</span>
+                    <span className="service-offering-related__card-cta">Explore {'\u2197\uFE0E'}</span>
                   </Link>
                 ))}
               </div>
