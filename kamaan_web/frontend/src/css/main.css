@@ -394,8 +394,11 @@ html[data-landing-page] body.is-gsap-fullscreen-active {
 .ticker-track {
   display: flex;
   gap: 0;
-  animation: ticker 22s linear infinite;
+  /* Driven by GSAP (motion/tickerMarquee) instead of a CSS keyframe — a JS-driven
+     loop keeps running on iOS where CSS animations stall under main-thread load /
+     Low Power Mode (the "frozen on one name" bug). */
   width: max-content;
+  will-change: transform;
 }
 
 .ticker-track span {
@@ -2580,7 +2583,9 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
+  /* Allow both axes so a vertical swipe scrolls the page and only horizontal
+     swipes scroll the carousel (pan-x alone trapped vertical page scroll). */
+  touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   min-height: clamp(288px, 78vw, 380px);

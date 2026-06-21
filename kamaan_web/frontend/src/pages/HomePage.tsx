@@ -320,6 +320,7 @@ export function HomePage() {
   const { data: siteSettings } = useSiteSettings();
   const navigate = useNavigate();
   const orbitRef = useRef<HTMLDivElement>(null);
+  const tickerTrackRef = useRef<HTMLDivElement>(null);
   const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
 
@@ -396,6 +397,21 @@ export function HomePage() {
     return startTeamIntroOrbitAnimation(orbit);
   }, [orbitMembers]);
 
+  useEffect(() => {
+    const track = tickerTrackRef.current;
+    if (!track) return;
+    let dispose: (() => void) | null = null;
+    let cancelled = false;
+    void import('@/motion/tickerMarquee').then((m) => {
+      if (cancelled) return;
+      dispose = m.initTickerMarquee(track);
+    });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, []);
+
   const eyebrow = teamSettings?.eyebrow ?? 'Built for Value';
   const line1 = teamSettings?.headline_line_1 ?? 'Over';
   const line2 = teamSettings?.headline_line_2 ?? 'Volume';
@@ -436,7 +452,7 @@ export function HomePage() {
         </h1>
 
         <div className="ticker-wrap reveal">
-          <div className="ticker-track">
+          <div className="ticker-track" ref={tickerTrackRef}>
             <div className="ticker-set">
               <TickerItems />
             </div>
