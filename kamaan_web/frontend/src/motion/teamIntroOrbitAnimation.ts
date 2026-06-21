@@ -30,6 +30,12 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (prefersReducedMotion) return () => {};
 
+  // Stage gives us spare vertical room so the ring can sit *outside* the two title
+  // lines instead of being squeezed inside the short headline box (esp. on mobile).
+  const stageEl =
+    (orbitEl.closest('.team-intro-stage') as HTMLElement | null) ||
+    (orbitEl.closest('.team-intro-section') as HTMLElement | null);
+
   let rafId = 0;
   let cancelled = false;
 
@@ -41,13 +47,23 @@ export function startTeamIntroOrbitAnimation(orbitEl: HTMLElement): () => void {
     const isNarrow = width <= 820;
     const cardHalf = getMaxCardHalfExtent(orbitCards, isNarrow);
 
-    // On-screen ellipse (X–Y plane) sized to the headline box, inset by the card's
-    // own size + an edge buffer so photos always circle "OVER VOLUME" without ever
-    // overflowing the section on any viewport.
-    const rxMin = isNarrow ? 40 : 64;
-    const ryMin = isNarrow ? 40 : 64;
+    // On-screen ellipse (X–Y plane) that encircles "OVER VOLUME".
+    // Horizontal: inset within the headline width (the binding constraint on narrow
+    // screens) so cards never run off the sides.
+    // Vertical: ring sits just outside the two title lines, using the stage's spare
+    // height, but clamped so cards stay inside the section on every viewport.
+    const rxMin = isNarrow ? 36 : 64;
+    const ryMin = isNarrow ? 36 : 64;
+    const stageH = stageEl ? stageEl.clientHeight || height : height;
+
     const rx = Math.max(rxMin, width / 2 - cardHalf - ORBIT_EDGE_BUFFER);
-    const ry = Math.max(ryMin, height / 2 - cardHalf - ORBIT_EDGE_BUFFER);
+
+    const vMargin = isNarrow ? 8 : 16;
+    const ryDesired = height / 2 + cardHalf * 0.9 + vMargin;
+    const rySafe = Math.max(ryMin, stageH / 2 - cardHalf - ORBIT_EDGE_BUFFER);
+    // Keep the ring from collapsing into a flat band, but never overflow the stage.
+    const ryFloor = Math.min(rx * (isNarrow ? 0.78 : 0.55), rySafe);
+    const ry = Math.max(ryFloor, Math.min(ryDesired, rySafe));
 
     // Subtle depth so cards passing the bottom read closer (in front) than the top.
     const rzDepth = isNarrow ? Math.min(width * 0.12, 60) : Math.min(width * 0.18, 200);
