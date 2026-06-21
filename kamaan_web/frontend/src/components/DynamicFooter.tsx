@@ -19,7 +19,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           >
             <span className="dynamic-footer-card__label">Upwork</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
-              ↗
+              {'\u2197\uFE0E'}
             </span>
           </a>
           <a
@@ -30,7 +30,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           >
             <span className="dynamic-footer-card__label">Fiverr</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
-              ↗
+              {'\u2197\uFE0E'}
             </span>
           </a>
           <a
@@ -41,7 +41,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           >
             <span className="dynamic-footer-card__label">LinkedIn</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
-              ↗
+              {'\u2197\uFE0E'}
             </span>
           </a>
           <a
@@ -52,7 +52,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           >
             <span className="dynamic-footer-card__label">Book a meeting</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
-              ↗
+              {'\u2197\uFE0E'}
             </span>
           </a>
         </div>

@@ -16,7 +16,7 @@ export function SiteCta() {
         </h2>
         <p>Join founders who trust Kamaan to make their vision undeniable.</p>
         <Link to="/contact" className="footer-cta-btn">
-          Start a project <span aria-hidden="true">↗</span>
+          Start a project <span aria-hidden="true">{'\u2197\uFE0E'}</span>
         </Link>
       </div>
     </section>
