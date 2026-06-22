@@ -4,6 +4,12 @@ const CODE = 'meowmeow';
 const path = window.location.pathname || '/';
 const isAdmin = path === '/admin' || path.startsWith('/admin/');
 const unlocked = sessionStorage.getItem(STORAGE_KEY) === '1';
+const host = window.location.hostname.toLowerCase();
+/** Public production domain — must not gate crawlers or first-time visitors (SEO). */
+const isPublicProduction =
+  host === 'www.kamaansolutions.com' || host === 'kamaansolutions.com';
+const previewGateEnabled =
+  !isPublicProduction && import.meta.env.VITE_PREVIEW_GATE !== '0';
 
 function removeGate() {
   document.getElementById('preview-gate')?.remove();
@@ -40,7 +46,7 @@ function bindGateForm() {
   window.setTimeout(() => input.focus(), 80);
 }
 
-if (isAdmin || unlocked) {
+if (isAdmin || unlocked || !previewGateEnabled) {
   removeGate();
   void import('./main.tsx');
 } else {
