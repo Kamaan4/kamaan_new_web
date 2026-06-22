@@ -585,8 +585,8 @@ export function initCaseStudyPage(slug: string): () => void {
     setupSpotlightTrack(strip, prevBtn, nextBtn, {
       enableHoverAutoAdvance: false,
       horizontalFlow: true,
-      flowGain: 0.22,
-      flowMaxVel: 38,
+      flowGain: 0.15,
+      flowMaxVel: 26,
       flowFriction: 0.915,
       onScroll: syncCopyFade || undefined,
     });
