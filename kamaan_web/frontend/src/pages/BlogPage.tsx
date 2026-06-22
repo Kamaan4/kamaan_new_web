@@ -105,10 +105,9 @@ function BlogGridCard({ post }: { post: BlogPostRow }) {
 }
 
 export function BlogPage() {
-  const [activeTopic, setActiveTopic] = useState('all');
+  const [selectedCats, setSelectedCats] = useState<string[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [spotNav, setSpotNav] = useState({ index: 0, total: 1 });
-  const skipFilterScroll = useRef(true);
   const trackRef = useRef<HTMLDivElement | null>(null);
 
   const { data: rows, isPending } = useQuery({
@@ -118,24 +117,28 @@ export function BlogPage() {
 
   const posts = Array.isArray(rows) ? rows : [];
 
-  const hasEvents = useMemo(
-    () => posts.some((p) => hasCat(p, 'events')),
-    [posts],
-  );
-  const hasNews = useMemo(() => posts.some((p) => hasCat(p, 'news')), [posts]);
+  const toggleCat = (key: string) =>
+    setSelectedCats((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  const clearCats = () => setSelectedCats([]);
 
-  const sortedPosts = useMemo(() => {
-    const filtered = sortPosts(posts).filter((p) => hasCat(p, activeTopic));
-    return filtered.length ? filtered : sortPosts(posts);
-  }, [posts, activeTopic]);
+  const sortedPosts = useMemo(
+    () =>
+      sortPosts(posts).filter(
+        (p) => selectedCats.length === 0 || selectedCats.some((k) => hasCat(p, k)),
+      ),
+    [posts, selectedCats],
+  );
 
   const spotlightPosts = useMemo(() => sortedPosts.slice(0, 7), [sortedPosts]);
-  const gridPosts = useMemo(() => sortedPosts.slice(1), [sortedPosts]);
+  const gridPosts = useMemo(() => sortedPosts.slice(7), [sortedPosts]);
   const spotlightKey = useMemo(() => spotlightPosts.map((p) => String(p.slug || '')).join('|'), [spotlightPosts]);
 
-  const heroBlogActive = activeTopic === 'all' || (activeTopic !== 'events' && activeTopic !== 'news');
-  const heroEventsActive = activeTopic === 'events';
-  const heroNewsActive = activeTopic === 'news';
+  const noneSelected = selectedCats.length === 0;
+  const heroBlogActive = noneSelected;
+  const heroEventsActive = selectedCats.includes('events');
+  const heroNewsActive = selectedCats.includes('news');
 
   useEffect(() => {
     document.body.classList.add('blog-page');
@@ -153,15 +156,7 @@ export function BlogPage() {
     };
     tr.addEventListener(SPOTLIGHT_INDEX_EV, onIdx as EventListener);
     return () => tr.removeEventListener(SPOTLIGHT_INDEX_EV, onIdx as EventListener);
-  }, [isPending, posts.length, spotlightKey, activeTopic]);
-
-  useEffect(() => {
-    if (skipFilterScroll.current) {
-      skipFilterScroll.current = false;
-      return;
-    }
-    document.getElementById('all-blogs')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [activeTopic]);
+  }, [isPending, posts.length, spotlightKey]);
 
   useEffect(() => {
     if (isPending || !posts.length) return;
@@ -194,22 +189,10 @@ export function BlogPage() {
         el._kamaanAutoAdvanceTimer = 0;
       }
     };
-  }, [isPending, posts.length, spotlightKey, activeTopic]);
+  }, [isPending, posts.length, spotlightKey]);
 
-  const showSpotlight = !isPending && posts.length > 0;
   const showEmpty = !isPending && !posts.length;
-
-  const setTopicIfPresent = (key: string) => {
-    if (key === 'events' && !hasEvents) {
-      setActiveTopic('all');
-      return;
-    }
-    if (key === 'news' && !hasNews) {
-      setActiveTopic('all');
-      return;
-    }
-    setActiveTopic(key);
-  };
+  const noMatches = !isPending && posts.length > 0 && sortedPosts.length === 0;
 
   return (
     <>
@@ -224,16 +207,16 @@ export function BlogPage() {
                 <button
                   type="button"
                   className={`blog-hero-nav__item${heroBlogActive ? ' is-active' : ''}`}
-                  aria-current={heroBlogActive ? 'page' : undefined}
-                  onClick={() => setActiveTopic('all')}
+                  aria-pressed={heroBlogActive}
+                  onClick={clearCats}
                 >
                   Blog
                 </button>
                 <button
                   type="button"
                   className={`blog-hero-nav__item${heroEventsActive ? ' is-active' : ''}`}
-                  aria-current={heroEventsActive ? 'page' : undefined}
-                  onClick={() => setTopicIfPresent('events')}
+                  aria-pressed={heroEventsActive}
+                  onClick={() => toggleCat('events')}
                 >
                   Events
                 </button>
@@ -243,8 +226,8 @@ export function BlogPage() {
                 <button
                   type="button"
                   className={`blog-hero-nav__item${heroNewsActive ? ' is-active' : ''}`}
-                  aria-current={heroNewsActive ? 'page' : undefined}
-                  onClick={() => setTopicIfPresent('news')}
+                  aria-pressed={heroNewsActive}
+                  onClick={() => toggleCat('news')}
                 >
                   News
                 </button>
@@ -270,10 +253,16 @@ export function BlogPage() {
                   <span className="blog-spotlight__btn-skeleton" />
                 </div>
               </>
-            ) : showEmpty ? (
+            ) : showEmpty || noMatches ? (
               <div className="blog-spotlight__viewport">
                 <p className="blog-cat__empty blog-cat__empty--hero">
-                  No posts yet. Add one in admin under <strong>Blog posts</strong>.
+                  {noMatches ? (
+                    'No posts match the selected filters.'
+                  ) : (
+                    <>
+                      No posts yet. Add one in admin under <strong>Blog posts</strong>.
+                    </>
+                  )}
                 </p>
               </div>
             ) : (
@@ -316,19 +305,22 @@ export function BlogPage() {
             <div className="blog-all-blogs__filter-wrap">
               <div className="blog-all-blogs__filter-main">
                 <p className="blog-all-blogs__filter-label">Filter</p>
-                <div className="blog-all-blogs__filters" role="tablist" aria-label="Filter all blog posts">
-                  {BLOG_FILTER_PILLS.map((pill) => (
-                    <button
-                      key={pill.key}
-                      type="button"
-                      className={`blog-all-blogs__pill${activeTopic === pill.key ? ' is-active' : ''}`}
-                      role="tab"
-                      aria-selected={activeTopic === pill.key}
-                      onClick={() => setActiveTopic(pill.key)}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
+                <div className="blog-all-blogs__filters" role="group" aria-label="Filter all blog posts">
+                  {BLOG_FILTER_PILLS.map((pill) => {
+                    const active =
+                      pill.key === 'all' ? noneSelected : selectedCats.includes(pill.key);
+                    return (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        className={`blog-all-blogs__pill${active ? ' is-active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => (pill.key === 'all' ? clearCats() : toggleCat(pill.key))}
+                      >
+                        {pill.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
               <button
@@ -340,11 +332,13 @@ export function BlogPage() {
                 ⌕
               </button>
             </div>
-            <div className="blog-grid">
-              {gridPosts.map((p) => (
-                <BlogGridCard key={p.slug} post={p} />
-              ))}
-            </div>
+            {gridPosts.length > 0 ? (
+              <div className="blog-grid">
+                {gridPosts.map((p) => (
+                  <BlogGridCard key={p.slug} post={p} />
+                ))}
+              </div>
+            ) : null}
           </section>
         )}
       </main>

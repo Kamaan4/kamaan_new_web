@@ -129,6 +129,8 @@ export const BLOG_CATEGORIES = [
   { key: 'development', label: 'Development' },
   { key: 'marketing', label: 'Marketing' },
   { key: 'management', label: 'Management' },
+  { key: 'events', label: 'Events' },
+  { key: 'news', label: 'News' },
 ] as const;
 
 export type ServiceOfferingAdmin = {

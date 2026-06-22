@@ -10,6 +10,8 @@ export const BLOG_PILLARS: { key: BlogPillarKey; label: string; aliases: readonl
 export const BLOG_FILTER_PILLS = [
   { key: 'all', label: 'All' },
   ...BLOG_PILLARS.map((p) => ({ key: p.key, label: p.label })),
+  { key: 'events', label: 'Events' },
+  { key: 'news', label: 'News' },
 ] as const;
 
 const LEGACY_MAP: Record<string, BlogPillarKey> = {
