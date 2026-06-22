@@ -10,6 +10,16 @@ export type SpotlightTrackOptions = {
   passVerticalWheel?: boolean;
   /** Case study: wheel advances one slide at a time (avoids snap vs lerp fighting). */
   discreteWheel?: boolean;
+  /** Blog hero: no pointer drag on the track. */
+  disableDrag?: boolean;
+  /** Blog hero: no wheel hijacking — page scroll works over the carousel. */
+  disableWheel?: boolean;
+  /** Interval-based autoplay (ms). Replaces hover-timer advance when set. */
+  autoAdvanceIntervalMs?: number;
+  /** After the last card, loop to the first (autoplay only). */
+  autoAdvanceLoop?: boolean;
+  /** Pause interval autoplay while hovered or focused within the track. Default true. */
+  pauseAutoAdvanceOnHover?: boolean;
   /** Momentum scroll tuning when horizontalFlow is enabled. */
   flowGain?: number;
   flowMaxVel?: number;
@@ -27,6 +37,19 @@ export function setupSpotlightTrack(
     if (!trackEl) return;
     var opts = options || {};
     var enableHoverAutoAdvance = opts.enableHoverAutoAdvance !== false;
+    var autoAdvanceIntervalMs = opts.autoAdvanceIntervalMs;
+    var pauseAutoAdvanceOnHover = opts.pauseAutoAdvanceOnHover !== false;
+
+    if (trackEl._kamaanAutoAdvanceTimer) {
+      window.clearInterval(trackEl._kamaanAutoAdvanceTimer);
+      trackEl._kamaanAutoAdvanceTimer = 0;
+    }
+
+    if (opts.disableDrag && opts.disableWheel) {
+      trackEl.classList.add('blog-spotlight__track--passive');
+    } else {
+      trackEl.classList.remove('blog-spotlight__track--passive');
+    }
 
     var cards = Array.prototype.slice.call(trackEl.querySelectorAll('.blog-spotlight-card'));
     if (!cards.length) {
@@ -240,6 +263,47 @@ export function setupSpotlightTrack(
       }, HOVER_ADVANCE_DELAY_MS);
     }
 
+    function prefersReducedMotion() {
+      try {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (ignore) {
+        return false;
+      }
+    }
+
+    function clearAutoAdvanceTimer() {
+      if (trackEl._kamaanAutoAdvanceTimer) {
+        window.clearInterval(trackEl._kamaanAutoAdvanceTimer);
+        trackEl._kamaanAutoAdvanceTimer = 0;
+      }
+    }
+
+    function isAutoAdvancePaused() {
+      if (!pauseAutoAdvanceOnHover) return false;
+      if (isHovering) return true;
+      try {
+        return trackEl.contains(document.activeElement);
+      } catch (ignore) {
+        return false;
+      }
+    }
+
+    function scheduleAutoAdvance() {
+      clearAutoAdvanceTimer();
+      if (!autoAdvanceIntervalMs || prefersReducedMotion()) return;
+      trackEl._kamaanAutoAdvanceTimer = window.setInterval(function () {
+        if (isAutoAdvancePaused()) return;
+        var idx = activeIndex();
+        if (idx >= cards.length - 1) {
+          if (opts.autoAdvanceLoop) {
+            scrollToIndex(0, 'smooth');
+          }
+          return;
+        }
+        scrollToIndex(idx + 1, 'smooth');
+      }, autoAdvanceIntervalMs);
+    }
+
     function updateDepthAndButtons() {
       var m = trackScrollMetrics();
       var focus = spotlightFocusX(m);
@@ -314,15 +378,26 @@ export function setupSpotlightTrack(
         isHovering = true;
         hoverEndFired = false;
         scheduleHoverAdvance();
+        if (autoAdvanceIntervalMs) clearAutoAdvanceTimer();
       });
       trackEl.addEventListener('mouseleave', function () {
         isHovering = false;
         clearHoverAdvanceTimer();
+        if (autoAdvanceIntervalMs) scheduleAutoAdvance();
+      });
+      trackEl.addEventListener('focusin', function () {
+        if (autoAdvanceIntervalMs) clearAutoAdvanceTimer();
+      });
+      trackEl.addEventListener('focusout', function (e) {
+        if (!autoAdvanceIntervalMs) return;
+        var next = e.relatedTarget;
+        if (next && trackEl.contains(next)) return;
+        scheduleAutoAdvance();
       });
       trackEl._kamaanHoverAdvanceBound = true;
     }
 
-    if (!trackEl._kamaanDragBound) {
+    if (!opts.disableDrag && !trackEl._kamaanDragBound) {
       var isDown = false;
       var moved = false;
       var startX = 0;
@@ -391,7 +466,7 @@ export function setupSpotlightTrack(
       trackEl._kamaanDragBound = true;
     }
 
-    if (!trackEl._kamaanWheelBound) {
+    if (!opts.disableWheel && !trackEl._kamaanWheelBound) {
       trackEl._kamaanWheelState = { target: trackEl.scrollLeft, vel: 0, raf: 0 };
       var lastDiscreteWheelAt = 0;
       var DISCRETE_WHEEL_MS = 420;
@@ -561,4 +636,6 @@ export function setupSpotlightTrack(
       wsEnd.vel = 0;
       wsEnd.target = trackEl.scrollLeft;
     }
+
+    scheduleAutoAdvance();
 }

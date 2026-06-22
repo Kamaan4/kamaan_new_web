@@ -23,6 +23,7 @@ const SPOTLIGHT_INDEX_EV = 'kamaan-spotlight-index';
 
 type SpotlightTrackElement = HTMLDivElement & {
   _kamaanSpotlightStep?: (dir: number) => void;
+  _kamaanAutoAdvanceTimer?: number;
 };
 
 function BlogSpotlightCard({ post }: { post: BlogPostRow }) {
@@ -174,7 +175,12 @@ export function BlogPage() {
         /* Pass null for prev/next: React owns button clicks via _kamaanSpotlightStep on the track. */
         setupSpotlightTrack(track, null, null, {
           horizontalFlow: false,
-          enableHoverAutoAdvance: true,
+          enableHoverAutoAdvance: false,
+          disableDrag: true,
+          disableWheel: true,
+          autoAdvanceIntervalMs: 4000,
+          autoAdvanceLoop: true,
+          pauseAutoAdvanceOnHover: true,
         });
       });
     });
@@ -182,6 +188,11 @@ export function BlogPage() {
     return () => {
       cancelAnimationFrame(id1);
       cancelAnimationFrame(id2);
+      const el = trackRef.current as SpotlightTrackElement | null;
+      if (el?._kamaanAutoAdvanceTimer) {
+        window.clearInterval(el._kamaanAutoAdvanceTimer);
+        el._kamaanAutoAdvanceTimer = 0;
+      }
     };
   }, [isPending, posts.length, spotlightKey, activeTopic]);
 

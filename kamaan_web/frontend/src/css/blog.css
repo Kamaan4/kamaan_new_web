@@ -155,6 +155,16 @@
   touch-action: pan-x;
 }
 
+.blog-spotlight__track--passive {
+  cursor: default;
+  touch-action: auto;
+  overscroll-behavior-x: none;
+}
+
+.blog-spotlight__track--passive .blog-spotlight-card {
+  cursor: pointer;
+}
+
 .blog-spotlight__track.is-dragging {
   cursor: grabbing;
   scroll-snap-type: none;
