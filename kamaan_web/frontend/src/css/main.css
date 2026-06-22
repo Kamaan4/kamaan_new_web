@@ -3106,6 +3106,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   width: 100%;
   padding: 0 var(--works-playground-gutter);
   box-sizing: border-box;
+  overflow-x: clip;
 }
 
 .works-playground .works-card {
@@ -3122,12 +3123,22 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   opacity: 1;
   transform: none;
   overflow: hidden;
+  will-change: transform, opacity;
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Entrance: left column slides in from the left, right column from the right.
+   Runs on mount (always ends visible — no JS/observer dependency). */
+.works-playground .works-card:nth-child(odd) {
+  animation: works-slide-in-left 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.works-playground .works-card:nth-child(even) {
+  animation: works-slide-in-right 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s backwards;
 }
 
 .works-playground .works-card.is-visible {
   opacity: 1;
-  transform: none;
   box-shadow: none;
 }
 
@@ -3135,11 +3146,51 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   transform: translateY(-8px);
 }
 
+@keyframes works-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-72px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes works-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(72px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes works-slide-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .works-playground .works-card:nth-child(odd),
+  .works-playground .works-card:nth-child(even) {
+    animation: none;
+  }
+}
+
 .works-playground .works-card-media {
   position: relative;
   width: 100%;
-  min-height: clamp(340px, 62vh, 720px);
-  aspect-ratio: 4 / 5;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
   border-radius: 4px;
   overflow: hidden;
   background: #d4d4d4;
@@ -3323,8 +3374,8 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
 
 .works-playground-card-skeleton {
   width: 100%;
-  min-height: clamp(340px, 62vh, 720px);
-  aspect-ratio: 4 / 5;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
   border-radius: 4px;
   background: linear-gradient(110deg, #d4d4d4 8%, #e8e8e8 18%, #d4d4d4 33%);
   background-size: 200% 100%;
@@ -5643,6 +5694,11 @@ a.services-v2-field-btn {
   .works-header { flex-direction: column; align-items: flex-start; margin-bottom: 30px; }
   .works-grid { grid-template-columns: 1fr; gap: 20px; }
   .works-playground-grid { grid-template-columns: 1fr; gap: 10px; }
+  /* Mobile: single-column scroll cards — rise + fade instead of sideways slide. */
+  .works-playground .works-card:nth-child(odd),
+  .works-playground .works-card:nth-child(even) {
+    animation: works-slide-in-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
   .works-playground-meta {
     flex-direction: column;
     align-items: flex-start;
