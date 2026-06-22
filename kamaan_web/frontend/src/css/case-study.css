@@ -651,7 +651,7 @@
   font-weight: 500;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--brand-orange);
 }
 
 .cs-ref-copy-row {

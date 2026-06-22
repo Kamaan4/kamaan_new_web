@@ -3354,7 +3354,7 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   font-size: clamp(1.35rem, 2.8vw, 2.35rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: var(--accent-orange);
+  color: var(--cream);
 }
 
 .works-playground .works-card-categories {
