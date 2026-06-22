@@ -26,6 +26,12 @@
   padding-right: max(0px, env(safe-area-inset-right));
 }
 
+.blog-main--loading {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-bottom: 0;
+}
+
 /* First screen: hero + spotlight fill viewport; scroll reveals .blog-all-blogs below. */
 .blog-hero {
   padding: 0 clamp(18px, 5vw, 64px) clamp(24px, 4vw, 48px);
@@ -386,17 +392,40 @@
 }
 
 .blog-spotlight__viewport--skeleton {
-  border-radius: 20px;
+  border-radius: clamp(22px, 2.8vw, 32px);
   overflow: hidden;
   border: 1px solid var(--blog-border);
-  min-height: clamp(280px, 48vh, 480px);
+  min-height: clamp(360px, 52vh, 560px);
   background: linear-gradient(160deg, #182334 0%, #101925 100%);
 }
 
 .blog-spotlight-skeleton {
   position: relative;
-  min-height: clamp(280px, 48vh, 480px);
+  min-height: clamp(360px, 52vh, 560px);
   background: linear-gradient(110deg, #141d2a 0%, #1c2838 42%, #141d2a 88%);
+}
+
+.blog-spotlight__controls--skeleton {
+  pointer-events: none;
+}
+
+.blog-spotlight__btn-skeleton {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #1a222c 0%, #2a3544 42%, #1a222c 88%);
+  animation: blog-shimmer-bg 1.35s ease-in-out infinite;
+}
+
+@keyframes blog-shimmer-bg {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .blog-spotlight-skeleton__shine {
@@ -424,6 +453,11 @@
   .blog-spotlight-skeleton__shine {
     animation: none;
     opacity: 0.4;
+  }
+
+  .blog-spotlight__btn-skeleton {
+    animation: none;
+    opacity: 0.85;
   }
 }
 

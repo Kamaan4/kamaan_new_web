@@ -216,7 +216,7 @@ export function BlogPage() {
       <Helmet>
         <title>Blog · Kamaan</title>
       </Helmet>
-      <main className="blog-main">
+      <main className={`blog-main${isPending ? ' blog-main--loading' : ''}`}>
         <div className="blog-hero">
           <div className="blog-hero__intro">
             <nav className="blog-hero-nav" aria-label="Blog sections">
@@ -259,11 +259,17 @@ export function BlogPage() {
             aria-label="Featured articles"
           >
             {isPending ? (
-              <div className="blog-spotlight__viewport blog-spotlight__viewport--skeleton" aria-hidden>
-                <div className="blog-spotlight-skeleton">
-                  <div className="blog-spotlight-skeleton__shine" />
+              <>
+                <div className="blog-spotlight__viewport blog-spotlight__viewport--skeleton" aria-hidden>
+                  <div className="blog-spotlight-skeleton">
+                    <div className="blog-spotlight-skeleton__shine" />
+                  </div>
                 </div>
-              </div>
+                <div className="blog-spotlight__controls blog-spotlight__controls--skeleton" aria-hidden>
+                  <span className="blog-spotlight__btn-skeleton" />
+                  <span className="blog-spotlight__btn-skeleton" />
+                </div>
+              </>
             ) : showEmpty ? (
               <div className="blog-spotlight__viewport">
                 <p className="blog-cat__empty blog-cat__empty--hero">
@@ -304,41 +310,43 @@ export function BlogPage() {
           </div>
         </div>
 
-        <section id="all-blogs" className="blog-all-blogs" aria-label="All blog posts">
-          <h2 className="blog-section-title">Stay Ahead of Competition with Kamaan</h2>
-          <div className="blog-all-blogs__filter-wrap">
-            <div className="blog-all-blogs__filter-main">
-              <p className="blog-all-blogs__filter-label">Filter</p>
-              <div className="blog-all-blogs__filters" role="tablist" aria-label="Filter all blog posts">
-                {BLOG_FILTER_PILLS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    className={`blog-all-blogs__pill${activeTopic === pill.key ? ' is-active' : ''}`}
-                    role="tab"
-                    aria-selected={activeTopic === pill.key}
-                    onClick={() => setActiveTopic(pill.key)}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+        {isPending ? null : (
+          <section id="all-blogs" className="blog-all-blogs" aria-label="All blog posts">
+            <h2 className="blog-section-title">Stay Ahead of Competition with Kamaan</h2>
+            <div className="blog-all-blogs__filter-wrap">
+              <div className="blog-all-blogs__filter-main">
+                <p className="blog-all-blogs__filter-label">Filter</p>
+                <div className="blog-all-blogs__filters" role="tablist" aria-label="Filter all blog posts">
+                  {BLOG_FILTER_PILLS.map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      className={`blog-all-blogs__pill${activeTopic === pill.key ? ' is-active' : ''}`}
+                      role="tab"
+                      aria-selected={activeTopic === pill.key}
+                      onClick={() => setActiveTopic(pill.key)}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <button
+                type="button"
+                className="blog-all-blogs__search-btn"
+                aria-label="Search blog posts"
+                onClick={() => setSearchOpen(true)}
+              >
+                ⌕
+              </button>
             </div>
-            <button
-              type="button"
-              className="blog-all-blogs__search-btn"
-              aria-label="Search blog posts"
-              onClick={() => setSearchOpen(true)}
-            >
-              ⌕
-            </button>
-          </div>
-          <div className="blog-grid">
-            {gridPosts.map((p) => (
-              <BlogGridCard key={p.slug} post={p} />
-            ))}
-          </div>
-        </section>
+            <div className="blog-grid">
+              {gridPosts.map((p) => (
+                <BlogGridCard key={p.slug} post={p} />
+              ))}
+            </div>
+          </section>
+        )}
       </main>
       <BlogSearchModal open={searchOpen} posts={posts} onClose={() => setSearchOpen(false)} />
     </>

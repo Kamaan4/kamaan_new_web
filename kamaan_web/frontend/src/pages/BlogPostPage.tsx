@@ -92,7 +92,24 @@ export function BlogPostPage() {
             {errMsg}
           </p>
         ) : null}
-        {isLoading ? <p className="blog-post-loading">Loading…</p> : null}
+        {isLoading ? (
+          <article className="blog-post-skeleton" aria-busy="true" aria-label="Loading article">
+            <div className="blog-post-skeleton__block blog-post-skeleton__title" />
+            <div className="blog-post-skeleton__block blog-post-skeleton__media" />
+            <div className="blog-post-skeleton__meta" aria-hidden="true">
+              <span />
+              <span />
+            </div>
+            <div className="blog-post-skeleton__body" aria-hidden="true">
+              <div className="blog-post-skeleton__line" />
+              <div className="blog-post-skeleton__line blog-post-skeleton__line--mid" />
+              <div className="blog-post-skeleton__line" />
+              <div className="blog-post-skeleton__line blog-post-skeleton__line--short" />
+              <div className="blog-post-skeleton__line" />
+              <div className="blog-post-skeleton__line blog-post-skeleton__line--mid" />
+            </div>
+          </article>
+        ) : null}
         {post && !isError ? (
           <article className="blog-post-article" id="blog-post-article">
             <h1 className="blog-post-title" id="blog-post-title">
