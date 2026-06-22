@@ -17,6 +17,7 @@ const OPS_PUBLIC_PATH = '/kamaan_ops';
 
 const kamaanWebRoot = path.join(__dirname, 'kamaan_web');
 const distDir = path.join(kamaanWebRoot, 'dist');
+const publicDir = path.join(kamaanWebRoot, 'frontend', 'public');
 const uploadMediaDir = path.join(kamaanWebRoot, 'media');
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const kamaanTarget = process.env.KAMAAN_INTERNAL_URL || 'http://127.0.0.1:3001';
@@ -66,6 +67,31 @@ if (fs.existsSync(uploadMediaDir)) {
   app.use('/media', express.static(uploadMediaDir));
 }
 
+/** Crawlers must never receive SPA HTML for these paths (GSC rejects HTML as robots.txt). */
+function sendSeoFile(res, filename, contentType) {
+  const fromDist = path.join(distDir, filename);
+  if (fs.existsSync(fromDist)) {
+    res.type(contentType);
+    res.sendFile(fromDist);
+    return;
+  }
+  const fromPublic = path.join(publicDir, filename);
+  if (fs.existsSync(fromPublic)) {
+    res.type(contentType);
+    res.sendFile(fromPublic);
+    return;
+  }
+  res.status(404).type('text/plain').send('Not found');
+}
+
+app.get('/robots.txt', (_req, res) => {
+  sendSeoFile(res, 'robots.txt', 'text/plain; charset=utf-8');
+});
+
+app.get('/sitemap.xml', (_req, res) => {
+  sendSeoFile(res, 'sitemap.xml', 'application/xml; charset=utf-8');
+});
+
 app.use(
   express.static(distDir, {
     setHeaders(res, filePath) {
@@ -92,7 +118,7 @@ app.use((req, res, next) => {
   // Never fall back to index.html for missing build assets. Returning the HTML
   // here is what makes the browser reject a stale chunk with a MIME-type error;
   // a real 404 lets the client recover (and our chunk-error handler reload).
-  if (req.path.startsWith('/assets/')) {
+  if (req.path.startsWith('/assets/') || req.path === '/robots.txt' || req.path === '/sitemap.xml') {
     res.status(404).type('text/plain').send('Not found');
     return;
   }

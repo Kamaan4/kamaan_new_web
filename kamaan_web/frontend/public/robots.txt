@@ -1,0 +1,11 @@
+# https://www.kamaansolutions.com — public marketing site
+User-agent: *
+Allow: /
+
+Disallow: /admin
+Disallow: /admin/
+Disallow: /kamaan_ops
+Disallow: /kamaan_ops/
+Disallow: /api/
+
+Sitemap: https://www.kamaansolutions.com/sitemap.xml
