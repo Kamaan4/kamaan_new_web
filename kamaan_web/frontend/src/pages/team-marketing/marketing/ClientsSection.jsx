@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { tmAsset } from '../teamMarketingAssets';
 
+const FEATURED_BG = tmAsset('/images/featured-bg.png');
+
 export default function ClientsSection() {
   const [hovered, setHovered] = useState(null);
   const [mobileTab, setMobileTab] = useState('left');
@@ -37,8 +39,11 @@ export default function ClientsSection() {
       </div>
 
       {/* Image layer */}
-      <div className="clients-parallax-img">
-        <img src={tmAsset('/images/featured-bg.png')} alt="Aubi Khan" />
+      <div
+        className="clients-parallax-img"
+        style={{ '--clients-featured-bg': `url("${FEATURED_BG}")` }}
+      >
+        <img src={FEATURED_BG} alt="Aubi Khan" />
         <div className={`clients-color-half clients-color-half--left${hovered === 'left' ? ' active' : ''}`} />
         <div className={`clients-color-half clients-color-half--right${hovered === 'right' ? ' active' : ''}`} />
       </div>

@@ -399,7 +399,7 @@
 /* Full-color overlay halves — same size as base, clipped with clip-path */
 .clients-color-half {
   position: absolute; inset: 0;
-  background-image: url('images/featured-bg.png');
+  background-image: var(--clients-featured-bg);
   background-size: cover;
   background-position: center center;
   opacity: 0;
@@ -432,13 +432,13 @@
 .clients-zone-eyebrow {
   font-family: 'IBM Plex Mono', monospace; font-size: 11px;
   letter-spacing: 0.18em; text-transform: uppercase;
-  color: rgba(255,255,255,0.6);
+  color: var(--blue);
 }
 .clients-zone-title {
   font-family: 'Bebas Neue', sans-serif;
   font-size: clamp(32px, 4.5vw, 64px);
-  line-height: 0.9; color: #ffffff;
-  text-shadow: 0 2px 24px rgba(0,0,0,0.4);
+  line-height: 0.9; color: var(--white);
+  text-shadow: none;
 }
 
 /* Word reveal animation */
@@ -581,10 +581,10 @@
   margin-top: 48px;
 }
 .hiring-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
-.hiring-btn-primary {
+.team-marketing-root .hiring-btn-primary {
   font-family: 'IBM Plex Mono', monospace; font-size: 11px;
   letter-spacing: 0.12em; text-transform: uppercase;
-  background: var(--blue); color: var(--white);
+  background: var(--blue); color: #ffffff;
   padding: 14px 32px; text-decoration: none; display: inline-block;
 }
 .hiring-btn-secondary {
@@ -771,14 +771,10 @@
   }
   .clients-zone.mobile-active { display: flex; }
   .clients-zone--left  { background: var(--off); justify-content: flex-start; text-align: left; }
-  .clients-zone--right { background: var(--blue); justify-content: flex-end; text-align: right; }
+  .clients-zone--right { background: var(--off); justify-content: flex-end; text-align: right; }
   .clients-zone-label { opacity: 1; transform: none; width: 100%; display: flex; flex-direction: column; gap: 8px; }
-  .clients-zone-eyebrow { font-size: 10px; letter-spacing: 0.16em; }
-  .clients-zone-title { font-size: clamp(32px, 9vw, 52px); line-height: 0.92; }
-  .clients-zone--left .clients-zone-title   { color: var(--blue); text-shadow: none; }
-  .clients-zone--left .clients-zone-eyebrow { color: rgba(0,0,0,0.45); }
-  .clients-zone--right .clients-zone-title  { color: var(--white); text-shadow: none; }
-  .clients-zone--right .clients-zone-eyebrow { color: rgba(255,255,255,0.55); }
+  .clients-zone-eyebrow { font-size: 10px; letter-spacing: 0.16em; color: var(--blue); }
+  .clients-zone-title { font-size: clamp(32px, 9vw, 52px); line-height: 0.92; color: var(--black); text-shadow: none; }
 
   /* Services */
   .service-hover-img { display: none !important; }

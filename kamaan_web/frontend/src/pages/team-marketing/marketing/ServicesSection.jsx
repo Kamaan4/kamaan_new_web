@@ -47,9 +47,6 @@ export default function ServicesSection() {
           <span className="blue">SERVICE</span><br />
           <span>OFFER</span><span className="script">ings</span>
         </div>
-        <div className="services-intro">
-          Lean operations consulting for brands that want systems, not seat-warmers. Every engagement is scoped, executed, and handed off clean.
-        </div>
       </div>
 
       <div className="services-list">
