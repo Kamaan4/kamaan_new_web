@@ -134,11 +134,14 @@ function TrustedFounderFanCard({ item, fanStyle, isActive, onActivate, onOpen }:
     >
       {item.poster ? (
         // Lightweight cover: the real video (10–20MB) loads only when the card is opened.
+        // Load the poster eagerly (not lazily) so the thumbnail is already painted by the
+        // time the user scrolls down — otherwise they briefly see an empty white card.
         <img
           className="stacked-card-video"
           src={item.poster}
           alt=""
-          loading="lazy"
+          loading="eager"
+          fetchPriority="high"
           decoding="async"
           aria-hidden="true"
         />
@@ -178,6 +181,18 @@ export function TrustedFoundersSection({ title, stat, videos }: SectionProps) {
   const [activeSlot, setActiveSlot] = useState<number | null>(null);
   const [lightboxItem, setLightboxItem] = useState<TrustedFounderVideoItem | null>(null);
   const [isMobileCarousel, setIsMobileCarousel] = useState(false);
+  const copyRef = useRef<HTMLDivElement>(null);
+
+  // This text loads async (after the page's global scroll-reveal observer has already
+  // scanned the DOM), so it never gets marked "visible" and stays at opacity:0. Reveal
+  // it ourselves once it has mounted with content.
+  useEffect(() => {
+    if (!title && !stat) return;
+    const el = copyRef.current;
+    if (!el) return;
+    const id = requestAnimationFrame(() => el.classList.add('visible'));
+    return () => cancelAnimationFrame(id);
+  }, [title, stat]);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 720px)');
@@ -213,7 +228,7 @@ export function TrustedFoundersSection({ title, stat, videos }: SectionProps) {
     <section className="trusted-section">
       <div className="trusted-layout">
         {title || stat ? (
-          <div className="trusted-copy reveal">
+          <div className="trusted-copy reveal" ref={copyRef}>
             {title ? (
               <h2 className="trusted-title" id="trusted-founders-title">
                 {title}

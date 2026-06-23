@@ -10,7 +10,7 @@ export type SiteSettingsPayload = {
   booking_page_subcopy: string;
   booking_fallback_text: string;
   social_upwork_url: string;
-  social_fiverr_url: string;
+  social_instagram_url: string;
   social_linkedin_url: string;
   footer_contact_heading: string;
   seo_site_title_suffix: string;
@@ -36,9 +36,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsPayload = {
   booking_page_subcopy:
     'Pick a time that works for you. Times are shown in your own timezone automatically.',
   booking_fallback_text: 'Calendar not loading? Open the booking page in a new tab',
-  social_upwork_url: 'https://www.upwork.com',
-  social_fiverr_url: 'https://www.fiverr.com',
-  social_linkedin_url: 'https://www.linkedin.com/company/kamaansolutions',
+  social_upwork_url: 'https://upwork.com/freelancers/aubi',
+  social_instagram_url: 'https://www.instagram.com/kamaansolutions/',
+  social_linkedin_url: 'https://www.linkedin.com/company/110789207',
   footer_contact_heading: "Interested but don't know where to start?",
   seo_site_title_suffix: '· Kamaan',
   seo_default_description:

@@ -24,11 +24,11 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
           </a>
           <a
             className="dynamic-footer-card"
-            href={settings.social_fiverr_url}
+            href={settings.social_instagram_url}
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span className="dynamic-footer-card__label">Fiverr</span>
+            <span className="dynamic-footer-card__label">Instagram</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
               {'\u2197\uFE0E'}
             </span>

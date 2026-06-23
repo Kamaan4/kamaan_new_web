@@ -29,7 +29,7 @@ const SECTIONS: { title: string; fields: { key: keyof SiteSettingsPayload; label
     title: 'Social links',
     fields: [
       { key: 'social_upwork_url', label: 'Upwork URL' },
-      { key: 'social_fiverr_url', label: 'Fiverr URL' },
+      { key: 'social_instagram_url', label: 'Instagram URL' },
       { key: 'social_linkedin_url', label: 'LinkedIn URL' },
       { key: 'footer_contact_heading', label: 'Footer contact heading', multiline: true },
     ],
