@@ -5,17 +5,34 @@ import { isEmailConfigured, sendSiteFormEmail } from './sendSiteFormEmail.js';
 
 type FormSource = 'contact' | 'footer' | 'partner';
 
-const SUBJECT_BY_SOURCE: Record<FormSource, string> = {
-  contact: 'Contact us form',
-  footer: 'Contact us form',
-  partner: 'Partner inquiry',
+/** Gmail label paths — must match labels in your inbox (filters apply them automatically). */
+const FORM_META: Record<
+  FormSource,
+  { gmailLabel: string; subjectTag: string; sourceLabel: string }
+> = {
+  contact: {
+    gmailLabel: 'Contact Forms/Contact us Form Submission',
+    subjectTag: '[Contact us Form Submission]',
+    sourceLabel: 'Contact page (/contact)',
+  },
+  footer: {
+    gmailLabel: 'Contact Forms/Contact Form Submission',
+    subjectTag: '[Contact Form Submission]',
+    sourceLabel: 'Footer contact form',
+  },
+  partner: {
+    gmailLabel: 'Contact Forms/Partner Inquiry',
+    subjectTag: '[Partner Inquiry]',
+    sourceLabel: 'White-label partner page',
+  },
 };
 
-const SOURCE_LABEL: Record<FormSource, string> = {
-  contact: 'Contact page (/contact)',
-  footer: 'Footer contact form',
-  partner: 'White-label partner page',
-};
+function buildSubject(source: FormSource, name: string, extra?: string): string {
+  const tag = FORM_META[source].subjectTag;
+  const who = name.trim() || 'Unknown';
+  const tail = extra?.trim() ? ` — ${extra.trim()}` : '';
+  return `${tag} ${who}${tail}`;
+}
 
 function str(body: Record<string, unknown>, key: string): string {
   return String(body[key] ?? '').trim();
@@ -102,9 +119,18 @@ async function contactFormHandler(req: Request, res: Response): Promise<void> {
   }
 
   try {
+    const meta = FORM_META[source];
+    let subjectExtra = '';
+    if (source === 'contact' || source === 'partner') {
+      subjectExtra = str(body, 'company');
+    } else {
+      subjectExtra = str(body, 'subject');
+    }
+
     await sendSiteFormEmail({
-      subject: SUBJECT_BY_SOURCE[source],
-      sourceLabel: SOURCE_LABEL[source],
+      subject: buildSubject(source, name, subjectExtra),
+      sourceLabel: meta.sourceLabel,
+      gmailLabel: meta.gmailLabel,
       fields,
       replyTo: email,
     });

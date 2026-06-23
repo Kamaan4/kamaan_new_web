@@ -9,7 +9,8 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     setSubmitting(true);
     try {
       await submitSiteForm({
@@ -21,8 +22,8 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
       });
+      form.reset();
       window.alert(settings.contact_success_message);
-      e.currentTarget.reset();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Could not send your message.');
     } finally {

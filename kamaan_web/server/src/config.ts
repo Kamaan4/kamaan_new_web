@@ -47,6 +47,11 @@ export const config = {
   mediaRoot: env('MEDIA_ROOT') ? path.resolve(env('MEDIA_ROOT')) : defaultMediaRoot,
   /** Inbound contact / partner form submissions (default inbox). */
   contactFormTo: env('CONTACT_FORM_TO', 'info@kamaansolutions.com'),
+  /** CC on every form submission (comma-separated for multiple). */
+  contactFormCc: env('CONTACT_FORM_CC', 'aubi@kamaansolutions.com')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   /** Resend.com API key — recommended for contact forms (no Gmail app password). */
   resendApiKey: env('RESEND_API_KEY'),
   /** Verified sender on your domain, e.g. Kamaan Website <noreply@kamaansolutions.com> */

@@ -85,6 +85,8 @@ services:
       # Contact / partner form email — Resend API (recommended; no Gmail app password).
       - key: CONTACT_FORM_TO
         sync: false
+      - key: CONTACT_FORM_CC
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM

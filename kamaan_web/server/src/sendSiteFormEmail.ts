@@ -39,6 +39,7 @@ function fieldBlock(label: string, value: string): string {
 
 function buildBodies(opts: {
   sourceLabel: string;
+  gmailLabel: string;
   fields: Record<string, string>;
 }): { html: string; text: string } {
   const rows = Object.entries(opts.fields)
@@ -48,11 +49,13 @@ function buildBodies(opts: {
 
   const html = `
     <p style="font-family:sans-serif;font-size:14px;">New submission from <strong>${escapeHtml(opts.sourceLabel)}</strong>.</p>
+    <p style="font-family:sans-serif;font-size:12px;color:#666;">Gmail label: <strong>${escapeHtml(opts.gmailLabel)}</strong></p>
     <table style="font-family:sans-serif;font-size:14px;border-collapse:collapse;max-width:640px;">${rows}</table>
   `.trim();
 
   const textLines = [
     `New submission from ${opts.sourceLabel}`,
+    `Gmail label: ${opts.gmailLabel}`,
     '',
     ...Object.entries(opts.fields)
       .filter(([, v]) => v.trim())
@@ -67,21 +70,30 @@ async function sendViaResend(opts: {
   html: string;
   text: string;
   replyTo?: string;
+  gmailLabel: string;
 }): Promise<void> {
+  const payload: Record<string, unknown> = {
+    from: config.emailFrom,
+    to: [config.contactFormTo],
+    subject: opts.subject,
+    html: opts.html,
+    text: opts.text,
+    reply_to: opts.replyTo?.trim() || undefined,
+    headers: {
+      'X-Kamaan-Form-Label': opts.gmailLabel,
+    },
+  };
+  if (config.contactFormCc.length) {
+    payload.cc = config.contactFormCc;
+  }
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${config.resendApiKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      from: config.emailFrom,
-      to: [config.contactFormTo],
-      subject: opts.subject,
-      html: opts.html,
-      text: opts.text,
-      reply_to: opts.replyTo?.trim() || undefined,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (res.ok) return;
@@ -101,6 +113,7 @@ async function sendViaSmtp(opts: {
   html: string;
   text: string;
   replyTo?: string;
+  gmailLabel: string;
 }): Promise<void> {
   const transport = getTransporter();
   if (!transport) {
@@ -110,23 +123,34 @@ async function sendViaSmtp(opts: {
   await transport.sendMail({
     from: config.emailFrom,
     to: config.contactFormTo,
+    cc: config.contactFormCc.length ? config.contactFormCc.join(', ') : undefined,
     replyTo: opts.replyTo?.trim() || undefined,
     subject: opts.subject,
     text: opts.text,
     html: opts.html,
+    headers: {
+      'X-Kamaan-Form-Label': opts.gmailLabel,
+    },
   });
 }
 
 export async function sendSiteFormEmail(opts: {
   subject: string;
   sourceLabel: string;
+  gmailLabel: string;
   fields: Record<string, string>;
   replyTo?: string;
 }): Promise<void> {
   const { html, text } = buildBodies(opts);
 
   if (config.resendApiKey) {
-    await sendViaResend({ subject: opts.subject, html, text, replyTo: opts.replyTo });
+    await sendViaResend({
+      subject: opts.subject,
+      html,
+      text,
+      replyTo: opts.replyTo,
+      gmailLabel: opts.gmailLabel,
+    });
     return;
   }
 
@@ -135,6 +159,8 @@ export async function sendSiteFormEmail(opts: {
     if (process.env.NODE_ENV !== 'production') {
       console.info('[site-form-email] Email not configured — would send:');
       console.info(`  To: ${config.contactFormTo}`);
+      if (config.contactFormCc.length) console.info(`  CC: ${config.contactFormCc.join(', ')}`);
+      console.info(`  Label: ${opts.gmailLabel}`);
       console.info(`  Subject: ${opts.subject}`);
       console.info(text);
       return;
@@ -142,5 +168,11 @@ export async function sendSiteFormEmail(opts: {
     throw new Error('Email is not configured (set RESEND_API_KEY on the server).');
   }
 
-  await sendViaSmtp({ subject: opts.subject, html, text, replyTo: opts.replyTo });
+  await sendViaSmtp({
+    subject: opts.subject,
+    html,
+    text,
+    replyTo: opts.replyTo,
+    gmailLabel: opts.gmailLabel,
+  });
 }

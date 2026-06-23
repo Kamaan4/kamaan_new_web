@@ -110,7 +110,8 @@ export function WhiteLabelPage() {
   const onApplySubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     setSubmitting(true);
     try {
       await submitSiteForm({
@@ -122,8 +123,8 @@ export function WhiteLabelPage() {
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
       });
+      form.reset();
       window.alert("Thanks — we'll reply with next steps and an NDA, usually within one business day.");
-      e.currentTarget.reset();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Could not send your application.');
     } finally {
