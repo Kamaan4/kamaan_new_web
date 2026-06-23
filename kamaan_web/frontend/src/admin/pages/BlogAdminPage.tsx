@@ -1,7 +1,9 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { normalizeBlogCategorySlug } from '@/lib/blogCategories';
+import { blogSlugFromInput } from '@/lib/slugify';
 import { blogApi } from '../api';
 import { BLOG_CATEGORIES, type BlogArticle } from '../types';
+import { BlogRichTextEditor } from '../components/BlogRichTextEditor';
 import {
   AdminActions,
   AdminButton,
@@ -37,6 +39,7 @@ export function BlogAdminPage() {
   const [view, setView] = useState<View>('list');
   const [search, setSearch] = useState('');
   const [editId, setEditId] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [form, setForm] = useState({
@@ -80,6 +83,7 @@ export function BlogAdminPage() {
 
   const resetForm = () => {
     setEditId('');
+    setSlugTouched(false);
     setPreviewUrl('');
     setImageFile(null);
     setForm({
@@ -105,6 +109,7 @@ export function BlogAdminPage() {
 
   const openEdit = (item: BlogArticle) => {
     setEditId(String(item.id));
+    setSlugTouched(true);
     setPreviewUrl(item.image_url || '');
     setImageFile(null);
     setForm({
@@ -183,7 +188,14 @@ export function BlogAdminPage() {
           <AdminField label="Title">
             <input
               value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              onChange={(e) => {
+                const title = e.target.value;
+                setForm((f) => ({
+                  ...f,
+                  title,
+                  slug: !slugTouched && !editId ? blogSlugFromInput(title) : f.slug,
+                }));
+              }}
               required
             />
           </AdminField>
@@ -231,10 +243,20 @@ export function BlogAdminPage() {
               onChange={(e) => setForm((f) => ({ ...f, published_at: e.target.value }))}
             />
           </AdminField>
-          <AdminField label="Slug">
+          <AdminField
+            label="Slug"
+            hint={
+              form.slug
+                ? `Public URL: /blog/${form.slug}`
+                : 'Auto-generated from title — use lowercase words separated by hyphens.'
+            }
+          >
             <input
               value={form.slug}
-              onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+              onChange={(e) => {
+                setSlugTouched(true);
+                setForm((f) => ({ ...f, slug: blogSlugFromInput(e.target.value) }));
+              }}
               required
             />
           </AdminField>
@@ -246,11 +268,11 @@ export function BlogAdminPage() {
               onChange={(e) => setForm((f) => ({ ...f, meta_excerpt: e.target.value }))}
             />
           </AdminField>
-          <AdminField label="Content" hint="HTML accepted">
-            <textarea
-              rows={16}
+          <AdminField label="Content" hint="Rich text — paste from Word without losing formatting.">
+            <BlogRichTextEditor
+              key={editId || 'new'}
               value={form.content_html}
-              onChange={(e) => setForm((f) => ({ ...f, content_html: e.target.value }))}
+              onChange={(content_html) => setForm((f) => ({ ...f, content_html }))}
             />
           </AdminField>
           <label className="k-admin__inline-checks">
@@ -300,7 +322,7 @@ export function BlogAdminPage() {
     <>
       <AdminPageHeader
         title="Blog posts"
-        hint="Public blog at /blog. Content accepts HTML."
+        hint="Public blog at /blog. Use the editor toolbar for links, colors, and Word paste."
       />
       <AdminActions>
         <input

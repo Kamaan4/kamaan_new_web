@@ -1,12 +1,12 @@
 import '@/css/blog.css';
 import '@/css/blog-post.css';
-import DOMPurify from 'dompurify';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch, type BlogPostRow } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
+import { sanitizeBlogHtml } from '@/lib/sanitizeBlogHtml';
 import { formatDate } from '@/lib/blogUtils';
 
 export function BlogPostPage() {
@@ -140,7 +140,7 @@ export function BlogPostPage() {
             <div
               className="blog-post-body"
               id="blog-post-body"
-              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content_html || '') }}
+              dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(post.content_html || '') }}
             />
             <p className="blog-post-back">
               <Link to="/blog">← All blogs</Link>

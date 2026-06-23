@@ -12,6 +12,7 @@ import { BookingPage } from '@/pages/BookingPage';
 import { CaseStudyPage } from '@/pages/CaseStudyPage';
 import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
 import { LegacyCaseStudySlugRedirect } from '@/pages/LegacyCaseStudySlugRedirect';
+import { LegacyBlogPostRedirect } from '@/pages/LegacyBlogPostRedirect';
 import { TeamPage } from '@/pages/TeamPage';
 import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -50,7 +51,8 @@ export default function App() {
           <Route path="services" element={<ServicesPage />} />
           <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
           <Route path="blog" element={<BlogPage />} />
-          <Route path="blog/post/:slug" element={<BlogPostPage />} />
+          <Route path="blog/post/:slug" element={<LegacyBlogPostRedirect />} />
+          <Route path="blog/:slug" element={<BlogPostPage />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="team/aubi" element={<TeamMarketingPage />} />

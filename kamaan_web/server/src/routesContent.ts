@@ -11,6 +11,7 @@ import {
   normalizeCategoriesFromPost,
   readingMinutesFromHtml,
 } from './blogCategories.js';
+import { normalizeBlogSlug } from './blogSlug.js';
 
 const uploadMem = multer({
   storage: multer.memoryStorage(),
@@ -125,9 +126,36 @@ async function blogPostsHandler(req: Request, res: Response): Promise<void> {
     const body = req.body as Record<string, unknown>;
     const action = String(body.action ?? '').trim();
 
+    if (action === 'upload-inline-image') {
+      const file = (req.files as Express.Multer.File[] | undefined)?.find((f) => f.fieldname === 'file');
+      if (!file || file.size === 0) {
+        res.status(400).json({ error: 'Missing image file.' });
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        res.status(400).json({ error: 'Image too large (max 25MB).' });
+        return;
+      }
+      const mime = await detectMime(file.buffer);
+      const allowed: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+      };
+      if (!mime || !allowed[mime]) {
+        res.status(400).json({ error: 'Allowed images: JPG, PNG, WEBP, GIF.' });
+        return;
+      }
+      const filename = `blog-inline-${randomSuffix()}.${allowed[mime]}`;
+      const imageUrl = await writeMediaFile('blog', filename, file.buffer, mime);
+      res.json({ location: imageUrl });
+      return;
+    }
+
     if (action === 'create-article') {
       const title = String(body.title ?? '').trim();
-      const slug = normalizeSlug(String(body.slug ?? ''));
+      const slug = normalizeBlogSlug(String(body.slug ?? ''));
       const metaTitle = String(body.meta_title ?? '').trim();
       const metaKeywords = String(body.meta_keywords ?? '').trim();
       const metaExcerpt = String(body.meta_excerpt ?? '').trim();
@@ -208,7 +236,7 @@ async function blogPostsHandler(req: Request, res: Response): Promise<void> {
         return;
       }
       const title = String(body.title ?? '').trim();
-      const slug = normalizeSlug(String(body.slug ?? ''));
+      const slug = normalizeBlogSlug(String(body.slug ?? ''));
       const metaTitle = String(body.meta_title ?? '').trim();
       const metaKeywords = String(body.meta_keywords ?? '').trim();
       const metaExcerpt = String(body.meta_excerpt ?? '').trim();

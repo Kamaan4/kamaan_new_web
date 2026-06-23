@@ -78,5 +78,7 @@ export function sortPosts(posts: BlogPostRow[]) {
 }
 
 export function postPath(slug: string) {
-  return `/blog/post/${encodeURIComponent(slug)}`;
+  const clean = String(slug || '').trim();
+  if (!clean) return '/blog';
+  return `/blog/${encodeURIComponent(clean)}`;
 }

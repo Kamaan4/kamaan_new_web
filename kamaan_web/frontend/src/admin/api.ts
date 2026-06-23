@@ -167,6 +167,12 @@ export const blogApi = {
     adminJson(`/api/blog-posts.php?entity=article&id=${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
     }),
+  uploadInlineImage: (file: Blob, filename: string) => {
+    const form = new FormData();
+    form.append('action', 'upload-inline-image');
+    form.append('file', file, filename || 'image.jpg');
+    return adminForm<{ location: string }>('/api/blog-posts.php', form);
+  },
 };
 
 export const siteSettingsApi = {

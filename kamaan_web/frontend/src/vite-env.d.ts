@@ -7,6 +7,8 @@ declare module '*.html?raw' {
 
 interface ImportMetaEnv {
   readonly VITE_DEV_PROXY?: string;
+  /** TinyMCE Cloud API key — admin blog rich text editor (build-time, browser-safe). */
+  readonly VITE_TINYMCE_API_KEY?: string;
 }
 
 interface ImportMeta {

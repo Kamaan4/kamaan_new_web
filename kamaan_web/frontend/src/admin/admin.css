@@ -157,6 +157,27 @@
   resize: vertical;
 }
 
+.k-admin__rte {
+  width: 100%;
+}
+
+.k-admin__rte .tox-tinymce {
+  border-radius: 6px;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.k-admin__rte-fallback-textarea {
+  width: 100%;
+  min-height: 16rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
 .k-admin__field input[type='color'] {
   height: 2.5rem;
   padding: 0.2rem;
