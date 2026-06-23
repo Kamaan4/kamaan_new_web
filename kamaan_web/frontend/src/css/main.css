@@ -4164,6 +4164,16 @@ body.team-marketing-body {
   resize: vertical;
 }
 
+.contact-form-honeypot,
+.dynamic-footer-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .contact-form .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

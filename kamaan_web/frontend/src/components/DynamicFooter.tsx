@@ -1,7 +1,34 @@
+import { FormEvent, useState } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { submitSiteForm } from '@/lib/submitSiteForm';
 
 export function DynamicFooter({ className = '' }: { className?: string }) {
   const { data: settings } = useSiteSettings();
+  const [submitting, setSubmitting] = useState(false);
+
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+    const fd = new FormData(e.currentTarget);
+    setSubmitting(true);
+    try {
+      await submitSiteForm({
+        source: 'footer',
+        name: String(fd.get('name') || ''),
+        email: String(fd.get('email') || ''),
+        phone: String(fd.get('phone') || ''),
+        subject: String(fd.get('subject') || ''),
+        message: String(fd.get('message') || ''),
+        website: String(fd.get('website') || ''),
+      });
+      window.alert(settings.contact_success_message);
+      e.currentTarget.reset();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not send your message.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section
@@ -58,14 +85,15 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
         </div>
         <div className="dynamic-footer-contact">
           <h3>{settings.footer_contact_heading}</h3>
-          <form className="dynamic-footer-form" action="#" method="post" onSubmit={(e) => e.preventDefault()}>
+          <form className="dynamic-footer-form" method="post" onSubmit={(e) => void onSubmit(e)}>
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" className="dynamic-footer-honeypot" aria-hidden="true" />
             <input type="text" name="name" autoComplete="name" placeholder="Name*" required />
             <input type="email" name="email" autoComplete="email" placeholder="Email*" required />
             <input type="tel" name="phone" autoComplete="tel" placeholder="Phone" />
             <input type="text" name="subject" autoComplete="off" placeholder="Subject" />
             <textarea name="message" autoComplete="off" placeholder="Your message*" required />
-            <button type="submit" className="dynamic-footer-btn">
-              Send Message
+            <button type="submit" className="dynamic-footer-btn" disabled={submitting}>
+              {submitting ? 'Sending…' : 'Send Message'}
             </button>
           </form>
         </div>

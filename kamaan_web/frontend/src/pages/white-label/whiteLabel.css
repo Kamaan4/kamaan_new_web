@@ -870,9 +870,51 @@
 
 .wl-apply-actions {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-top: 1.2rem;
+  width: 100%;
+  text-align: center;
+}
+
+.wl-apply-actions .wl-btn-primary {
+  min-width: min(300px, 100%);
+  justify-content: center;
+}
+
+.wl-apply-or {
+  margin: 1rem 0;
+  font-family: var(--brand-font-label);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--brand-slate);
+}
+
+.wl-apply-alt {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
   gap: 0.8rem;
-  margin-top: 0.6rem;
+  width: 100%;
+}
+
+.wl-apply-alt .wl-btn {
+  min-width: min(220px, calc(50% - 0.4rem));
+  justify-content: center;
+}
+
+.wl-form-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .wl-btn-ghost {
@@ -1260,6 +1302,15 @@
   .wl-promise,
   .wl-form-row {
     grid-template-columns: 1fr;
+  }
+
+  .wl-apply-alt {
+    flex-direction: column;
+  }
+
+  .wl-apply-alt .wl-btn {
+    min-width: min(300px, 100%);
+    width: 100%;
   }
 }
 

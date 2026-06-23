@@ -45,6 +45,19 @@ export const config = {
   trustProxy: env('TRUST_PROXY', '0') === '1',
   /** Local dev fallback when Supabase is unset; production admin uploads use Supabase Storage only. */
   mediaRoot: env('MEDIA_ROOT') ? path.resolve(env('MEDIA_ROOT')) : defaultMediaRoot,
+  /** Inbound contact / partner form submissions (default inbox). */
+  contactFormTo: env('CONTACT_FORM_TO', 'info@kamaansolutions.com'),
+  /** Resend.com API key — recommended for contact forms (no Gmail app password). */
+  resendApiKey: env('RESEND_API_KEY'),
+  /** Verified sender on your domain, e.g. Kamaan Website <noreply@kamaansolutions.com> */
+  emailFrom: env('EMAIL_FROM', env('SMTP_FROM', 'Kamaan Website <noreply@kamaansolutions.com>')),
+  /** Optional legacy SMTP (Gmail app password, etc.) — used only if RESEND_API_KEY is unset. */
+  smtpHost: env('SMTP_HOST'),
+  smtpPort: Number.parseInt(env('SMTP_PORT', '587'), 10) || 587,
+  smtpSecure: env('SMTP_SECURE', '0') === '1',
+  smtpUser: env('SMTP_USER'),
+  smtpPass: env('SMTP_PASS'),
+  smtpFrom: env('SMTP_FROM', 'Kamaan Website <noreply@kamaansolutions.com>'),
 };
 
 export function assertDb(): void {

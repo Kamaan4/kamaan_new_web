@@ -1,6 +1,7 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { BOOKING_URL } from '@/lib/booking';
+import { submitSiteForm } from '@/lib/submitSiteForm';
 import { WhiteLabelGlobe } from './WhiteLabelGlobe';
 import { ResellDeck } from './ResellDeck';
 import { PromiseWall } from './PromiseWall';
@@ -101,9 +102,34 @@ function CaseMock({ label, accent, branded }: { label: string; accent: string; b
 
 export function WhiteLabelPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [submitting, setSubmitting] = useState(false);
 
   // 2B — logo-swap flip on scroll-in
   const handoff = useInView<HTMLDivElement>({ threshold: 0.5 });
+
+  const onApplySubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+    const fd = new FormData(e.currentTarget);
+    setSubmitting(true);
+    try {
+      await submitSiteForm({
+        source: 'partner',
+        name: String(fd.get('name') || ''),
+        email: String(fd.get('email') || ''),
+        company: String(fd.get('company') || ''),
+        need: String(fd.get('need') || ''),
+        message: String(fd.get('message') || ''),
+        website: String(fd.get('website') || ''),
+      });
+      window.alert("Thanks — we'll reply with next steps and an NDA, usually within one business day.");
+      e.currentTarget.reset();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not send your application.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="wl-page">
@@ -261,7 +287,8 @@ export function WhiteLabelPage() {
           </p>
         </div>
 
-        <form className="wl-form" action="#" method="post" onSubmit={(e) => e.preventDefault()}>
+        <form className="wl-form" method="post" onSubmit={(e) => void onApplySubmit(e)}>
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" className="wl-form-honeypot" aria-hidden="true" />
           <div className="wl-form-row">
             <label className="wl-field">
               <span>Your name</span>
@@ -294,14 +321,25 @@ export function WhiteLabelPage() {
           </label>
 
           <div className="wl-apply-actions">
-            <button type="submit" className="wl-btn wl-btn-primary">Apply to partner</button>
-            <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">Book a call</a>
-            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">WhatsApp</a>
+            <button type="submit" className="wl-btn wl-btn-primary" disabled={submitting}>
+              {submitting ? 'Sending…' : 'Apply to partner'}
+            </button>
+            <p className="wl-apply-or" aria-hidden="true">
+              OR
+            </p>
+            <div className="wl-apply-alt">
+              <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">
+                Book a call
+              </a>
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">
+                WhatsApp
+              </a>
+            </div>
           </div>
         </form>
 
         <p className="wl-apply-foot">
-          Prefer email? <a href="mailto:Hello@kamaansolutions.com">Hello@kamaansolutions.com</a>
+          Prefer email? <a href="mailto:info@kamaansolutions.com">info@kamaansolutions.com</a>
         </p>
       </section>
 

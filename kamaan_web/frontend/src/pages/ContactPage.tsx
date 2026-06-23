@@ -1,24 +1,37 @@
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
-import { useEffect } from 'react';
+import { FormEvent, useState } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { submitSiteForm } from '@/lib/submitSiteForm';
 
 export function ContactPage() {
   usePurgeSpaScrollOnUnmount();
   const { data: settings } = useSiteSettings();
+  const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const form = document.getElementById('contact-form');
-    if (!form) return;
-    const onSubmit = (e: Event) => {
-      e.preventDefault();
-      alert(settings.contact_success_message);
-      (form as HTMLFormElement).reset();
-    };
-    form.addEventListener('submit', onSubmit);
-    return () => form.removeEventListener('submit', onSubmit);
-  }, [settings.contact_success_message]);
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+    const fd = new FormData(e.currentTarget);
+    setSubmitting(true);
+    try {
+      await submitSiteForm({
+        source: 'contact',
+        name: String(fd.get('name') || ''),
+        email: String(fd.get('email') || ''),
+        company: String(fd.get('company') || ''),
+        service: String(fd.get('service') || ''),
+        message: String(fd.get('message') || ''),
+        website: String(fd.get('website') || ''),
+      });
+      window.alert(settings.contact_success_message);
+      e.currentTarget.reset();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Could not send your message.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <>
@@ -37,7 +50,8 @@ export function ContactPage() {
       </section>
 
       <section className="contact-section">
-        <form className="contact-form reveal" action="#" method="post" id="contact-form">
+        <form className="contact-form reveal" method="post" id="contact-form" onSubmit={(e) => void onSubmit(e)}>
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" className="contact-form-honeypot" aria-hidden="true" />
           <div className="form-row">
             <div>
               <label htmlFor="name">Name</label>
@@ -72,8 +86,8 @@ export function ContactPage() {
               required
             />
           </div>
-          <button type="submit" className="form-submit accent">
-            Send message →
+          <button type="submit" className="form-submit accent" disabled={submitting}>
+            {submitting ? 'Sending…' : 'Send message →'}
           </button>
         </form>
         <p className="contact-extra reveal">
