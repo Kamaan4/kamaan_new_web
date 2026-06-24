@@ -1,15 +1,14 @@
 const STORAGE_KEY = 'kamaan_preview';
-const CODE = 'meowmeow';
+const CODE = 'meow meow';
 
 const path = window.location.pathname || '/';
 const isAdmin = path === '/admin' || path.startsWith('/admin/');
 const unlocked = sessionStorage.getItem(STORAGE_KEY) === '1';
-const host = window.location.hostname.toLowerCase();
-/** Public production domain — must not gate crawlers or first-time visitors (SEO). */
-const isPublicProduction =
-  host === 'www.kamaansolutions.com' || host === 'kamaansolutions.com';
-const previewGateEnabled =
-  !isPublicProduction && import.meta.env.VITE_PREVIEW_GATE !== '0';
+const previewGateEnabled = import.meta.env.VITE_PREVIEW_GATE !== '0';
+
+function normalizeCode(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
 
 function removeGate() {
   document.getElementById('preview-gate')?.remove();
@@ -31,12 +30,12 @@ function bindGateForm() {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (errorEl) errorEl.textContent = '';
-    if (input.value === CODE) {
+    if (normalizeCode(input.value) === CODE) {
       sessionStorage.setItem(STORAGE_KEY, '1');
       window.location.reload();
       return;
     }
-    if (errorEl) errorEl.textContent = 'Nice try. No catnip.';
+    if (errorEl) errorEl.textContent = 'Incorrect password. Please try again.';
     input.classList.remove('is-shake');
     void input.offsetWidth;
     input.classList.add('is-shake');

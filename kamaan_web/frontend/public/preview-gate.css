@@ -22,20 +22,39 @@
 }
 
 #preview-gate .gate-art {
-  margin: 0 auto 20px;
-  width: 132px;
-  height: 88px;
+  margin: 0 auto 24px;
+  width: 96px;
+  height: 96px;
+}
+
+#preview-gate .gate-eyebrow {
+  margin: 0 0 10px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: #ff4d1c;
 }
 
 #preview-gate .gate-headline {
-  margin: 0 0 12px;
+  margin: 0 0 6px;
   font-family: 'Bebas Neue', Impact, sans-serif;
   font-size: clamp(2.1rem, 8vw, 3.1rem);
   line-height: 0.95;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  max-width: 12ch;
+  max-width: 14ch;
   margin-inline: auto;
+}
+
+#preview-gate .gate-soon {
+  margin: 0 0 16px;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.35rem, 5vw, 1.75rem);
+  font-style: italic;
+  font-weight: 400;
+  color: rgba(10, 10, 10, 0.72);
 }
 
 #preview-gate .gate-sub {
