@@ -1,6 +1,5 @@
 /**
- * Client confessions (Services page marquee) — bundled for SPA so cards always render.
- * Same behavior as repo `js/confession-reviews-store.js` (localStorage + optional API).
+ * Client confessions (Services page marquee) — loaded from the admin API only.
  */
 
 export const CONFESSIONS_STORAGE_KEY = 'kamaan_client_confessions_v1';
@@ -13,47 +12,6 @@ export type ConfessionItem = {
   cite: string;
   variant: ConfessionVariant;
 };
-
-function getDefaults(): ConfessionItem[] {
-  return [
-    {
-      id: 'def-1',
-      text: 'Since launching the new site, bounce dropped and conversions improved significantly. The team blended strategy and execution perfectly.',
-      cite: 'Yuri Pereira, Marketing & Growth',
-      variant: 'cream',
-    },
-    {
-      id: 'def-2',
-      text: 'Their creativity is not just aesthetic. It directly drives business value and momentum for our team.',
-      cite: 'Jeff Mziray, CEO, DashQ',
-      variant: 'red',
-    },
-    {
-      id: 'def-3',
-      text: 'Thoughtful, collaborative, and fast. They translated our direction into a digital experience that actually feels like us.',
-      cite: 'Shannon Hill, Sr. Director of Marketing',
-      variant: 'cream',
-    },
-    {
-      id: 'def-4',
-      text: 'We experienced a surge in client acquisition after launch. Their brand and web work finally feels like us.',
-      cite: 'Matan Slagter, CEO, Armadillo',
-      variant: 'red',
-    },
-    {
-      id: 'def-5',
-      text: 'They combine strong design with digital execution. Our deck and site finally tell one coherent story.',
-      cite: 'Mike Weber, Chief Growth Officer',
-      variant: 'cream',
-    },
-    {
-      id: 'def-6',
-      text: "The team is epic to work with. Creativity that doesn't just look good: it drives outcomes.",
-      cite: 'Jeff Mziray, CEO',
-      variant: 'red',
-    },
-  ];
-}
 
 function normalizeItem(raw: unknown): ConfessionItem | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -71,9 +29,9 @@ function normalizeItem(raw: unknown): ConfessionItem | null {
 export function loadConfessions(): ConfessionItem[] {
   try {
     const raw = localStorage.getItem(CONFESSIONS_STORAGE_KEY);
-    if (!raw) return getDefaults().slice();
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed) || parsed.length === 0) return getDefaults().slice();
+    if (!Array.isArray(parsed) || parsed.length === 0) return [];
     const out: ConfessionItem[] = [];
     for (let i = 0; i < parsed.length; i++) {
       const n = normalizeItem(parsed[i]);
@@ -82,9 +40,9 @@ export function loadConfessions(): ConfessionItem[] {
         out.push(n);
       }
     }
-    return out.length ? out : getDefaults().slice();
+    return out;
   } catch {
-    return getDefaults().slice();
+    return [];
   }
 }
 
@@ -135,9 +93,22 @@ function renderItemsIntoTrack(track: HTMLElement, items: ConfessionItem[]): void
   window.dispatchEvent(new CustomEvent('kamaan:confessions-rendered'));
 }
 
+function parseConfessionsFromApi(data: unknown): ConfessionItem[] {
+  if (!Array.isArray(data)) return [];
+  const items: ConfessionItem[] = [];
+  for (let j = 0; j < data.length; j++) {
+    const n = normalizeFromApiRow(data[j]);
+    if (n && n.text && n.cite) {
+      if (!n.id) n.id = `c-${j}`;
+      items.push(n);
+    }
+  }
+  return items;
+}
+
 /**
- * Fills `#client-confessions-marquee .services-v2-marquee-track` from GET /api/confessions.php,
- * falling back to localStorage / defaults (same as legacy script).
+ * Fills `#client-confessions-marquee .services-v2-marquee-track` from GET /api/confessions.php.
+ * Renders nothing when the API is empty or unavailable.
  */
 export function renderConfessionsIntoMarquee(
   marqueeEl: HTMLElement | null,
@@ -153,20 +124,10 @@ export function renderConfessionsIntoMarquee(
       return r.json() as Promise<unknown>;
     })
     .then((data) => {
-      if (!Array.isArray(data) || data.length === 0) throw new Error('empty');
-      const items: ConfessionItem[] = [];
-      for (let j = 0; j < data.length; j++) {
-        const n = normalizeFromApiRow(data[j]);
-        if (n && n.text && n.cite) {
-          if (!n.id) n.id = `c-${j}`;
-          items.push(n);
-        }
-      }
-      if (!items.length) throw new Error('no valid rows');
-      renderItemsIntoTrack(track, items);
+      renderItemsIntoTrack(track, parseConfessionsFromApi(data));
     })
     .catch(() => {
-      renderItemsIntoTrack(track, getDefaults());
+      renderItemsIntoTrack(track, []);
     });
 }
 
@@ -174,7 +135,7 @@ export function renderConfessionsIntoMarquee(
 function exposeGlobal(): void {
   window.KamaanConfessions = {
     STORAGE_KEY: CONFESSIONS_STORAGE_KEY,
-    getDefaults,
+    getDefaults: () => [],
     load: loadConfessions,
     save: (items: ConfessionItem[]) => {
       if (!Array.isArray(items)) return;

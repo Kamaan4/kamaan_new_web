@@ -5653,7 +5653,7 @@ a.services-v2-field-btn {
   }
   .services-v2-marquee {
     padding: clamp(32px, 6vw, 56px) 0 clamp(28px, 5vw, 48px);
-    touch-action: pan-x;
+    touch-action: pan-y;
   }
   .services-v2-marquee-set {
     padding: 0 max(14px, env(safe-area-inset-left)) 0 max(14px, env(safe-area-inset-right));

@@ -295,62 +295,111 @@ export function initServicesPage(): () => void {
         setWidth = activeSet ? activeSet.getBoundingClientRect().width : 0;
       };
 
+      const DRAG_AXIS_THRESHOLD = 10;
       let dragging = false;
       let lastPointerX = 0;
       let dragPointerId: number | null = null;
+      let pendingPointerId: number | null = null;
+      let dragAxis: 'pending' | 'horizontal' | 'vertical' = 'pending';
+      let pointerStartX = 0;
+      let pointerStartY = 0;
+      let docListenersActive = false;
 
       const touchLikeMarquee = () =>
         window.innerWidth <= 700 ||
         (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
 
-      const onPointerMoveDoc = (e: PointerEvent) => {
-        if (!dragging) return;
-        const raw = e.clientX - lastPointerX;
-        lastPointerX = e.clientX;
-        const maxStep = touchLikeMarquee() ? 48 : 120;
-        const dx = clamp(raw, -maxStep, maxStep);
-        x += dx;
-        vel += dx * (touchLikeMarquee() ? 0.42 : 0.95);
+      const removeDocListeners = () => {
+        if (!docListenersActive) return;
+        document.removeEventListener('pointermove', onPointerMoveDoc);
+        document.removeEventListener('pointerup', onPointerUp);
+        document.removeEventListener('pointercancel', onPointerUp);
+        docListenersActive = false;
       };
 
-      const endDrag = () => {
-        if (!dragging) return;
+      const releaseCapture = () => {
+        if (dragPointerId == null) return;
+        try {
+          confessionsMarquee.releasePointerCapture(dragPointerId);
+        } catch {
+          /* ignore */
+        }
+        dragPointerId = null;
+      };
+
+      const resetPointerState = () => {
+        const wasDragging = dragging;
         dragging = false;
+        pendingPointerId = null;
+        dragAxis = 'pending';
         confessionsMarquee.classList.remove('is-dragging');
-        document.removeEventListener('pointermove', onPointerMoveDoc);
-        document.removeEventListener('pointerup', endDrag);
-        document.removeEventListener('pointercancel', endDrag);
-        if (dragPointerId != null) {
+        releaseCapture();
+        removeDocListeners();
+        if (wasDragging && touchLikeMarquee()) vel = clamp(vel, -9, 9);
+      };
+
+      const onPointerMoveDoc = (e: PointerEvent) => {
+        if (pendingPointerId == null || e.pointerId !== pendingPointerId) return;
+
+        if (dragAxis === 'pending') {
+          const dx = e.clientX - pointerStartX;
+          const dy = e.clientY - pointerStartY;
+          if (Math.abs(dx) < DRAG_AXIS_THRESHOLD && Math.abs(dy) < DRAG_AXIS_THRESHOLD) return;
+
+          if (Math.abs(dy) > Math.abs(dx)) {
+            dragAxis = 'vertical';
+            resetPointerState();
+            return;
+          }
+
+          dragAxis = 'horizontal';
+          dragging = true;
+          confessionsMarquee.classList.add('is-dragging');
+          dragPointerId = e.pointerId;
+          lastPointerX = e.clientX;
           try {
-            confessionsMarquee.releasePointerCapture(dragPointerId);
+            confessionsMarquee.setPointerCapture(e.pointerId);
           } catch {
             /* ignore */
           }
-          dragPointerId = null;
         }
-        if (touchLikeMarquee()) vel = clamp(vel, -9, 9);
+
+        if (!dragging || dragAxis !== 'horizontal') return;
+
+        const raw = e.clientX - lastPointerX;
+        lastPointerX = e.clientX;
+        const maxStep = touchLikeMarquee() ? 48 : 120;
+        const step = clamp(raw, -maxStep, maxStep);
+        x += step;
+        vel += step * (touchLikeMarquee() ? 0.42 : 0.95);
+      };
+
+      const onPointerUp = (e: PointerEvent) => {
+        if (pendingPointerId == null || e.pointerId !== pendingPointerId) return;
+        resetPointerState();
       };
 
       const onPointerDown = (e: PointerEvent) => {
         if (e.button !== 0) return;
-        dragging = true;
-        dragPointerId = e.pointerId;
-        confessionsMarquee.classList.add('is-dragging');
+        if (pendingPointerId != null) resetPointerState();
+
+        pendingPointerId = e.pointerId;
+        dragAxis = 'pending';
+        pointerStartX = e.clientX;
+        pointerStartY = e.clientY;
         lastPointerX = e.clientX;
-        try {
-          confessionsMarquee.setPointerCapture(e.pointerId);
-        } catch {
-          /* ignore */
-        }
+
         document.addEventListener('pointermove', onPointerMoveDoc);
-        document.addEventListener('pointerup', endDrag);
-        document.addEventListener('pointercancel', endDrag);
+        document.addEventListener('pointerup', onPointerUp);
+        document.addEventListener('pointercancel', onPointerUp);
+        docListenersActive = true;
       };
 
       const onWheel = (e: WheelEvent) => {
-        if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+        // Horizontal wheel/trackpad drives the marquee; vertical wheel scrolls the page.
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
         e.preventDefault();
-        vel -= e.deltaY * 0.26;
+        vel -= e.deltaX * 0.26;
       };
 
       confessionsMarquee.addEventListener('pointerdown', onPointerDown);
@@ -358,9 +407,7 @@ export function initServicesPage(): () => void {
       cleanups.push(() => {
         confessionsMarquee.removeEventListener('pointerdown', onPointerDown);
         confessionsMarquee.removeEventListener('wheel', onWheel);
-        document.removeEventListener('pointermove', onPointerMoveDoc);
-        document.removeEventListener('pointerup', endDrag);
-        document.removeEventListener('pointercancel', endDrag);
+        resetPointerState();
         cancelAnimationFrame(marqueeRaf);
       });
 
