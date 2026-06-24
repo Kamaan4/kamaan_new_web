@@ -160,8 +160,6 @@ export function initCaseStudyPage(slug: string): () => void {
       urls.push(u);
     }
 
-    pushUrl(data.cover_url || '');
-
     var gallery = collectGalleryItems(data);
     for (var g = 0; g < gallery.length; g++) {
       pushUrl(gallery[g].url);

@@ -445,8 +445,8 @@ export function WorksAdminPage() {
 
         <AdminCard title="Gallery images (detail page)">
           <AdminHint>
-            Bulk upload images for the scroll gallery on the case study page. The cover above is shown separately on
-            the Our Works grid.
+            Bulk upload images for the scroll gallery on the case study page. The cover image above is only used on
+            the Our Works grid — upload it here too if you want it inside the case study.
           </AdminHint>
           {!editId ? (
             <p className="k-admin__hint">Save the case study once (title, type, cover), then upload images here.</p>
