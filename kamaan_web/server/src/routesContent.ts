@@ -25,9 +25,12 @@ export function installContentRoutes(app: Express): void {
 }
 
 function normalizeWorksTypeField(raw: string): string {
-  const v = raw.trim().toLowerCase();
   const allowed = new Set(['design', 'development', 'marketing', 'management']);
-  return allowed.has(v) ? v : '';
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => allowed.has(p));
+  return [...new Set(parts)].join(',');
 }
 
 function normalizeSlug(s: string): string {

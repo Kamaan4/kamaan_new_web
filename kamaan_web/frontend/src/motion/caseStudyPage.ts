@@ -620,9 +620,17 @@ export function initCaseStudyPage(slug: string): () => void {
     }
 
     var out = [];
-    var ind = (data.industry || '').trim();
-    if (ind) out.push(ind);
-    if (badge && badge !== ind) out.push(badge);
+    var indRaw = (data.industry || '').trim();
+    if (indRaw) {
+      var indParts = indRaw.indexOf(',') >= 0 ? indRaw.split(',') : [indRaw];
+      for (var i = 0; i < indParts.length; i++) {
+        var part = String(indParts[i] || '').trim();
+        if (!part) continue;
+        var label = part.charAt(0).toUpperCase() + part.slice(1);
+        if (out.indexOf(label) < 0) out.push(label);
+      }
+    }
+    if (badge && out.indexOf(badge) < 0) out.push(badge);
     return out;
   }
 

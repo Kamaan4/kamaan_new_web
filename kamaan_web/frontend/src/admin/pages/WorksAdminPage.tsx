@@ -10,35 +10,27 @@ import {
   AdminPageHeader,
 } from '../components/ui';
 import { slugifyTitle } from '@/lib/slugify';
-import { WORKS_TYPES, normalizeWorksType } from '@/lib/worksTypes';
+import {
+  WORKS_TYPES,
+  emptyWorksTypeRecord,
+  parseWorksTypes,
+  recordFromWorksTypes,
+  worksTypesFromRecord,
+  worksTypesToCsv,
+} from '@/lib/worksTypes';
 
 type View = 'list' | 'edit';
 
 const EMPTY_CASE: CaseStudyAdmin = {
   slug: '',
   title: '',
-  year: new Date().getFullYear(),
   industry: '',
   hero_color: '#0a0a0a',
-  hero_initials: '',
-  tagline: '',
   hero_intro: '',
   promo_badge: '',
   promo_kicker: '',
-  promo_headline: '',
-  promo_video_poster_url: '',
   launch_project_url: '',
   launch_project_label: '',
-  client_name: '',
-  client_country_code: '',
-  location_label: '',
-  timezone: 'UTC',
-  case_study_video_title: '',
-  case_study_video_title_color: '#ffffff',
-  promo_overlay_label: '',
-  promo_video_url: '',
-  post_video_heading: '',
-  post_video_description: '',
   is_published: 1,
 };
 
@@ -54,13 +46,11 @@ export function WorksAdminPage() {
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [blockFiles, setBlockFiles] = useState<File[]>([]);
   const [uploadingGallery, setUploadingGallery] = useState(false);
-  const [editBlock, setEditBlock] = useState<WorksBlock | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     title: '',
-    industry: '',
+    types: emptyWorksTypeRecord(),
     categories: '',
-    summary: '',
     main_media_type: 'image',
     sort_order: '0',
     is_published: '1',
@@ -111,9 +101,8 @@ export function WorksAdminPage() {
     setCaseStudy(EMPTY_CASE);
     setForm({
       title: '',
-      industry: '',
+      types: emptyWorksTypeRecord(),
       categories: '',
-      summary: '',
       main_media_type: 'image',
       sort_order: '0',
       is_published: '1',
@@ -125,9 +114,8 @@ export function WorksAdminPage() {
     setEditSlug(project.slug || '');
     setForm({
       title: project.title || '',
-      industry: project.industry || '',
+      types: recordFromWorksTypes(parseWorksTypes(project.industry || '')),
       categories: project.categories || '',
-      summary: project.summary || '',
       main_media_type: project.main_media_type || 'image',
       sort_order: String(project.sort_order ?? 0),
       is_published: Number(project.is_published) ? '1' : '0',
@@ -138,7 +126,19 @@ export function WorksAdminPage() {
       const full = await worksApi.getBySlug(project.slug);
       setBlocks(full.blocks || []);
       const cs = await caseStudyApi.get(project.slug);
-      setCaseStudy({ ...EMPTY_CASE, ...cs, slug: project.slug, title: project.title || cs.title });
+      setCaseStudy({
+        ...EMPTY_CASE,
+        slug: project.slug,
+        title: project.title || cs.title,
+        industry: project.industry || cs.industry,
+        hero_color: cs.hero_color,
+        hero_intro: cs.hero_intro,
+        promo_badge: cs.promo_badge,
+        promo_kicker: cs.promo_kicker,
+        launch_project_url: cs.launch_project_url,
+        launch_project_label: cs.launch_project_label,
+        is_published: cs.is_published,
+      });
     } catch {
       setBlocks([]);
       setCaseStudy({
@@ -152,10 +152,12 @@ export function WorksAdminPage() {
 
   const onSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.industry || !normalizeWorksType(form.industry)) {
-      window.alert('Select a type: Design, Development, Marketing, or Management.');
+    const selectedTypes = worksTypesFromRecord(form.types);
+    if (!selectedTypes.length) {
+      window.alert('Select at least one type: Design, Development, Marketing, or Management.');
       return;
     }
+    const industry = worksTypesToCsv(selectedTypes);
     if (!editId && !mediaFile) {
       window.alert('Cover image or video is required for new case studies.');
       return;
@@ -166,9 +168,8 @@ export function WorksAdminPage() {
       const fd = new FormData();
       if (editId) fd.append('id', editId);
       fd.append('title', form.title);
-      fd.append('industry', form.industry);
+      fd.append('industry', industry);
       fd.append('categories', form.categories);
-      fd.append('summary', form.summary);
       fd.append('main_media_type', form.main_media_type);
       fd.append('sort_order', form.sort_order);
       fd.append('is_published', form.is_published);
@@ -187,11 +188,16 @@ export function WorksAdminPage() {
 
       const published = form.is_published === '1' ? 1 : 0;
       await caseStudyApi.save({
-        ...caseStudy,
         slug,
         title: form.title,
-        industry: form.industry,
+        industry,
         is_published: published,
+        hero_color: caseStudy.hero_color || '#0a0a0a',
+        hero_intro: caseStudy.hero_intro || '',
+        promo_badge: caseStudy.promo_badge || '',
+        promo_kicker: caseStudy.promo_kicker || '',
+        launch_project_url: caseStudy.launch_project_url || '',
+        launch_project_label: caseStudy.launch_project_label || '',
       });
 
       setMediaFile(null);
@@ -244,26 +250,6 @@ export function WorksAdminPage() {
       window.alert(err instanceof Error ? err.message : 'Could not upload images.');
     } finally {
       setUploadingGallery(false);
-    }
-  };
-
-  const onSaveBlockEdit = async () => {
-    if (!editBlock) return;
-    try {
-      await worksApi.updateBlock({
-        id: Number(editBlock.id),
-        media_type: editBlock.media_type,
-        layout_type: editBlock.layout_type,
-        caption: editBlock.caption,
-        sort_order: editBlock.sort_order,
-      });
-      setEditBlock(null);
-      if (editSlug) {
-        const full = await worksApi.getBySlug(editSlug);
-        setBlocks(full.blocks || []);
-      }
-    } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'Could not update block.');
     }
   };
 
@@ -323,22 +309,27 @@ export function WorksAdminPage() {
                 <input value={previewUrl} readOnly disabled />
               </AdminField>
             ) : null}
-            <AdminField label="Type" hint="Shown on the Our Works filter.">
-              <select
-                value={form.industry}
-                onChange={(e) => {
-                  setForm((f) => ({ ...f, industry: e.target.value }));
-                  setCaseStudy((c) => ({ ...c, industry: e.target.value }));
-                }}
-                required
-              >
-                <option value="">Select type…</option>
+            <AdminField label="Type" hint="Select all that apply — used on the Our Works filter.">
+              <div className="k-admin__inline-checks">
                 {WORKS_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
+                  <label key={t.value}>
+                    <input
+                      type="checkbox"
+                      checked={form.types[t.value]}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setForm((f) => {
+                          const nextTypes = { ...f.types, [t.value]: checked };
+                          const csv = worksTypesToCsv(worksTypesFromRecord(nextTypes));
+                          setCaseStudy((c) => ({ ...c, industry: csv }));
+                          return { ...f, types: nextTypes };
+                        });
+                      }}
+                    />
                     {t.label}
-                  </option>
+                  </label>
                 ))}
-              </select>
+              </div>
             </AdminField>
             <AdminField label="Categories" hint="comma separated">
               <input
@@ -382,16 +373,15 @@ export function WorksAdminPage() {
                 required={!editId}
               />
             </AdminField>
-            <AdminField label="Short description">
-              <textarea
-                rows={3}
-                value={form.summary}
-                onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-              />
-            </AdminField>
           </AdminCard>
 
           <AdminCard title="Detail page copy">
+            <AdminField label="Kicker" hint="Small line above the title on the detail page.">
+              <input
+                value={caseStudy.promo_kicker || ''}
+                onChange={(e) => setCaseStudy((c) => ({ ...c, promo_kicker: e.target.value }))}
+              />
+            </AdminField>
             <AdminField label="Intro paragraph">
               <textarea
                 rows={6}
@@ -482,7 +472,6 @@ export function WorksAdminPage() {
                       <tr>
                         <th>#</th>
                         <th>Preview</th>
-                        <th>Caption</th>
                         <th className="k-admin__table-actions">Actions</th>
                       </tr>
                     </thead>
@@ -503,7 +492,6 @@ export function WorksAdminPage() {
                               '—'
                             )}
                           </td>
-                          <td>{b.caption || '—'}</td>
                           <td className="k-admin__table-actions">
                             <AdminButton
                               size="sm"
@@ -520,9 +508,6 @@ export function WorksAdminPage() {
                               onClick={() => void reorderBlock(b.id, 1)}
                             >
                               ▼
-                            </AdminButton>{' '}
-                            <AdminButton size="sm" variant="secondary" onClick={() => setEditBlock({ ...b })}>
-                              Edit caption
                             </AdminButton>{' '}
                             <AdminButton
                               size="sm"
@@ -550,24 +535,6 @@ export function WorksAdminPage() {
           )}
         </AdminCard>
 
-        {editBlock ? (
-          <AdminCard title="Edit gallery caption" highlight>
-            <AdminField label="Caption">
-              <input
-                value={editBlock.caption || ''}
-                onChange={(e) => setEditBlock((b) => (b ? { ...b, caption: e.target.value } : b))}
-              />
-            </AdminField>
-            <AdminActions>
-              <AdminButton type="button" onClick={() => void onSaveBlockEdit()}>
-                Save
-              </AdminButton>
-              <AdminButton variant="secondary" type="button" onClick={() => setEditBlock(null)}>
-                Cancel
-              </AdminButton>
-            </AdminActions>
-          </AdminCard>
-        ) : null}
       </>
     );
   }

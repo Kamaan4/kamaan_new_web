@@ -3099,6 +3099,41 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   justify-content: center;
 }
 
+.works-filter-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.works-filter-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+}
+
+.works-filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.72);
+  cursor: pointer;
+  user-select: none;
+}
+
+.works-filter-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #0a0a0a;
+  cursor: pointer;
+}
+
 .works-playground-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5776,7 +5811,11 @@ a.services-v2-field-btn {
   }
   .works-playground .works-filter-wrap {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
+  }
+
+  .works-filter-checks {
+    justify-content: flex-start;
   }
   .works-playground .works-header-sub { font-size: 13px; }
   .works-playground .works-card-media {

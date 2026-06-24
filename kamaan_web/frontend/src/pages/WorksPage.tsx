@@ -5,11 +5,20 @@ import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
 import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
 import { apiFetch, type WorksProject } from '@/lib/api';
-import { WORKS_TYPES, normalizeWorksType } from '@/lib/worksTypes';
+import {
+  WORKS_TYPES,
+  emptyWorksTypeRecord,
+  parseWorksTypes,
+  projectMatchesTypeFilter,
+  worksTypesFromRecord,
+  type WorksTypeValue,
+} from '@/lib/worksTypes';
 
 export function WorksPage() {
   usePurgeSpaScrollOnUnmount();
-  const [typeFilter, setTypeFilter] = useState('all');
+  const [typeFilters, setTypeFilters] = useState<Record<WorksTypeValue, boolean>>(
+    emptyWorksTypeRecord,
+  );
 
   useEffect(() => {
     document.body.classList.add('works-page-body', 'works-playground-body');
@@ -24,11 +33,13 @@ export function WorksPage() {
   });
 
   const list = useMemo(() => (Array.isArray(items) ? items : []), [items]);
+  const selectedTypes = useMemo(() => worksTypesFromRecord(typeFilters), [typeFilters]);
 
   const filtered = useMemo(() => {
-    if (typeFilter === 'all') return list;
-    return list.filter((it) => normalizeWorksType(String(it.industry || '')) === typeFilter);
-  }, [list, typeFilter]);
+    return list.filter((it) =>
+      projectMatchesTypeFilter(String(it.industry || ''), selectedTypes),
+    );
+  }, [list, selectedTypes]);
 
   useEffect(() => {
     if (isPending || !filtered.length) return;
@@ -49,25 +60,26 @@ export function WorksPage() {
                 A curated mix of brand, product, and growth-focused design work across early teams and scaling
                 businesses.
               </p>
-              <div className="works-filter-wrap">
-                <label htmlFor="works-type" className="works-filter-label">
-                  Type
-                </label>
-                <select
-                  id="works-type"
-                  className="works-filter"
-                  aria-label="Filter by type"
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                >
-                  <option value="all">All</option>
+              <fieldset className="works-filter-wrap works-filter-fieldset">
+                <legend className="works-filter-label">Type</legend>
+                <div className="works-filter-checks" role="group" aria-label="Filter by type">
                   {WORKS_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
+                    <label key={t.value} className="works-filter-check">
+                      <input
+                        type="checkbox"
+                        checked={typeFilters[t.value]}
+                        onChange={(e) =>
+                          setTypeFilters((current) => ({
+                            ...current,
+                            [t.value]: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>{t.label}</span>
+                    </label>
                   ))}
-                </select>
-              </div>
+                </div>
+              </fieldset>
             </div>
           </header>
 
@@ -82,7 +94,7 @@ export function WorksPage() {
                 const title = String(it.title || '').trim();
                 const mediaUrl = String(it.main_media_url || '').trim();
                 if (!slug || !title || !mediaUrl) return null;
-                const type = normalizeWorksType(String(it.industry || '')) || 'design';
+                const types = parseWorksTypes(String(it.industry || ''));
                 return (
                   <WorksPlaygroundCard
                     key={slug}
@@ -91,14 +103,14 @@ export function WorksPage() {
                     categories={String(it.categories || '').trim() || undefined}
                     mediaType={String(it.main_media_type || 'image')}
                     mediaUrl={mediaUrl}
-                    type={type}
+                    types={types.length ? types : ['design']}
                   />
                 );
               })
             )}
             {!isPending && filtered.length === 0 && list.length > 0 && (
               <p style={{ gridColumn: '1/-1', opacity: 0.5, fontFamily: 'var(--brand-font-body)' }}>
-                No projects in this type yet.
+                No projects match the selected types.
               </p>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { PlaygroundHoverCard } from '@/components/PlaygroundHoverCard';
 import { worksDetailPath } from '@/lib/slugify';
+import { worksTypesToCsv, type WorksTypeValue } from '@/lib/worksTypes';
 
 type WorksPlaygroundCardProps = {
   slug: string;
@@ -7,7 +8,7 @@ type WorksPlaygroundCardProps = {
   categories?: string;
   mediaType: string;
   mediaUrl: string;
-  type: string;
+  types: WorksTypeValue[];
 };
 
 export function WorksPlaygroundCard({
@@ -16,7 +17,7 @@ export function WorksPlaygroundCard({
   categories,
   mediaType,
   mediaUrl,
-  type,
+  types,
 }: WorksPlaygroundCardProps) {
   return (
     <PlaygroundHoverCard
@@ -25,7 +26,7 @@ export function WorksPlaygroundCard({
       categories={categories}
       mediaType={mediaType}
       mediaUrl={mediaUrl}
-      data-type={type}
+      data-type={worksTypesToCsv(types)}
     />
   );
 }

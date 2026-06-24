@@ -29,29 +29,13 @@ export type WorksBlock = {
 export type CaseStudyAdmin = {
   slug: string;
   title?: string;
-  year?: number;
   industry?: string;
   hero_color?: string;
-  hero_initials?: string;
-  tagline?: string;
   hero_intro?: string;
   promo_badge?: string;
   promo_kicker?: string;
-  promo_headline?: string;
-  promo_video_poster_url?: string;
   launch_project_url?: string;
   launch_project_label?: string;
-  book_call_url?: string;
-  client_name?: string;
-  client_country_code?: string;
-  location_label?: string;
-  timezone?: string;
-  case_study_video_title?: string;
-  case_study_video_title_color?: string;
-  promo_overlay_label?: string;
-  promo_video_url?: string;
-  post_video_heading?: string;
-  post_video_description?: string;
   is_published?: number | boolean;
 };
 

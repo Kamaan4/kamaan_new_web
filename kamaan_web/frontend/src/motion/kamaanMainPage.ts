@@ -1898,12 +1898,13 @@ export function initKamaanMainPage(): () => void {
   window.addEventListener('kamaan:works-rendered', initWorksCards);
 
   const worksFilter = document.getElementById('works-type') || document.getElementById('works-industry');
-  if (worksFilter) {
+  if (worksFilter && worksFilter.tagName === 'SELECT') {
     worksFilter.addEventListener('change', function () {
       const value = this.value;
       document.querySelectorAll('.works-card').forEach(function (card) {
-        const cardType = card.getAttribute('data-type') || card.getAttribute('data-industry');
-        const show = value === 'all' || cardType === value;
+        const cardType = card.getAttribute('data-type') || card.getAttribute('data-industry') || '';
+        const cardTypes = cardType.split(',').map((t) => t.trim()).filter(Boolean);
+        const show = value === 'all' || cardTypes.includes(value);
         if (show) {
           card.style.display = '';
           requestAnimationFrame(() => {
