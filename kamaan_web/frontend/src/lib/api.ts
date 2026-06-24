@@ -82,6 +82,7 @@ export type ServicesGalleryTile = {
   slot: number;
   media_type?: 'image' | 'gradient';
   image_url?: string;
+  thumbnail_url?: string;
   alt_text?: string;
   gradient_css?: string;
   tile_size?: 'lg' | 'sm';

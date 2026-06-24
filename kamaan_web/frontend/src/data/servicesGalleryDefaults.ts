@@ -7,6 +7,7 @@ export type ServicesGalleryTile = {
   slot: number;
   media_type: 'image' | 'gradient';
   image_url: string;
+  thumbnail_url: string;
   alt_text: string;
   gradient_css: string;
   tile_size: 'lg' | 'sm';
@@ -28,6 +29,7 @@ function buildEmptyGalleryTile(category: ServicesGalleryCategory, slot: number):
     slot,
     media_type: 'image',
     image_url: '',
+    thumbnail_url: '',
     alt_text: '',
     gradient_css: '',
     tile_size: TILE_SIZE_PATTERN[category][slot - 1] ?? 'sm',
@@ -55,6 +57,7 @@ export function normalizeServicesGalleryTiles(
         slot,
         media_type: row.media_type === 'gradient' ? 'gradient' : 'image',
         image_url: String(row.image_url ?? ''),
+        thumbnail_url: String(row.thumbnail_url ?? ''),
         alt_text: String(row.alt_text ?? '').slice(0, 220),
         gradient_css: String(row.gradient_css ?? '').slice(0, 512),
         tile_size: row.tile_size === 'lg' ? 'lg' : 'sm',

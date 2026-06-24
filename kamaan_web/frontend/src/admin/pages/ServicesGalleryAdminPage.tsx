@@ -149,7 +149,7 @@ export function ServicesGalleryAdminPage() {
     <>
       <AdminPageHeader
         title="Services gallery"
-        hint="Four category columns on /services, six tiles each. Use image upload or a CSS linear-gradient for Market/Manage placeholders. Large vs small tiles match the desktop scroll grid."
+        hint="Four category columns on /services, six tiles each. Uploading an image auto-generates a blur preview for faster loading. Re-upload existing tiles once to add previews to images uploaded before this update."
       />
       <div className="k-admin__tabs" role="tablist" aria-label="Gallery category">
         {SERVICES_GALLERY_CATEGORIES.map((category) => (

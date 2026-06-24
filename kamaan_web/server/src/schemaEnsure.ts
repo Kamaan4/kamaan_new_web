@@ -36,8 +36,13 @@ export async function ensureServicesGallerySchema(): Promise<void> {
       alt_text VARCHAR(220) NOT NULL DEFAULT '',
       gradient_css VARCHAR(512) NOT NULL DEFAULT '',
       tile_size VARCHAR(8) NOT NULL DEFAULT 'sm' CHECK (tile_size IN ('lg', 'sm')),
+      thumbnail_url VARCHAR(1024) NOT NULL DEFAULT '',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (category, slot)
     )
+  `);
+  await pool.query(`
+    ALTER TABLE services_gallery_tiles
+      ADD COLUMN IF NOT EXISTS thumbnail_url VARCHAR(1024) NOT NULL DEFAULT ''
   `);
 }

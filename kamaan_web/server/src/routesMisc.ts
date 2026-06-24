@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { pool } from './db.js';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession, requireAdminSessionOrBearer } from './auth.js';
+import { generateGalleryThumbnail } from './galleryThumbnail.js';
 import { detectMime, randomSuffix, writeMediaFile } from './uploads.js';
 import { deleteAdminMedia, uploadAdminMedia, uploadTeamImage } from './supabaseStorage.js';
 import { ensureOurWorksGallerySchema, ensureServicesGallerySchema } from './schemaEnsure.js';
@@ -858,6 +859,7 @@ function defaultServicesGalleryTiles() {
     slot: number;
     media_type: 'image' | 'gradient';
     image_url: string;
+    thumbnail_url: string;
     alt_text: string;
     gradient_css: string;
     tile_size: 'lg' | 'sm';
@@ -870,6 +872,7 @@ function defaultServicesGalleryTiles() {
         slot,
         media_type: 'image',
         image_url: '',
+        thumbnail_url: '',
         alt_text: '',
         gradient_css: '',
         tile_size: SERVICES_GALLERY_TILE_SIZE_PATTERN[category][slot - 1] ?? 'sm',
@@ -907,7 +910,7 @@ async function loadServicesGalleryPayload() {
   try {
     await ensureServicesGallerySchema();
     const { rows } = await pool.query(
-      `SELECT category, slot, media_type, image_url, alt_text, gradient_css, tile_size
+      `SELECT category, slot, media_type, image_url, thumbnail_url, alt_text, gradient_css, tile_size
        FROM services_gallery_tiles
        ORDER BY category ASC, slot ASC`
     );
@@ -921,6 +924,7 @@ async function loadServicesGalleryPayload() {
         slot,
         media_type: String(r.media_type) === 'gradient' ? 'gradient' : 'image',
         image_url: sanitizeMediaUrl(String(r.image_url ?? '')),
+        thumbnail_url: sanitizeMediaUrl(String(r.thumbnail_url ?? '')),
         alt_text: stripPlainText(String(r.alt_text ?? ''), 220),
         gradient_css: sanitizeGradientCss(String(r.gradient_css ?? '')),
         tile_size: String(r.tile_size) === 'lg' ? 'lg' : 'sm',
@@ -951,6 +955,10 @@ async function servicesGalleryHandler(req: Request, res: Response): Promise<void
     const body = req.body as Record<string, string>;
     const files = req.files as Express.Multer.File[] | undefined;
     const rows: ReturnType<typeof defaultServicesGalleryTiles> = [];
+    const existingTiles = await loadServicesGalleryPayload();
+    const existingByKey = new Map(
+      existingTiles.map((tile) => [`${tile.category}:${tile.slot}`, tile] as const),
+    );
 
     for (const category of SERVICES_GALLERY_CATEGORIES) {
       for (let slot = 1; slot <= 6; slot++) {
@@ -958,6 +966,8 @@ async function servicesGalleryHandler(req: Request, res: Response): Promise<void
         const mediaTypeRaw = String(body[`${prefix}media_type_${slot}`] ?? 'image').trim();
         const media_type = mediaTypeRaw === 'gradient' ? 'gradient' : 'image';
         let image_url = sanitizeMediaUrl(String(body[`${prefix}image_url_${slot}`] ?? ''));
+        const existing = existingByKey.get(`${category}:${slot}`);
+        let thumbnail_url = sanitizeMediaUrl(String(existing?.thumbnail_url ?? ''));
         const alt_text = stripPlainText(String(body[`${prefix}alt_text_${slot}`] ?? ''), 220);
         const gradient_css =
           media_type === 'gradient'
@@ -984,6 +994,16 @@ async function servicesGalleryHandler(req: Request, res: Response): Promise<void
           }
           const filename = `${category}-slot${slot}-${randomSuffix()}.${allowed[mime]}`;
           image_url = await writeMediaFile('services-gallery', filename, file.buffer, mime);
+          try {
+            const thumbBuffer = await generateGalleryThumbnail(file.buffer);
+            const thumbName = `thumb-${category}-slot${slot}-${randomSuffix()}.webp`;
+            thumbnail_url = await writeMediaFile('services-gallery', thumbName, thumbBuffer, 'image/webp');
+          } catch (thumbErr) {
+            console.warn('[kamaan] services-gallery thumbnail generation failed:', thumbErr);
+            thumbnail_url = '';
+          }
+        } else if (image_url !== existing?.image_url) {
+          thumbnail_url = '';
         }
 
         rows.push({
@@ -991,6 +1011,7 @@ async function servicesGalleryHandler(req: Request, res: Response): Promise<void
           slot,
           media_type: media_type === 'gradient' && !image_url ? 'gradient' : 'image',
           image_url: media_type === 'gradient' && !image_url ? '' : image_url,
+          thumbnail_url: media_type === 'gradient' || !image_url ? '' : thumbnail_url,
           alt_text,
           gradient_css: media_type === 'gradient' ? gradient_css : '',
           tile_size,
@@ -1004,11 +1025,12 @@ async function servicesGalleryHandler(req: Request, res: Response): Promise<void
       for (const row of rows) {
         await pool.query(
           `INSERT INTO services_gallery_tiles
-             (category, slot, media_type, image_url, alt_text, gradient_css, tile_size)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+             (category, slot, media_type, image_url, thumbnail_url, alt_text, gradient_css, tile_size)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (category, slot) DO UPDATE SET
              media_type = EXCLUDED.media_type,
              image_url = EXCLUDED.image_url,
+             thumbnail_url = EXCLUDED.thumbnail_url,
              alt_text = EXCLUDED.alt_text,
              gradient_css = EXCLUDED.gradient_css,
              tile_size = EXCLUDED.tile_size,
@@ -1018,6 +1040,7 @@ async function servicesGalleryHandler(req: Request, res: Response): Promise<void
             row.slot,
             row.media_type,
             row.image_url,
+            row.thumbnail_url,
             row.alt_text,
             row.gradient_css,
             row.tile_size,

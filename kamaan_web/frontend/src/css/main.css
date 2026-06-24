@@ -4565,6 +4565,67 @@ body.team-marketing-body {
   overflow: hidden;
 }
 
+.services-v2-visual--image {
+  position: relative;
+  background: rgba(255, 253, 219, 0.06);
+}
+
+.services-v2-visual__skeleton {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 253, 219, 0.05) 8%,
+    rgba(255, 253, 219, 0.16) 18%,
+    rgba(255, 253, 219, 0.05) 33%
+  );
+  background-size: 200% 100%;
+  animation: services-v2-skeleton-shimmer 1.35s ease-in-out infinite;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.services-v2-visual--image.is-loaded .services-v2-visual__skeleton {
+  opacity: 0;
+}
+
+.services-v2-visual__thumb,
+.services-v2-visual__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.services-v2-visual__thumb {
+  filter: blur(14px);
+  transform: scale(1.08);
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+
+.services-v2-visual--image.is-loaded .services-v2-visual__thumb {
+  opacity: 0;
+}
+
+.services-v2-visual__img {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.services-v2-visual--image.is-loaded .services-v2-visual__img {
+  opacity: 1;
+}
+
+@keyframes services-v2-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 .services-v2-gif img {
   width: 100%;
   height: 100%;

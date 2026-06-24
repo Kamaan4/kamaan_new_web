@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   SERVICES_GALLERY_CATEGORIES,
@@ -24,17 +24,50 @@ function tilesForCategory(tiles: ServicesGalleryTile[], category: ServicesGaller
 function ServicesGalleryTileView({ tile }: { tile: ServicesGalleryTile }) {
   const sizeClass = tile.tile_size === 'lg' ? 'tile-lg' : 'tile-sm';
   const imageUrl = resolveMediaUrl(tile.image_url);
+  const thumbnailUrl = resolveMediaUrl(tile.thumbnail_url);
   const isImage = tile.media_type === 'image' && imageUrl;
-  const className = `services-v2-visual ${sizeClass}${isImage ? ' services-v2-gif' : ''}`;
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    setLoaded(false);
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [imageUrl]);
 
   if (isImage) {
+    const className = [
+      'services-v2-visual',
+      sizeClass,
+      'services-v2-visual--image',
+      loaded ? 'is-loaded' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
     return (
       <div className={className}>
+        <div className="services-v2-visual__skeleton" aria-hidden="true" />
+        {thumbnailUrl ? (
+          <img
+            className="services-v2-visual__thumb"
+            src={thumbnailUrl}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+          />
+        ) : null}
         <img
+          ref={imgRef}
+          className="services-v2-visual__img"
           src={imageUrl}
           alt={tile.alt_text || ''}
           loading="lazy"
           decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setLoaded(true)}
         />
       </div>
     );
@@ -44,7 +77,7 @@ function ServicesGalleryTileView({ tile }: { tile: ServicesGalleryTile }) {
     ? { background: tile.gradient_css }
     : undefined;
 
-  return <div className={className} style={style} />;
+  return <div className={`services-v2-visual ${sizeClass}`} style={style} />;
 }
 
 function ServicesGalleryPanels({ tiles }: ServicesGallerySectionProps) {
