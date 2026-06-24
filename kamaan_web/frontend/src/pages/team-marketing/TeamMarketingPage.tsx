@@ -17,7 +17,7 @@ export function TeamMarketingPage() {
   return (
     <>
       <Helmet>
-        <title>Aubi Khan · Kamaan</title>
+        <title>Aubi Khan</title>
         <link rel="preload" as="image" href={HERO_PHOTO} />
         <link
           rel="preload"

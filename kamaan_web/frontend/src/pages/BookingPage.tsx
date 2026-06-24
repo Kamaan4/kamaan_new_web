@@ -14,9 +14,7 @@ export function BookingPage() {
   return (
     <>
       <Helmet>
-        <title>
-          {settings.booking_page_title} {settings.seo_site_title_suffix}
-        </title>
+        <title>Book a call Kamaan</title>
         <meta name="description" content={settings.seo_default_description} />
       </Helmet>
       <main

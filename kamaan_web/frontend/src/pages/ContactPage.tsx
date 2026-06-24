@@ -37,7 +37,7 @@ export function ContactPage() {
   return (
     <>
       <Helmet>
-        <title>Contact {settings.seo_site_title_suffix} | Start a project</title>
+        <title>Contact Kamaan | Start a project</title>
         <meta name="description" content={settings.seo_default_description} />
       </Helmet>
       <div className="sidebar">

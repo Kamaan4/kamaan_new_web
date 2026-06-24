@@ -80,7 +80,7 @@ export function ServicesPage() {
   return (
     <>
       <Helmet>
-        <title>Services · Kamaan | Brand, Web & Pitch Decks</title>
+        <title>Services Kamaan | Design,Development,Marketing & Management</title>
       </Helmet>
       <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
       <ServicesGalleryPortal tiles={galleryTiles} landingRevision={pageHtml} />

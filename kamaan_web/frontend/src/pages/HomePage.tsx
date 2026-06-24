@@ -426,9 +426,7 @@ export function HomePage() {
   return (
     <>
       <Helmet>
-        <title>
-          Kamaan {siteSettings.seo_site_title_suffix} | The design partner for top-tier companies
-        </title>
+        <title>Kamaan | Your Creative Partner</title>
         <meta name="description" content={siteSettings.seo_default_description} />
         {siteSettings.seo_og_image_url ? (
           <meta property="og:image" content={siteSettings.seo_og_image_url} />
