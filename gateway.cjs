@@ -92,6 +92,11 @@ app.get('/sitemap.xml', (_req, res) => {
   sendSeoFile(res, 'sitemap.xml', 'application/xml; charset=utf-8');
 });
 
+/** Google and browsers probe /favicon.ico — must be an image, not SPA HTML. */
+app.get('/favicon.ico', (_req, res) => {
+  sendSeoFile(res, 'favicon-48.png', 'image/png');
+});
+
 app.use(
   express.static(distDir, {
     setHeaders(res, filePath) {
@@ -118,7 +123,12 @@ app.use((req, res, next) => {
   // Never fall back to index.html for missing build assets. Returning the HTML
   // here is what makes the browser reject a stale chunk with a MIME-type error;
   // a real 404 lets the client recover (and our chunk-error handler reload).
-  if (req.path.startsWith('/assets/') || req.path === '/robots.txt' || req.path === '/sitemap.xml') {
+  if (
+    req.path.startsWith('/assets/') ||
+    req.path === '/robots.txt' ||
+    req.path === '/sitemap.xml' ||
+    req.path === '/favicon.ico'
+  ) {
     res.status(404).type('text/plain').send('Not found');
     return;
   }
