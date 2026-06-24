@@ -6,13 +6,9 @@ export function SiteCta() {
     <section className="cta-footer reveal" aria-labelledby="site-cta-heading">
       <div className="cta-footer__inner" id="site-cta-content">
         <h2 id="site-cta-heading">
-          Interfaces people love.
+          Interfaces People Love
           <br />
-          <em>
-            Systems businesses
-            <br />
-            trust.
-          </em>
+          <em>Systems Businesses Trust.</em>
         </h2>
         <p>Join founders who trust Kamaan to make their vision undeniable.</p>
         <Link to="/contact" className="footer-cta-btn">

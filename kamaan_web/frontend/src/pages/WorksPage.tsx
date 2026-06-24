@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
 import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
+import { WorksTypeFilterDropdown } from '@/components/WorksTypeFilterDropdown';
 import { apiFetch, type WorksProject } from '@/lib/api';
 import {
-  WORKS_TYPES,
   emptyWorksTypeRecord,
   parseWorksTypes,
   projectMatchesTypeFilter,
@@ -60,26 +60,7 @@ export function WorksPage() {
                 A curated mix of brand, product, and growth-focused design work across early teams and scaling
                 businesses.
               </p>
-              <fieldset className="works-filter-wrap works-filter-fieldset">
-                <legend className="works-filter-label">Type</legend>
-                <div className="works-filter-checks" role="group" aria-label="Filter by type">
-                  {WORKS_TYPES.map((t) => (
-                    <label key={t.value} className="works-filter-check">
-                      <input
-                        type="checkbox"
-                        checked={typeFilters[t.value]}
-                        onChange={(e) =>
-                          setTypeFilters((current) => ({
-                            ...current,
-                            [t.value]: e.target.checked,
-                          }))
-                        }
-                      />
-                      <span>{t.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <WorksTypeFilterDropdown value={typeFilters} onChange={setTypeFilters} />
             </div>
           </header>
 

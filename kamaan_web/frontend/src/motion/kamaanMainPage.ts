@@ -151,7 +151,7 @@ function setupLandingPageBackground() {
     return false;
   };
 
-  /** CTA band ("Interfaces people love…") — page bg should be black when this block is in view. */
+  /** CTA band ("Interfaces People Love / Systems Businesses Trust.") — page bg should be black when this block is in view. */
   const isCtaPageBgDominant = (vh) => {
     if (isTeamIntroPageBgDominant(vh) || isLeavingCtaTowardTeamIntro(vh)) return false;
 
