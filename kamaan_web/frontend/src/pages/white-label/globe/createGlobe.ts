@@ -161,6 +161,13 @@ export async function createGlobe(canvas: HTMLCanvasElement, colors: GlobeColors
   const bgColor = new THREE.Color(colors.bg || '#ececee');
   const sparkleColor = new THREE.Color(colors.sparkle || '#ffffff');
 
+  // Flipped to true in dispose() so a late-arriving texture load is dropped
+  // instead of touching a torn-down renderer/material.
+  let disposed = false;
+  // Whether the render loop is currently running (declared early so the
+  // background texture loader can repaint once if the loop is parked).
+  let running = false;
+
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setClearColor(bgColor, 1);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
@@ -207,52 +214,66 @@ export async function createGlobe(canvas: HTMLCanvasElement, colors: GlobeColors
   globe.add(earth);
 
   // Subtle land/ocean tone + relief emboss; recolour happens on the GPU.
-  try {
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    const loader = new THREE.TextureLoader();
-    const [maskTex, reliefTex] = await Promise.all([
-      loader.loadAsync(isCompact ? MASK_URL_LO : MASK_URL_HI),
-      loader.loadAsync(RELIEF_URL),
-    ]);
-    maskTex.colorSpace = THREE.LinearSRGBColorSpace;
-    maskTex.anisotropy = maxAniso;
-    reliefTex.anisotropy = maxAniso;
+  // Loaded in the BACKGROUND (not awaited) so the globe paints instantly as a
+  // flat silver sphere and the continent detail fades up when the maps arrive —
+  // the heavy textures never block the hero's first frame.
+  void (async () => {
+    try {
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const loader = new THREE.TextureLoader();
+      const [maskTex, reliefTex] = await Promise.all([
+        loader.loadAsync(isCompact ? MASK_URL_LO : MASK_URL_HI),
+        loader.loadAsync(RELIEF_URL),
+      ]);
+      if (disposed) {
+        maskTex.dispose();
+        reliefTex.dispose();
+        return;
+      }
+      maskTex.colorSpace = THREE.LinearSRGBColorSpace;
+      maskTex.anisotropy = maxAniso;
+      reliefTex.anisotropy = maxAniso;
 
-    const landLin = landColor.clone().convertSRGBToLinear();
-    const oceanLin = oceanColor.clone().convertSRGBToLinear();
+      const landLin = landColor.clone().convertSRGBToLinear();
+      const oceanLin = oceanColor.clone().convertSRGBToLinear();
 
-    // In the mask, land is dark (~0), ocean is light (~1).
-    sphereMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uLand = { value: landLin };
-      shader.uniforms.uOcean = { value: oceanLin };
-      shader.uniforms.uLandRough = { value: 0.62 };
-      shader.uniforms.uOceanRough = { value: 0.42 };
-      shader.uniforms.uLandAlpha = { value: 0.94 };
-      shader.uniforms.uOceanAlpha = { value: 0.48 };
-      shader.fragmentShader =
-        'uniform vec3 uLand;\nuniform vec3 uOcean;\nuniform float uLandRough;\nuniform float uOceanRough;\nuniform float uLandAlpha;\nuniform float uOceanAlpha;\n' +
-        shader.fragmentShader
-          .replace(
-            '#include <map_fragment>',
-            'float _land = 1.0 - smoothstep(0.40, 0.52, texture2D(map, vMapUv).r);\n' +
-              'diffuseColor.rgb *= mix(uOcean, uLand, _land);\n' +
-              'diffuseColor.a = mix(uOceanAlpha, uLandAlpha, _land);',
-          )
-          .replace(
-            '#include <roughnessmap_fragment>',
-            'float _lr = 1.0 - smoothstep(0.40, 0.52, texture2D(map, vMapUv).r);\n' +
-              'float roughnessFactor = mix(uOceanRough, uLandRough, _lr);',
-          );
-    };
+      // In the mask, land is dark (~0), ocean is light (~1).
+      sphereMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uLand = { value: landLin };
+        shader.uniforms.uOcean = { value: oceanLin };
+        shader.uniforms.uLandRough = { value: 0.62 };
+        shader.uniforms.uOceanRough = { value: 0.42 };
+        shader.uniforms.uLandAlpha = { value: 0.94 };
+        shader.uniforms.uOceanAlpha = { value: 0.48 };
+        shader.fragmentShader =
+          'uniform vec3 uLand;\nuniform vec3 uOcean;\nuniform float uLandRough;\nuniform float uOceanRough;\nuniform float uLandAlpha;\nuniform float uOceanAlpha;\n' +
+          shader.fragmentShader
+            .replace(
+              '#include <map_fragment>',
+              'float _land = 1.0 - smoothstep(0.40, 0.52, texture2D(map, vMapUv).r);\n' +
+                'diffuseColor.rgb *= mix(uOcean, uLand, _land);\n' +
+                'diffuseColor.a = mix(uOceanAlpha, uLandAlpha, _land);',
+            )
+            .replace(
+              '#include <roughnessmap_fragment>',
+              'float _lr = 1.0 - smoothstep(0.40, 0.52, texture2D(map, vMapUv).r);\n' +
+                'float roughnessFactor = mix(uOceanRough, uLandRough, _lr);',
+            );
+      };
 
-    sphereMat.color = new THREE.Color(0xffffff);
-    sphereMat.map = maskTex;
-    sphereMat.bumpMap = reliefTex;
-    sphereMat.bumpScale = 4.0; // pronounced continent emboss
-    sphereMat.needsUpdate = true;
-  } catch (err) {
-    console.warn('[white-label] globe textures failed; using flat sphere', err);
-  }
+      sphereMat.color = new THREE.Color(0xffffff);
+      sphereMat.map = maskTex;
+      sphereMat.bumpMap = reliefTex;
+      sphereMat.bumpScale = 4.0; // pronounced continent emboss
+      sphereMat.needsUpdate = true;
+
+      // If the hero is parked off-screen (loop paused) when the maps land,
+      // repaint once so the detail still appears.
+      if (!running) renderer.render(scene, camera);
+    } catch (err) {
+      console.warn('[white-label] globe textures failed; using flat sphere', err);
+    }
+  })();
 
   // --- Graticule (drawn over the translucent globe so far-side lines show) -
   const graticule = buildGraticule(GLOBE_RADIUS * 1.002, new THREE.Color('#8a8a93'));
@@ -302,6 +323,10 @@ export async function createGlobe(canvas: HTMLCanvasElement, colors: GlobeColors
   }
   resize();
 
+  // Paint the first frame straight away (flat silver globe) so the hero never
+  // shows an empty gap waiting on textures or the animation loop to start.
+  renderer.render(scene, camera);
+
   // --- Interaction (subtle parallax) -------------------------------------
   const pointer = { x: 0, y: 0 };
   function onPointerMove(e: PointerEvent) {
@@ -315,7 +340,6 @@ export async function createGlobe(canvas: HTMLCanvasElement, colors: GlobeColors
   const clock = new THREE.Clock();
   let elapsed = 0;
   let raf = 0;
-  let running = false;
 
   function applyTwinkle() {
     for (const s of sparks) {
@@ -375,6 +399,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, colors: GlobeColors
 
   return {
     dispose() {
+      disposed = true;
       stop();
       io.disconnect();
       ro.disconnect();

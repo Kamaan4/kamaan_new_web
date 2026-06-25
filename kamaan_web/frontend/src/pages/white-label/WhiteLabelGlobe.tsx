@@ -24,8 +24,14 @@ export function WhiteLabelGlobe({ className }: { className?: string }) {
       .then(async ({ createGlobe }) => {
         if (cancelled || !canvasRef.current) return;
         const made = await createGlobe(canvasRef.current, colors);
-        if (cancelled) made.dispose();
-        else handle = made;
+        if (cancelled) {
+          made.dispose();
+          return;
+        }
+        handle = made;
+        // createGlobe paints its first frame before resolving, so it is safe to
+        // fade the canvas in now — the globe is already on the canvas.
+        canvasRef.current?.classList.add('is-ready');
       })
       .catch((err) => {
         // A failed globe must never blank the hero — the copy still stands on its own.
