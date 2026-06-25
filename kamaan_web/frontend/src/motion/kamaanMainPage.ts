@@ -203,6 +203,15 @@ function setupLandingPageBackground() {
       if (tr.bottom > 0 && tr.top < vh * 0.52) return true;
     }
 
+    // Once "We solve" has scrolled off the top, the Trusted-by-Founders part of the
+    // same band still owns the screen — keep it cream (CTA dominance is already ruled
+    // out above) instead of letting the bg drift toward the dark work-band target.
+    const trusted = document.querySelector('.trusted-section');
+    if (trusted) {
+      const tsr = trusted.getBoundingClientRect();
+      if (tsr.bottom > vh * 0.18 && tsr.top < vh * 0.82) return true;
+    }
+
     return getWeSolveCreamBlend(vh) >= 0.42;
   };
 
