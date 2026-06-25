@@ -80,14 +80,6 @@ export type TrustedFoundersData = {
   stat_line?: string;
 };
 
-export type TeamIntroSettings = {
-  eyebrow?: string;
-  headline_line_1?: string;
-  headline_line_2?: string;
-  cta_label?: string;
-  cta_href?: string;
-};
-
 export type TeamMember = {
   id: number | string;
   member_name?: string;
@@ -97,11 +89,6 @@ export type TeamMember = {
   sort_order?: number;
   is_active?: number;
   image_url?: string;
-};
-
-export type TeamIntroPayload = {
-  settings?: TeamIntroSettings;
-  members?: TeamMember[];
 };
 
 export type TeamPagePayload = {
@@ -140,6 +127,5 @@ export const ADMIN_TABS = [
   { id: 'confessions', label: 'Client confessions', path: '/admin/confessions' },
   { id: 'founders', label: 'Trust by founders', path: '/admin/founders' },
   { id: 'our-works-gallery', label: 'Our works gallery', path: '/admin/our-works-gallery' },
-  { id: 'team-intro', label: 'Team intro', path: '/admin/team-intro' },
   { id: 'team-page', label: 'Team page', path: '/admin/team-page' },
 ] as const;

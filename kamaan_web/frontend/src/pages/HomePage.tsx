@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,7 +11,6 @@ import { OurWorksGallerySection } from '@/components/OurWorksGallerySection';
 import { SiteCta } from '@/components/SiteCta';
 import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
-import { startTeamIntroOrbitAnimation } from '@/motion/teamIntroOrbitAnimation';
 
 const ORBIT_CARD_COUNT = 10;
 
@@ -195,48 +193,6 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
   return out.slice(0, ORBIT_CARD_COUNT);
 }
 
-type TeamIntroSettings = {
-  eyebrow?: string;
-  headline_line_1?: string;
-  headline_line_2?: string;
-  cta_label?: string;
-  cta_href?: string;
-};
-
-type TeamIntroMember = {
-  image_url?: string;
-  alt_text?: string;
-  member_name?: string;
-};
-
-function teamIntroCardMotionStyle(index: number): CSSProperties {
-  const tilt = (index % 2 === 0 ? -1 : 1) * (4 + (index % 3) * 1.8);
-  return {
-    '--tilt': `${tilt}deg`,
-  } as CSSProperties;
-}
-
-function isExternalHref(href: string) {
-  return /^https?:\/\//i.test(href) || href.startsWith('//') || href.startsWith('mailto:');
-}
-
-function TeamIntroCta({ href, label }: { href: string; label: string }) {
-  const className = 'team-intro-cta reveal';
-  const id = 'team-intro-cta';
-  if (isExternalHref(href)) {
-    return (
-      <a className={className} id={id} href={href}>
-        {label}
-      </a>
-    );
-  }
-  return (
-    <Link className={className} id={id} to={href.startsWith('/') ? href : `/${href}`}>
-      {label}
-    </Link>
-  );
-}
-
 /** Fixed px width so `grid-template-columns` can interpolate smoothly (clamp/fr mix snaps). */
 const WE_SOLVE_COLLAPSED_PX = 160;
 
@@ -319,10 +275,7 @@ export function HomePage() {
   usePurgeSpaScrollOnUnmount();
   const { data: siteSettings } = useSiteSettings();
   const navigate = useNavigate();
-  const orbitRef = useRef<HTMLDivElement>(null);
   const tickerTrackRef = useRef<HTMLDivElement>(null);
-  const [teamSettings, setTeamSettings] = useState<TeamIntroSettings | null>(null);
-  const [teamMembers, setTeamMembers] = useState<TeamIntroMember[]>([]);
 
   const { data: ourWorksGallery } = useQuery({
     queryKey: ['our-works-gallery'],
@@ -375,34 +328,6 @@ export function HomePage() {
   }, [orbitItemsKey]);
 
   useEffect(() => {
-    const ac = new AbortController();
-    fetch('/api/team-intro.php', { credentials: 'same-origin', signal: ac.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error('team intro');
-        return res.json();
-      })
-      .then((payload) => {
-        setTeamSettings(payload?.settings ?? {});
-        setTeamMembers(Array.isArray(payload?.members) ? payload.members : []);
-      })
-      .catch(() => {
-        /* keep baked-in defaults in JSX */
-      });
-    return () => ac.abort();
-  }, []);
-
-  const orbitMembers = useMemo(
-    () => teamMembers.filter((m) => m.is_active !== false && m.is_active !== 0 && m.image_url?.trim()),
-    [teamMembers]
-  );
-
-  useEffect(() => {
-    const orbit = orbitRef.current;
-    if (!orbit || !orbitMembers.length) return;
-    return startTeamIntroOrbitAnimation(orbit);
-  }, [orbitMembers]);
-
-  useEffect(() => {
     const track = tickerTrackRef.current;
     if (!track) return;
     let dispose: (() => void) | null = null;
@@ -416,12 +341,6 @@ export function HomePage() {
       dispose?.();
     };
   }, []);
-
-  const eyebrow = teamSettings?.eyebrow ?? 'Built for Value';
-  const line1 = teamSettings?.headline_line_1 ?? 'Over';
-  const line2 = teamSettings?.headline_line_2 ?? 'Volume';
-  const ctaLabel = teamSettings?.cta_label ?? 'Know more about us';
-  const ctaHref = (teamSettings?.cta_href ?? '/team').trim() || '/team';
 
   return (
     <>
@@ -571,50 +490,6 @@ export function HomePage() {
 
         <TrustedFoundersSection title={trustedTitle} stat={trustedStat} videos={trustedFounderVideos} />
       </div>
-
-      <section
-        className="team-intro-section"
-        id="team-intro-section"
-        data-react-team-intro=""
-        aria-label="Team introduction"
-      >
-        <div className="team-intro-stage">
-          <div className="team-intro-type-stack">
-            <p className="team-intro-eyebrow reveal" id="team-intro-eyebrow">
-              {eyebrow}
-            </p>
-            <div className="team-intro-title-wrap">
-              <h2 className="team-intro-title reveal">
-                <span id="team-intro-line-1">{line1}</span>
-                <span id="team-intro-line-2">{line2}</span>
-              </h2>
-              <div className="team-intro-orbit" id="team-intro-orbit" ref={orbitRef} aria-hidden="true">
-                {orbitMembers.map((member, index) => (
-                  <figure
-                    key={`${member.image_url}-${index}`}
-                    className="team-intro-card"
-                    style={teamIntroCardMotionStyle(index)}
-                    data-base-angle={String((360 / Math.max(orbitMembers.length, 1)) * index)}
-                    data-speed="0.22"
-                  >
-                    <img
-                      src={resolveMediaUrl(String(member.image_url).trim())}
-                      alt={
-                        (member.alt_text && String(member.alt_text).trim()) ||
-                        (member.member_name && String(member.member_name).trim()) ||
-                        'Team member'
-                      }
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </figure>
-                ))}
-              </div>
-            </div>
-          </div>
-          <TeamIntroCta href={ctaHref} label={ctaLabel} />
-        </div>
-      </section>
 
       <SiteCta />
     </>

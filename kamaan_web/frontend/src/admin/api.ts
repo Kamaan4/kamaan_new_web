@@ -6,7 +6,6 @@ import type {
   FooterTheme,
   ServiceOfferingAdmin,
   SiteSettingsPayload,
-  TeamIntroPayload,
   TeamPagePayload,
   TrustedFoundersData,
   WorksProject,
@@ -274,30 +273,6 @@ export const trustedFoundersApi = {
     if (!form.get('action')) form.append('action', 'save_videos');
     return adminForm('/api/trusted-founders.php', form);
   },
-};
-
-export const teamIntroApi = {
-  get: () => adminJson<TeamIntroPayload>('/api/team-intro.php'),
-  saveSettings: (form: FormData) => {
-    form.append('action', 'settings');
-    return adminForm('/api/team-intro.php', form);
-  },
-  addMember: (form: FormData) => {
-    form.append('action', 'member');
-    return adminForm('/api/team-intro.php', form);
-  },
-  updateMember: (payload: Record<string, unknown> | FormData) => {
-    if (payload instanceof FormData) {
-      return adminForm('/api/team-intro.php', payload, 'PUT');
-    }
-    return adminJson('/api/team-intro.php', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  },
-  deleteMember: (id: string | number) =>
-    adminJson(`/api/team-intro.php?id=${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
 };
 
 export const teamPageApi = {
