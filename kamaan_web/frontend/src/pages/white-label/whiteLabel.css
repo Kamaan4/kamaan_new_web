@@ -963,47 +963,108 @@
   text-align: center;
 }
 
-.wl-flip {
-  width: 180px;
-  height: 96px;
-  perspective: 800px;
-  flex: none;
-}
-
-.wl-flip-inner {
+/* Option 2C — stamp / wipe reveal.
+   The white "OUR WORK" card is the always-present base (so the tile is never
+   empty); a sheen sweeps across it, then the orange "YOUR LOGO" stamps down on
+   top with a bounce, holds, and peels away. The loop runs only once the card is
+   scrolled into view (.is-live) and pauses on hover. */
+.wl-stamp {
+  --wl-stamp-cycle: 4s;
   position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 0.85s cubic-bezier(0.7, 0, 0.2, 1);
+  width: 184px;
+  height: 104px;
+  flex: none;
+  border-radius: 14px;
+  isolation: isolate;
 }
 
-.wl-handoff.is-flipped .wl-flip-inner {
-  transform: rotateY(180deg);
-}
-
-.wl-flip-face {
+/* Base layer: white "OUR WORK" — visible whenever the logo stamp is away. */
+.wl-stamp-work {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  backface-visibility: hidden;
-  font-family: var(--brand-font-impact);
-  font-size: 1.4rem;
-  letter-spacing: 0.08em;
-}
-
-.wl-flip-front {
+  overflow: hidden;
+  border-radius: inherit;
   background: var(--brand-offwhite);
   color: var(--brand-slate);
   border: 1px dashed var(--brand-slate);
 }
 
-.wl-flip-back {
+.wl-stamp-label {
+  font-family: var(--brand-font-impact);
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* Diagonal sheen sweeping L→R — "the work being done". */
+.wl-stamp-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 36%,
+    rgba(10, 42, 109, 0.12) 50%,
+    transparent 64%
+  );
+  background-size: 250% 100%;
+  background-position: 130% 0;
+  opacity: 0;
+}
+
+/* Top layer: orange "YOUR LOGO" stamp. */
+.wl-stamp-logo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
   background: var(--brand-orange);
   color: var(--brand-white);
-  transform: rotateY(180deg);
+  font-family: var(--brand-font-impact);
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  box-shadow: 0 14px 30px -12px rgba(255, 77, 28, 0.55);
+  opacity: 0;
+  transform: scale(1.3) translateY(-8px);
+}
+
+.wl-handoff.is-live .wl-stamp-sheen {
+  animation: wl-stamp-sheen var(--wl-stamp-cycle) linear infinite;
+}
+
+.wl-handoff.is-live .wl-stamp-logo {
+  animation: wl-stamp-logo var(--wl-stamp-cycle) cubic-bezier(0.6, 0, 0.2, 1) infinite;
+}
+
+/* Pause the loop on hover so it doesn't fight a reader looking at it. */
+.wl-handoff:hover .wl-stamp-sheen,
+.wl-handoff:hover .wl-stamp-logo {
+  animation-play-state: paused;
+}
+
+@keyframes wl-stamp-sheen {
+  0% { opacity: 0; background-position: 130% 0; }
+  8% { opacity: 1; }
+  26% { opacity: 1; background-position: -50% 0; }
+  34% { opacity: 0; background-position: -50% 0; }
+  100% { opacity: 0; background-position: -50% 0; }
+}
+
+@keyframes wl-stamp-logo {
+  0% { opacity: 0; transform: scale(1.3) translateY(-8px); }
+  30% { opacity: 0; transform: scale(1.3) translateY(-8px); }
+  40% { opacity: 1; transform: scale(0.93) translateY(0); }
+  46% { transform: scale(1.03); }
+  52% { transform: scale(1); }
+  84% { opacity: 1; transform: scale(1); }
+  93% { opacity: 0; transform: scale(1.12) translateY(-4px); }
+  100% { opacity: 0; transform: scale(1.3) translateY(-8px); }
 }
 
 /* --- 6A  redaction reveal ------------------------------------------------ */
@@ -1507,12 +1568,21 @@
 
 /* --- Reduced motion ------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  .wl-flip-inner,
   .wl-redact,
   .wl-faq-a,
   .wl-faq-icon::before,
   .wl-faq-icon::after,
   .wl-namecard-name {
     transition: none !important;
+  }
+
+  /* No looping stamp — rest on the branded "YOUR LOGO" state. */
+  .wl-stamp-sheen,
+  .wl-stamp-logo {
+    animation: none !important;
+  }
+  .wl-stamp-logo {
+    opacity: 1;
+    transform: none;
   }
 }

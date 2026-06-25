@@ -104,7 +104,7 @@ export function WhiteLabelPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [submitting, setSubmitting] = useState(false);
 
-  // 2B — logo-swap flip on scroll-in
+  // 2C — stamp / wipe reveal: looping OUR WORK → YOUR LOGO, started on scroll-in
   const handoff = useInView<HTMLDivElement>({ threshold: 0.5 });
 
   const onApplySubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -162,7 +162,7 @@ export function WhiteLabelPage() {
         </div>
       </section>
 
-      {/* 3 — THE OFFER (2B logo-swap) */}
+      {/* 3 — THE OFFER (2C stamp / wipe reveal) */}
       <section className="wl-section wl-offer">
         <p className="wl-eyebrow wl-eyebrow-dark">What it is</p>
         <h2 className="wl-offer-statement">
@@ -174,13 +174,14 @@ export function WhiteLabelPage() {
           unbranded, on time, ready for you to hand over as your own.
         </p>
 
-        <div className={`wl-handoff${handoff.inView ? ' is-flipped' : ''}`} ref={handoff.ref}>
+        <div className={`wl-handoff${handoff.inView ? ' is-live' : ''}`} ref={handoff.ref}>
           <span className="wl-handoff-cap">we build it unbranded</span>
-          <div className="wl-flip">
-            <div className="wl-flip-inner">
-              <div className="wl-flip-face wl-flip-front">WHITE-LABEL</div>
-              <div className="wl-flip-face wl-flip-back">YOUR&nbsp;LOGO</div>
+          <div className="wl-stamp">
+            <div className="wl-stamp-work">
+              <span className="wl-stamp-label">OUR&nbsp;WORK</span>
+              <span className="wl-stamp-sheen" aria-hidden="true" />
             </div>
+            <div className="wl-stamp-logo">YOUR&nbsp;LOGO</div>
           </div>
           <span className="wl-handoff-cap">you ship it as yours</span>
         </div>
