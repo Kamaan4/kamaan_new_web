@@ -28,7 +28,6 @@ export function RootLayout() {
 
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-kamaan-route', pathname);
-    purgeSpaScrollSurface();
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
@@ -40,26 +39,26 @@ export function RootLayout() {
     disposeMainRef.current?.();
     disposeMainRef.current = null;
 
-    if (shouldSkipKamaanMain(pathname)) {
-      return () => {
-        disposeMainRef.current?.();
-        disposeMainRef.current = null;
-        document.documentElement.removeAttribute('data-kamaan-route');
-        document.body.classList.remove('team-marketing-body');
-      };
-    }
-
     let cancelled = false;
-    import('@/motion/kamaanMainPage').then(({ initKamaanMainPage }) => {
-      if (cancelled) return;
-      const dispose = initKamaanMainPage();
-      disposeMainRef.current = dispose;
-    });
+    if (!shouldSkipKamaanMain(pathname)) {
+      import('@/motion/kamaanMainPage').then(({ initKamaanMainPage }) => {
+        if (cancelled) return;
+        const dispose = initKamaanMainPage();
+        disposeMainRef.current = dispose;
+      });
+    }
 
     return () => {
       cancelled = true;
       disposeMainRef.current?.();
       disposeMainRef.current = null;
+      // Purge GSAP/Lenis scroll chrome on the way OUT — in the layout cleanup
+      // (destroy) phase, before the next route's children mount and register
+      // their own ScrollTriggers. Running this on ENTRY instead (RootLayout is
+      // the parent, so its effect fires after the child page's effects) killed
+      // the incoming page's triggers on cached SPA navigations — which is why
+      // /white-label's scroll animations only worked after a hard refresh.
+      purgeSpaScrollSurface();
       document.documentElement.removeAttribute('data-kamaan-route');
       document.body.classList.remove('team-marketing-body');
     };

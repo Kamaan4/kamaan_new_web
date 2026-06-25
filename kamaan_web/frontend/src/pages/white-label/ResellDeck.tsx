@@ -61,10 +61,21 @@ export function ResellDeck({ items }: { items: readonly Item[] }) {
             });
           });
 
+          // Pin below the fixed site header so the section heading is not
+          // clipped by it. Read the nav height from its CSS var (+ a little
+          // breathing room) and recompute on refresh/resize.
+          const pinStart = () => {
+            const navH =
+              parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue('--site-nav-height'),
+              ) || 64;
+            return `top top+=${navH + 40}`;
+          };
+
           const tl = gsap.timeline({
             scrollTrigger: {
               trigger: root,
-              start: 'top top',
+              start: pinStart,
               end: '+=2200',
               pin: true,
               scrub: 1,
