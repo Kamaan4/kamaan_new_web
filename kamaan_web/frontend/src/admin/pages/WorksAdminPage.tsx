@@ -54,6 +54,7 @@ export function WorksAdminPage() {
     main_media_type: 'image',
     sort_order: '0',
     is_published: '1',
+    coming_soon: '0',
   });
 
   const blockPreviewUrl = (url?: string) => {
@@ -106,6 +107,7 @@ export function WorksAdminPage() {
       main_media_type: 'image',
       sort_order: '0',
       is_published: '1',
+      coming_soon: '0',
     });
   };
 
@@ -119,6 +121,7 @@ export function WorksAdminPage() {
       main_media_type: project.main_media_type || 'image',
       sort_order: String(project.sort_order ?? 0),
       is_published: Number(project.is_published) ? '1' : '0',
+      coming_soon: Number(project.coming_soon) ? '1' : '0',
     });
     setView('edit');
     if (!project.slug) return;
@@ -173,6 +176,7 @@ export function WorksAdminPage() {
       fd.append('main_media_type', form.main_media_type);
       fd.append('sort_order', form.sort_order);
       fd.append('is_published', form.is_published);
+      fd.append('coming_soon', form.coming_soon);
       if (mediaFile) fd.append('main_media', mediaFile);
 
       let slug = editSlug;
@@ -352,6 +356,21 @@ export function WorksAdminPage() {
                 <option value="1">Yes — visible on /works and {previewUrl}</option>
                 <option value="0">No — hidden</option>
               </select>
+            </AdminField>
+            <AdminField
+              label="Coming soon"
+              hint="When ticked, the cover still shows on /works with a “Coming soon” badge, but visitors can’t open the case study from the grid."
+            >
+              <label className="k-admin__check-row">
+                <input
+                  type="checkbox"
+                  checked={form.coming_soon === '1'}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, coming_soon: e.target.checked ? '1' : '0' }))
+                  }
+                />
+                Cover only — hide the case study page
+              </label>
             </AdminField>
           </AdminCard>
 

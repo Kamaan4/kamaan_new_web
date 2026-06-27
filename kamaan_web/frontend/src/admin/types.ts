@@ -14,6 +14,7 @@ export type WorksProject = {
   main_media_url?: string;
   sort_order?: number;
   is_published?: number | boolean;
+  coming_soon?: number | boolean;
   blocks?: WorksBlock[];
 };
 

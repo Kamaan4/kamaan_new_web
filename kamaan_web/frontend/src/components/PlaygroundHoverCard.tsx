@@ -9,6 +9,8 @@ type PlaygroundHoverCardProps = {
   mediaType?: string;
   mediaUrl: string;
   className?: string;
+  /** Locked "Coming soon" card: shows a badge, no case-study link, no hover preview. */
+  comingSoon?: boolean;
   'data-type'?: string;
   /** @deprecated use data-type */
   'data-industry'?: string;
@@ -21,6 +23,7 @@ export function PlaygroundHoverCard({
   mediaType = 'image',
   mediaUrl,
   className = '',
+  comingSoon = false,
   'data-type': dataType,
   'data-industry': dataIndustry,
 }: PlaygroundHoverCardProps) {
@@ -31,6 +34,7 @@ export function PlaygroundHoverCard({
   if (!src) return null;
 
   const setHovered = useCallback((on: boolean) => {
+    if (comingSoon) return;
     const media = mediaRef.current;
     const video = hoverVideoRef.current;
     if (!media) return;
@@ -56,10 +60,11 @@ export function PlaygroundHoverCard({
     media.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
   }, []);
 
-  const cardClass = `works-card is-visible reveal${className ? ` ${className}` : ''}${!to ? ' is-not-linked' : ''}`;
+  const cardClass = `works-card is-visible reveal${className ? ` ${className}` : ''}${!to ? ' is-not-linked' : ''}${comingSoon ? ' is-coming-soon' : ''}`;
 
   const inner = (
     <div ref={mediaRef} className="works-card-media" onMouseMove={onMove}>
+      {comingSoon ? <span className="works-card-soon-badge">Coming soon</span> : null}
       {isVideo ? (
         <video className="works-card-poster" muted playsInline preload="metadata" aria-hidden>
           <source src={src} type="video/mp4" />

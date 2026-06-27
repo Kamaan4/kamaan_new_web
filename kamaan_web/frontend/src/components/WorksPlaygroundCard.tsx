@@ -9,6 +9,7 @@ type WorksPlaygroundCardProps = {
   mediaType: string;
   mediaUrl: string;
   types: WorksTypeValue[];
+  comingSoon?: boolean;
 };
 
 export function WorksPlaygroundCard({
@@ -18,10 +19,12 @@ export function WorksPlaygroundCard({
   mediaType,
   mediaUrl,
   types,
+  comingSoon = false,
 }: WorksPlaygroundCardProps) {
   return (
     <PlaygroundHoverCard
-      to={worksDetailPath(slug)}
+      to={comingSoon ? undefined : worksDetailPath(slug)}
+      comingSoon={comingSoon}
       title={title}
       categories={categories}
       mediaType={mediaType}

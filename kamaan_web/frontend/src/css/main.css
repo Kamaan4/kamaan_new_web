@@ -3422,6 +3422,46 @@ html[data-landing-page]:not([data-landing-bg-dark]) .spinning-cta .center-text {
   pointer-events: none;
 }
 
+/* "Coming soon" lock: cover stays visible, but the card is not a link and shows
+   an always-visible brand badge (works on desktop and mobile — no hover needed). */
+.works-playground .works-card.is-coming-soon {
+  cursor: default;
+}
+
+.works-playground .works-card.is-coming-soon:hover {
+  transform: none;
+}
+
+.works-playground .works-card-soon-badge {
+  position: absolute;
+  top: clamp(12px, 1.4vw, 18px);
+  left: clamp(12px, 1.4vw, 18px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.5em 0.9em;
+  border-radius: 999px;
+  background: var(--brand-orange, #ff4d1c);
+  color: var(--brand-ivory, #fffddb);
+  font-family: var(--brand-font-label, 'IBM Plex Mono', monospace);
+  font-size: clamp(9px, 1vw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.works-playground .works-card-soon-badge::before {
+  content: '';
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--brand-ivory, #fffddb);
+}
+
 .works-playground-card-skeleton {
   width: 100%;
   min-height: 0;

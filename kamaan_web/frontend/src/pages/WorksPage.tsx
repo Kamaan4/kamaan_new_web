@@ -85,6 +85,7 @@ export function WorksPage() {
                     mediaType={String(it.main_media_type || 'image')}
                     mediaUrl={mediaUrl}
                     types={types.length ? types : ['design']}
+                    comingSoon={Number(it.coming_soon) === 1}
                   />
                 );
               })

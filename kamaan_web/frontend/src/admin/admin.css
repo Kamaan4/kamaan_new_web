@@ -341,6 +341,13 @@
   font-size: 0.9rem;
 }
 
+.k-admin__check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
 .k-admin__highlight-card {
   border: 2px solid var(--brand-orange, #e85d04);
 }

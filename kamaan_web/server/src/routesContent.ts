@@ -470,7 +470,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
     try {
       if (slug) {
         const { rows } = await pool.query(
-          `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, sort_order
+          `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, coming_soon, sort_order
            FROM works_projects WHERE slug = $1 AND ${where} LIMIT 1`,
           [slug]
         );
@@ -481,6 +481,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         const row = rows[0] as Record<string, unknown>;
         row.id = String(row.id);
         row.is_published = Number(row.is_published);
+        row.coming_soon = Number(row.coming_soon);
         row.sort_order = Number(row.sort_order);
         row.blocks = await fetchBlocks(Number(row.id));
         res.json(row);
@@ -488,7 +489,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
       }
 
       const { rows } = await pool.query(
-        `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, sort_order
+        `SELECT id, title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, coming_soon, sort_order
          FROM works_projects WHERE ${where} ORDER BY sort_order ASC, id ASC`
       );
       res.json(
@@ -496,6 +497,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
           ...r,
           id: String(r.id),
           is_published: Number(r.is_published),
+          coming_soon: Number(r.coming_soon),
           sort_order: Number(r.sort_order),
         }))
       );
@@ -522,6 +524,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
       let mainMediaType = String(body.main_media_type ?? 'image').trim();
       const sortOrder = Number(body.sort_order ?? 0);
       const isPublished = String(body.is_published ?? '1') === '0' ? 0 : 1;
+      const comingSoon = String(body.coming_soon ?? '0') === '1' ? 1 : 0;
       if (!title) {
         res.status(400).json({ error: 'Title is required.' });
         return;
@@ -546,9 +549,9 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
       }
       const ins = await pool.query(
         `INSERT INTO works_projects
-         (title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, sort_order)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [title, slug, industry, categories, summary, mainMediaType, mainMediaUrl, isPublished, sortOrder]
+         (title, slug, industry, categories, summary, main_media_type, main_media_url, is_published, coming_soon, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+        [title, slug, industry, categories, summary, mainMediaType, mainMediaUrl, isPublished, comingSoon, sortOrder]
       );
       await syncCaseStudy(slug, title, industry, isPublished);
       res.json({ ok: true, id: String(ins.rows[0].id), slug });
@@ -649,6 +652,7 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
       let mainMediaType = String(body.main_media_type ?? 'image').trim();
       const sortOrder = Number(body.sort_order ?? 0);
       const isPublished = String(body.is_published ?? '1') === '0' ? 0 : 1;
+      const comingSoon = String(body.coming_soon ?? '0') === '1' ? 1 : 0;
       if (!title) {
         res.status(400).json({ error: 'Title is required.' });
         return;
@@ -665,16 +669,16 @@ async function worksProjectsHandler(req: Request, res: Response): Promise<void> 
         }
         await pool.query(
           `UPDATE works_projects SET
-             title = $1, industry = $2, categories = $3, summary = $4, main_media_type = $5, main_media_url = $6, sort_order = $7, is_published = $8
-           WHERE id = $9`,
-          [title, industry, categories, summary, mainMediaType, newMain, sortOrder, isPublished, id]
+             title = $1, industry = $2, categories = $3, summary = $4, main_media_type = $5, main_media_url = $6, sort_order = $7, is_published = $8, coming_soon = $9
+           WHERE id = $10`,
+          [title, industry, categories, summary, mainMediaType, newMain, sortOrder, isPublished, comingSoon, id]
         );
       } else {
         await pool.query(
           `UPDATE works_projects SET
-             title = $1, industry = $2, categories = $3, summary = $4, main_media_type = $5, sort_order = $6, is_published = $7
-           WHERE id = $8`,
-          [title, industry, categories, summary, mainMediaType, sortOrder, isPublished, id]
+             title = $1, industry = $2, categories = $3, summary = $4, main_media_type = $5, sort_order = $6, is_published = $7, coming_soon = $8
+           WHERE id = $9`,
+          [title, industry, categories, summary, mainMediaType, sortOrder, isPublished, comingSoon, id]
         );
       }
       await syncCaseStudy(slug, title, industry, isPublished);

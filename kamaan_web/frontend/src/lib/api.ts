@@ -99,6 +99,7 @@ export type WorksProject = {
   categories?: string;
   main_media_type?: string;
   main_media_url?: string;
+  coming_soon?: number;
 };
 
 export type TrustedFoundersPayload = {
