@@ -77,7 +77,7 @@ const WE_SOLVE_CARDS: readonly WeSolveCard[] = [
   {
     number: '03',
     headline: 'Ads spending but not converting? → Strategy before spend.',
-    body: 'We build the funnel, the creative, and the targeting before a single dirham goes live.',
+    body: 'We build the funnel, the creative, and the targeting before a single dollar goes live.',
     strikes: ['Wasted ad budget', 'Low ROAS', 'No clear attribution'],
   },
   {

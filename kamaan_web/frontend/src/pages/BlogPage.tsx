@@ -233,7 +233,7 @@ export function BlogPage() {
                 </button>
               </div>
             </nav>
-            <h1 className="blog-hero__title">Insights &amp; Trends &mdash; The Future of Communications</h1>
+            <h1 className="blog-hero__title">Insights &amp; Trends</h1>
           </div>
 
           <div

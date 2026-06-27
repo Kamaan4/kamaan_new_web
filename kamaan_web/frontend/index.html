@@ -23,55 +23,9 @@
       href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Sans:wght@300;400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/preview-gate.css" />
   </head>
   <body>
-    <div id="preview-gate" aria-hidden="true">
-      <main class="gate-panel">
-        <svg
-          class="gate-art"
-          viewBox="0 0 120 120"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-        >
-          <circle cx="60" cy="60" r="52" stroke="#0a0a0a" stroke-width="2" opacity="0.12" />
-          <circle cx="60" cy="60" r="38" stroke="#ff4d1c" stroke-width="2.2" stroke-dasharray="6 8" />
-          <path
-            d="M60 28v24l16 10"
-            stroke="#0a0a0a"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <circle cx="60" cy="60" r="4" fill="#ff4d1c" />
-        </svg>
-
-        <p class="gate-eyebrow">Kamaan Solutions</p>
-        <h1 class="gate-headline">We Are Re-branding</h1>
-        <p class="gate-soon">Coming Soon</p>
-        <p class="gate-sub">Something new is on the way. Enter the password for early access.</p>
-
-        <form id="preview-gate-form">
-          <label class="gate-label" for="preview-gate-code">Password</label>
-          <input
-            id="preview-gate-code"
-            class="gate-input"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Enter password"
-            required
-          />
-          <button class="gate-btn" type="submit">Enter site</button>
-          <p class="gate-error" id="preview-gate-error" role="alert" aria-live="polite"></p>
-        </form>
-
-        <p class="gate-whisper">Coming soon to kamaansolutions.com</p>
-      </main>
-    </div>
-
     <div id="root"></div>
-    <script type="module" src="/src/previewBootstrap.ts"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
