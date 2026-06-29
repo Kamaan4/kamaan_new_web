@@ -648,6 +648,14 @@ function setupLandingPageBackground() {
 export function initKamaanMainPage(): () => void {
   let disposeTeamIntroOrbit: (() => void) | null = null;
   let disposeLandingPageBg: (() => void) | null = null;
+  // Named holders so these window/document listeners + observer can be removed on
+  // dispose (SPA re-mounts init on every return to the homepage — anonymous
+  // handlers would otherwise accumulate). See teardown at the end of this fn.
+  let onFeaturedIntroResize = null;
+  let onFeaturedRunwayLoad = null;
+  let onFeaturedRunwayResize = null;
+  let onOrbitVisibilityChange = null;
+  let worksCardsObserver = null;
   const KAMAAN_BUILD_ID = '20260415b';
   window.KAMAAN_BUILD_ID = KAMAAN_BUILD_ID;
 
@@ -929,10 +937,11 @@ export function initKamaanMainPage(): () => void {
       });
     };
     setupFeaturedIntro();
-    window.addEventListener('resize', () => {
+    onFeaturedIntroResize = () => {
       setupFeaturedIntro();
       ScrollTrigger.refresh();
-    });
+    };
+    window.addEventListener('resize', onFeaturedIntroResize);
   }
 
   if (
@@ -1084,14 +1093,16 @@ export function initKamaanMainPage(): () => void {
     };
 
     setupFeaturedRunway();
-    window.addEventListener('load', () => {
+    const reflowFeaturedRunway = () => {
       ScrollTrigger.getAll().forEach((st) => {
         if (st.trigger === featuredRunway) st.kill();
       });
       setupFeaturedRunway();
       ScrollTrigger.refresh();
       setActiveFeaturedCard();
-    });
+    };
+    onFeaturedRunwayLoad = reflowFeaturedRunway;
+    window.addEventListener('load', onFeaturedRunwayLoad);
 
     featuredTrack.querySelectorAll('img, video').forEach((media) => {
       const eventName = media.tagName === 'VIDEO' ? 'loadedmetadata' : 'load';
@@ -1109,14 +1120,8 @@ export function initKamaanMainPage(): () => void {
       );
     });
 
-    window.addEventListener('resize', () => {
-      ScrollTrigger.getAll().forEach((st) => {
-        if (st.trigger === featuredRunway) st.kill();
-      });
-      setupFeaturedRunway();
-      ScrollTrigger.refresh();
-      setActiveFeaturedCard();
-    });
+    onFeaturedRunwayResize = reflowFeaturedRunway;
+    window.addEventListener('resize', onFeaturedRunwayResize);
   }
 
   // --- Sidebar dots: five homepage anchors (We solve + Trust founders = one band) ---
@@ -1841,10 +1846,11 @@ export function initKamaanMainPage(): () => void {
       isHoveringSeeMore = false;
     });
     bindAppScroll(onScroll);
-    document.addEventListener('visibilitychange', () => {
+    onOrbitVisibilityChange = () => {
       if (document.hidden) stopOrbit();
       else startOrbit();
-    });
+    };
+    document.addEventListener('visibilitychange', onOrbitVisibilityChange);
 
   }
 
@@ -1882,6 +1888,8 @@ export function initKamaanMainPage(): () => void {
   const initWorksCards = () => {
     const worksCards = Array.from(document.querySelectorAll('.works-card'));
     if (!worksCards.length) return;
+    // Re-init (on works-rendered) replaces the observer — disconnect the old one first.
+    if (worksCardsObserver) worksCardsObserver.disconnect();
     const cardsObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -1894,6 +1902,7 @@ export function initKamaanMainPage(): () => void {
       },
       { threshold: 0.18 }
     );
+    worksCardsObserver = cardsObserver;
     worksCards.forEach((card) => cardsObserver.observe(card));
     if (!worksPopBound) {
       bindAppScroll(updateWorksCenterPop);
@@ -2061,6 +2070,20 @@ export function initKamaanMainPage(): () => void {
         clearTimeout(revealSafetyTimer1);
         clearTimeout(revealSafetyTimer2);
         revealObserver.disconnect();
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (onFeaturedIntroResize) window.removeEventListener('resize', onFeaturedIntroResize);
+        if (onFeaturedRunwayLoad) window.removeEventListener('load', onFeaturedRunwayLoad);
+        if (onFeaturedRunwayResize) window.removeEventListener('resize', onFeaturedRunwayResize);
+        if (onOrbitVisibilityChange) document.removeEventListener('visibilitychange', onOrbitVisibilityChange);
+        window.removeEventListener('resize', updateWorksCenterPop);
+        window.removeEventListener('kamaan:works-rendered', initWorksCards);
+        if (worksCardsObserver) {
+          worksCardsObserver.disconnect();
+          worksCardsObserver = null;
+        }
       } catch {
         /* ignore */
       }
