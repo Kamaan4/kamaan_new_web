@@ -51,14 +51,6 @@
   }
 }
 
-/* Let clicks/wheel reach the gallery under the decorative ripple layer */
-.ripple-bg .ripplesCanvas {
-  opacity: 0.9;
-  mix-blend-mode: multiply;
-  filter: saturate(1.35) contrast(1.18) brightness(0.68) blur(0.6px);
-  pointer-events: none;
-}
-
 .case-study-page--case-ref .case-study-loading,
 .case-study-page--case-ref .case-study-error {
   position: fixed;
