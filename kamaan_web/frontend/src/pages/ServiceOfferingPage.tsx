@@ -1,4 +1,4 @@
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect, useLayoutEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -74,12 +74,7 @@ export function ServiceOfferingPage() {
 
   return (
     <>
-      <Helmet>
-        <title>
-          {offering.title} · Kamaan
-        </title>
-        <meta name="description" content={offering.summary} />
-      </Helmet>
+      <Seo title={`${offering.title} · Kamaan`} description={offering.summary} />
 
       <main className="service-offering-page">
         <div className="service-offering-page__viewport">

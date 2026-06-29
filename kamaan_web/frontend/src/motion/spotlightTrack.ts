@@ -365,11 +365,19 @@ export function setupSpotlightTrack(
         { passive: true }
       );
 
-      window.addEventListener('resize', function () {
+      // Self-removing resize handler: once this track leaves the DOM (route change),
+      // the next resize unbinds it so window listeners can't accumulate across visits.
+      trackEl._kamaanResizeHandler = function () {
+        if (!document.contains(trackEl)) {
+          window.removeEventListener('resize', trackEl._kamaanResizeHandler);
+          trackEl._kamaanResizeHandler = null;
+          return;
+        }
         if (typeof trackEl._kamaanReflow === 'function') {
           trackEl._kamaanReflow();
         }
-      });
+      };
+      window.addEventListener('resize', trackEl._kamaanResizeHandler);
       trackEl._kamaanScrollBound = true;
     }
 

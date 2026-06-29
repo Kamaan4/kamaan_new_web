@@ -1,5 +1,5 @@
 import '@/css/booking.css';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 
@@ -13,10 +13,7 @@ export function BookingPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Book a call Kamaan</title>
-        <meta name="description" content={settings.seo_default_description} />
-      </Helmet>
+      <Seo title="Book a call · Kamaan" description={settings.seo_default_description} />
       <main
         aria-label="Book a call"
         style={{ maxWidth: 1040, margin: '0 auto', padding: '140px 20px 80px' }}

@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 
 import Hero from '@/pages/team-marketing/marketing/Hero';
 import Marquee from '@/pages/team-marketing/marketing/Marquee';
@@ -16,8 +17,11 @@ const HERO_PHOTO = tmAsset('/images/hero-photo.png');
 export function TeamMarketingPage() {
   return (
     <>
+      <Seo
+        title="Aubi Khan · Kamaan"
+        description="Aubi Khan — founder of Kamaan Solutions. Design, development, and marketing for brands that want to scale."
+      />
       <Helmet>
-        <title>Aubi Khan</title>
         <link rel="preload" as="image" href={HERO_PHOTO} />
         <link
           rel="preload"

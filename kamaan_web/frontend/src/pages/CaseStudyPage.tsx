@@ -1,5 +1,5 @@
 import '@/css/case-study.css';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useLayoutEffect, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import caseStudyRootHtml from '@/markup/case-study-root.html?raw';
@@ -182,9 +182,11 @@ export function CaseStudyPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Case study · Kamaan</title>
-      </Helmet>
+      <Seo
+        title={`${slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())} · Case Study · Kamaan`}
+        description="A Kamaan case study — the strategy, design, and build behind the work."
+        type="article"
+      />
       <div key={slug} dangerouslySetInnerHTML={{ __html: caseStudyRootHtml.trim() }} />
     </>
   );

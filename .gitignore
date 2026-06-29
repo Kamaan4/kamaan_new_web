@@ -8,6 +8,7 @@ node_modules/
 !**/.env.example
 
 # Build / generated (paths used by this repo)
+/dist/
 /kamaan_web/dist/
 /kamaan_web/server/dist/
 /kamaan_ops/server/dist/

@@ -2,28 +2,32 @@ import { lazy, Suspense, useState, useCallback } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RootLayout } from '@/components/RootLayout';
 import { HomePage } from '@/pages/HomePage';
-import { WorksPage } from '@/pages/WorksPage';
-import { ServicesPage } from '@/pages/ServicesPage';
-import { ServiceOfferingPage } from '@/pages/ServiceOfferingPage';
-import { BlogPage } from '@/pages/BlogPage';
-import { BlogPostPage } from '@/pages/BlogPostPage';
-import { ContactPage } from '@/pages/ContactPage';
-import { BookingPage } from '@/pages/BookingPage';
-import { CaseStudyPage } from '@/pages/CaseStudyPage';
-import { LegacyCaseStudyQueryRedirect } from '@/pages/LegacyCaseStudyQueryRedirect';
-import { LegacyCaseStudySlugRedirect } from '@/pages/LegacyCaseStudySlugRedirect';
-import { LegacyBlogPostRedirect } from '@/pages/LegacyBlogPostRedirect';
-import { TeamPage } from '@/pages/TeamPage';
-import { TeamMarketingPage } from '@/pages/team-marketing/TeamMarketingPage';
-import { NotFoundPage } from '@/pages/NotFoundPage';
 import { Preloader, shouldShowPreloader } from '@/components/Preloader';
 import { WhiteLabelPageFallback } from '@/components/WhiteLabelPageFallback';
 
+// HomePage stays eager (it's the landing page / LCP). Every other route is
+// code-split so it — and its page-specific CSS — loads only when visited,
+// keeping the initial bundle small.
+const named = <T,>(p: Promise<Record<string, T>>, key: string) => p.then((m) => ({ default: m[key] }));
+
+const WorksPage = lazy(() => named(import('@/pages/WorksPage'), 'WorksPage'));
+const ServicesPage = lazy(() => named(import('@/pages/ServicesPage'), 'ServicesPage'));
+const ServiceOfferingPage = lazy(() => named(import('@/pages/ServiceOfferingPage'), 'ServiceOfferingPage'));
+const BlogPage = lazy(() => named(import('@/pages/BlogPage'), 'BlogPage'));
+const BlogPostPage = lazy(() => named(import('@/pages/BlogPostPage'), 'BlogPostPage'));
+const ContactPage = lazy(() => named(import('@/pages/ContactPage'), 'ContactPage'));
+const BookingPage = lazy(() => named(import('@/pages/BookingPage'), 'BookingPage'));
+const CaseStudyPage = lazy(() => named(import('@/pages/CaseStudyPage'), 'CaseStudyPage'));
+const LegacyCaseStudyQueryRedirect = lazy(() => named(import('@/pages/LegacyCaseStudyQueryRedirect'), 'LegacyCaseStudyQueryRedirect'));
+const LegacyCaseStudySlugRedirect = lazy(() => named(import('@/pages/LegacyCaseStudySlugRedirect'), 'LegacyCaseStudySlugRedirect'));
+const LegacyBlogPostRedirect = lazy(() => named(import('@/pages/LegacyBlogPostRedirect'), 'LegacyBlogPostRedirect'));
+const TeamPage = lazy(() => named(import('@/pages/TeamPage'), 'TeamPage'));
+const TeamMarketingPage = lazy(() => named(import('@/pages/team-marketing/TeamMarketingPage'), 'TeamMarketingPage'));
+const NotFoundPage = lazy(() => named(import('@/pages/NotFoundPage'), 'NotFoundPage'));
+
 const AdminApp = lazy(() => import('@/admin/AdminApp'));
 // Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
-const WhiteLabelPage = lazy(() =>
-  import('@/pages/white-label/WhiteLabelPage').then((m) => ({ default: m.WhiteLabelPage })),
-);
+const WhiteLabelPage = lazy(() => named(import('@/pages/white-label/WhiteLabelPage'), 'WhiteLabelPage'));
 
 export default function App() {
   const [showPreloader, setShowPreloader] = useState(() => shouldShowPreloader());

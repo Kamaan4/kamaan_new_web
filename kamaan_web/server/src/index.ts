@@ -8,6 +8,7 @@ import { installContentRoutes } from './routesContent.js';
 import { installSiteSettingsRoutes } from './routesSiteSettings.js';
 import { installServicesRoutes } from './routesServices.js';
 import { installFormRoutes } from './routesForms.js';
+import { installSitemapRoute } from './routesSitemap.js';
 import { runMigrationsOnStartup } from './ensureMigrations.js';
 const app = express();
 app.set('trust proxy', config.trustProxy);
@@ -52,6 +53,7 @@ installContentRoutes(app);
 installSiteSettingsRoutes(app);
 installServicesRoutes(app);
 installFormRoutes(app);
+installSitemapRoute(app);
 
 app.use((_req, res) => {
   res.status(404).setHeader('Content-Type', 'application/json; charset=utf-8');

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { BOOKING_URL } from '@/lib/booking';
 import { submitSiteForm } from '@/lib/submitSiteForm';
 import { WhiteLabelGlobe } from './WhiteLabelGlobe';
@@ -134,11 +134,11 @@ export function WhiteLabelPage() {
 
   return (
     <div className="wl-page">
-      <Helmet>
-        <title>White-Label Partner Programme · Kamaan</title>
-        <meta name="description" content="Kamaan builds design, web, and marketing work white-label, delivered under your agency's brand." />
-        <meta name="robots" content="noindex, nofollow" />
-      </Helmet>
+      <Seo
+        title="White-Label Partner Programme · Kamaan"
+        description="Kamaan builds design, web, and marketing work white-label, delivered under your agency's brand."
+        noindex
+      />
 
       {/* 1 — HERO */}
       <section className="wl-hero">

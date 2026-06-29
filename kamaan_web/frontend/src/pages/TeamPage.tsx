@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect, useMemo } from 'react';
 import { PlaygroundHoverCard } from '@/components/PlaygroundHoverCard';
 import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
@@ -67,9 +67,10 @@ export function TeamPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Team · Kamaan</title>
-      </Helmet>
+      <Seo
+        title="Team · Kamaan"
+        description="Meet the Kamaan team — the designers, developers, and marketers behind the work."
+      />
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">
           <header className="works-playground-hero reveal">

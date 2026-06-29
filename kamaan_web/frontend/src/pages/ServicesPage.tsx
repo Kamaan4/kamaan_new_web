@@ -1,4 +1,4 @@
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
@@ -79,9 +79,10 @@ export function ServicesPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Services Kamaan | Design,Development,Marketing & Management</title>
-      </Helmet>
+      <Seo
+        title="Services · Kamaan | Design, Development, Marketing & Management"
+        description="Design, development, marketing, and management under one team — strategy-led work from brief to shipped."
+      />
       <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
       <ServicesGalleryPortal tiles={galleryTiles} landingRevision={pageHtml} />
     </>

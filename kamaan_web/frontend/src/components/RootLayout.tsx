@@ -1,9 +1,26 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { useLayoutEffect, useRef } from 'react';
+import { Suspense, useLayoutEffect, useRef } from 'react';
+import { Helmet } from 'react-helmet-async';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { useFooterTheme } from '@/hooks/useFooterTheme';
 import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
+import { SITE_URL } from '@/lib/siteUrl';
+import { DEFAULT_SITE_SETTINGS } from '@/lib/siteSettings';
+
+/** Organization structured data — emitted site-wide for rich results. */
+const ORGANIZATION_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Kamaan Solutions',
+  url: `${SITE_URL}/`,
+  logo: `${SITE_URL}/media/logo.png`,
+  sameAs: [
+    DEFAULT_SITE_SETTINGS.social_instagram_url,
+    DEFAULT_SITE_SETTINGS.social_linkedin_url,
+    DEFAULT_SITE_SETTINGS.social_upwork_url,
+  ].filter(Boolean),
+};
 
 function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/case-study')) return true;
@@ -66,8 +83,16 @@ export function RootLayout() {
 
   return (
     <>
+      <Helmet>
+        <html lang="en" />
+        <meta property="og:site_name" content="Kamaan Solutions" />
+        <meta property="og:locale" content="en_US" />
+        <script type="application/ld+json">{JSON.stringify(ORGANIZATION_SCHEMA)}</script>
+      </Helmet>
       <SiteNav />
-      <Outlet />
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
       <SiteFooter />
     </>
   );

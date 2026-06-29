@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const compression = require('compression');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const OPS_PUBLIC_PATH = '/kamaan_ops';
@@ -25,6 +26,10 @@ const opsTarget = process.env.BILLING_INTERNAL_URL || process.env.OPS_INTERNAL_U
 
 const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
+
+// Gzip/brotli-style compression for all text responses (HTML, JS, CSS, JSON, SVG).
+// Hashed assets are large and highly compressible — this cuts transfer ~70%.
+app.use(compression());
 
 app.get('/healthz', (_req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -88,9 +93,15 @@ app.get('/robots.txt', (_req, res) => {
   sendSeoFile(res, 'robots.txt', 'text/plain; charset=utf-8');
 });
 
-app.get('/sitemap.xml', (_req, res) => {
-  sendSeoFile(res, 'sitemap.xml', 'application/xml; charset=utf-8');
-});
+// Sitemap is generated dynamically from the database by the Kamaan API so it
+// always reflects published case studies, blog posts, and service pages.
+app.use(
+  '/sitemap.xml',
+  createProxyMiddleware({
+    target: kamaanTarget,
+    changeOrigin: true,
+  })
+);
 
 /** Google and browsers probe /favicon.ico — must be an image, not SPA HTML. */
 app.get('/favicon.ico', (_req, res) => {

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { Link } from 'react-router-dom';
 
 /** Catch-all 404. Rendered inside RootLayout, so it keeps the site header + footer. */
@@ -56,10 +56,7 @@ export function NotFoundPage() {
 
   return (
     <main style={wrap}>
-      <Helmet>
-        <title>Page not found · Kamaan</title>
-        <meta name="robots" content="noindex" />
-      </Helmet>
+      <Seo title="Page not found · Kamaan" noindex />
       <div>
         <p style={code}>404</p>
         <h1 style={heading}>This page wandered off.</h1>

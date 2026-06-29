@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
@@ -344,13 +344,11 @@ export function HomePage() {
 
   return (
     <>
-      <Helmet>
-        <title>Kamaan | Your Creative Partner</title>
-        <meta name="description" content={siteSettings.seo_default_description} />
-        {siteSettings.seo_og_image_url ? (
-          <meta property="og:image" content={siteSettings.seo_og_image_url} />
-        ) : null}
-      </Helmet>
+      <Seo
+        title="Kamaan | Your Creative Partner"
+        description={siteSettings.seo_default_description}
+        image={siteSettings.seo_og_image_url || undefined}
+      />
       <div className="sidebar" role="navigation" aria-label="Page sections">
         <button type="button" className="sidebar-dot active" aria-label="Hero section" />
         <button type="button" className="sidebar-dot" aria-label="Expertise section" />

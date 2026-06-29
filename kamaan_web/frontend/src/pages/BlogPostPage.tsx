@@ -1,7 +1,7 @@
 import '@/css/blog.css';
 import '@/css/blog-post.css';
 import { useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch, type BlogPostRow } from '@/lib/api';
@@ -69,10 +69,16 @@ export function BlogPostPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{post ? `${post.meta_title || post.title || 'Blog'} · Kamaan` : 'Blog · Kamaan'}</title>
-        {post ? <meta name="description" content={post.meta_excerpt || post.meta_title || post.title || ''} /> : null}
-      </Helmet>
+      {post ? (
+        <Seo
+          title={`${post.meta_title || post.title || 'Blog'} · Kamaan`}
+          description={post.meta_excerpt || post.meta_title || post.title || ''}
+          image={post.image_url ? resolveMediaUrl(post.image_url) : undefined}
+          type="article"
+        />
+      ) : (
+        <Seo title="Blog · Kamaan" />
+      )}
       <div
         className="blog-read-progress"
         id="blog-read-progress"

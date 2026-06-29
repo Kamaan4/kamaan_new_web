@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect, useMemo, useState } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
@@ -48,9 +48,10 @@ export function WorksPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Our Work · Kamaan</title>
-      </Helmet>
+      <Seo
+        title="Our Work · Kamaan"
+        description="Selected case studies in brand, product, and growth-focused design, development, and marketing for scaling businesses."
+      />
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">
           <header className="works-playground-hero reveal">

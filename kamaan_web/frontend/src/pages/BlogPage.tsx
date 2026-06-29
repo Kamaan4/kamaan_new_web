@@ -1,6 +1,6 @@
 import '@/css/blog.css';
 import { useQuery } from '@tanstack/react-query';
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BlogSearchModal } from '@/components/BlogSearchModal';
@@ -196,9 +196,10 @@ export function BlogPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Blog · Kamaan</title>
-      </Helmet>
+      <Seo
+        title="Blog · Kamaan"
+        description="Insights and trends on design, development, marketing, and management from the Kamaan team."
+      />
       <main className={`blog-main${isPending ? ' blog-main--loading' : ''}`}>
         <div className="blog-hero">
           <div className="blog-hero__intro">

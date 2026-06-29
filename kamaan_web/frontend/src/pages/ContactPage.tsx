@@ -1,4 +1,4 @@
-import { Helmet } from 'react-helmet-async';
+import { Seo } from '@/components/Seo';
 import { FormEvent, useState } from 'react';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -36,10 +36,7 @@ export function ContactPage() {
 
   return (
     <>
-      <Helmet>
-        <title>Contact Kamaan | Start a project</title>
-        <meta name="description" content={settings.seo_default_description} />
-      </Helmet>
+      <Seo title="Contact Kamaan | Start a project" description={settings.seo_default_description} />
       <div className="sidebar">
         <div className="sidebar-dot active" />
         <div className="sidebar-dot" />
