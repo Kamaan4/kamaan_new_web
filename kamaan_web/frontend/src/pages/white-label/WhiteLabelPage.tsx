@@ -12,11 +12,9 @@ import './whiteLabel.css';
 
 /**
  * White-label partner landing page (discreet — linked from the footer, not the main nav).
- * All copy below is PLACEHOLDER to be replaced.
  */
 
-/** TODO: replace with the real WhatsApp business number. */
-const WHATSAPP_URL = 'https://wa.me/971500000000?text=Hi%20Kamaan%2C%20I%27d%20like%20to%20partner%20%28white-label%29.';
+const WHATSAPP_URL = 'https://wa.me/923109622844?text=Hi%20Kamaan%2C%20I%27d%20like%20to%20partner%20%28white-label%29.';
 
 const CAPABILITIES = [
   { key: 'Design', body: 'Brand identity, UI/UX, pitch decks, social and design systems. Senior craft, your logo on it.', items: ['Brand & identity', 'UI/UX', 'Pitch decks', 'Design systems'] },
