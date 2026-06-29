@@ -2,7 +2,7 @@ import type { Express, Request, Response } from 'express';
 import { pool } from './db.js';
 
 /** Canonical public host — must match the frontend SITE_URL and robots.txt. */
-const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://www.kamaansolutions.com').replace(/\/+$/, '');
+const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://kamaansolutions.com').replace(/\/+$/, '');
 
 /** Static marketing routes that always exist. */
 const STATIC_PATHS = ['/', '/works', '/services', '/blog', '/contact', '/booking', '/team'];

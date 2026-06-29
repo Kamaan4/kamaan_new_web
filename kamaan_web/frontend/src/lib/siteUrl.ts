@@ -4,7 +4,7 @@
  * public/robots.txt and public/sitemap.xml. If the canonical host ever changes
  * (e.g. apex vs www), change it here only.
  */
-export const SITE_URL = 'https://www.kamaansolutions.com';
+export const SITE_URL = 'https://kamaansolutions.com';
 
 /** Absolute canonical URL for a router pathname (no trailing slash except root). */
 export function canonicalUrl(pathname: string): string {
