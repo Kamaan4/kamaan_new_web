@@ -73,7 +73,7 @@ function ServicesGalleryTileView({ tile }: { tile: ServicesGalleryTile }) {
     );
   }
 
-  const style: CSSProperties = tile.gradient_css
+  const style: CSSProperties | undefined = tile.gradient_css
     ? { background: tile.gradient_css }
     : undefined;
 

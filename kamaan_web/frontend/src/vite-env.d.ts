@@ -25,7 +25,10 @@ declare global {
       nextBtn: Element | null,
       options?: Record<string, unknown>
     ) => void;
-    KamaanConfessions?: { renderIntoMarquee: (el: HTMLElement) => void };
+    KamaanConfessions?: {
+      renderIntoMarquee: (el: HTMLElement) => void;
+      [key: string]: unknown;
+    };
   }
 }
 

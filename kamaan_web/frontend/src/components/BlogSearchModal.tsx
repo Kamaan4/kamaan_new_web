@@ -85,12 +85,12 @@ export function BlogSearchModal({ open, posts, onClose }: Props) {
           {results.length === 0 ? (
             <li className="blog-search-modal__empty">No articles found.</li>
           ) : (
-            results.map((post) => {
+            results.map((post, i) => {
               const title = String(post.title || 'Blog post').trim() || 'Blog post';
               const coverSrc = resolveMediaUrl(String(post.image_url || ''));
               const href = postPath(String(post.slug || ''));
               return (
-                <li key={String(post.slug || post.id)}>
+                <li key={String(post.slug || i)}>
                   <Link to={href} className="blog-search-modal__result" onClick={onClose}>
                     <span className="blog-search-modal__thumb">
                       {coverSrc ? <img src={coverSrc} alt="" width={56} height={40} loading="lazy" /> : null}

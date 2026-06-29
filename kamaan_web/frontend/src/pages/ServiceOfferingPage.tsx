@@ -107,12 +107,12 @@ export function ServiceOfferingPage() {
               <div className="service-offering-related__grid">
                 {relatedRows.map((row) => (
                   <Link
-                    key={getServiceOfferingPath(row.category, row.slug)}
-                    to={getServiceOfferingPath(row.category, row.slug)}
+                    key={getServiceOfferingPath(row.offering)}
+                    to={getServiceOfferingPath(row.offering)}
                     className="service-offering-related__card"
                   >
                     <span className="service-offering-related__card-title">
-                      {row.title ?? row.slug.replace(/-/g, ' ')}
+                      {row.title ?? row.offering.slug.replace(/-/g, ' ')}
                     </span>
                     {row.summary ? (
                       <span className="service-offering-related__card-summary">{row.summary}</span>

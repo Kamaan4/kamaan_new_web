@@ -22,7 +22,7 @@ export function initServicesPage(): () => void {
   const section = document.querySelector('.services-main');
   if (!section) return () => {};
 
-  const serviceRails = Array.from(document.querySelectorAll('[data-service-rail]'));
+  const serviceRails = Array.from(document.querySelectorAll<HTMLElement>('[data-service-rail]'));
   const serviceSteps = Array.from(document.querySelectorAll('[data-service-step]'));
   const servicePanels = Array.from(document.querySelectorAll('[data-service-panel]'));
   const serviceVisuals = Array.from(document.querySelectorAll('[data-service-visual]'));

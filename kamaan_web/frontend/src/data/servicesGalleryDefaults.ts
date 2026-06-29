@@ -43,8 +43,20 @@ export const DEFAULT_SERVICES_GALLERY_TILES: ServicesGalleryTile[] = SERVICES_GA
     ),
 );
 
+/** Loose input shape (matches the API tile, where most fields are optional). */
+export type ServicesGalleryTileInput = {
+  category?: string;
+  slot?: number;
+  media_type?: string;
+  image_url?: string;
+  thumbnail_url?: string;
+  alt_text?: string;
+  gradient_css?: string;
+  tile_size?: string;
+};
+
 export function normalizeServicesGalleryTiles(
-  tiles: ServicesGalleryTile[] | undefined,
+  tiles: ServicesGalleryTileInput[] | undefined,
 ): ServicesGalleryTile[] {
   const byKey = new Map<string, ServicesGalleryTile>();
   if (Array.isArray(tiles)) {

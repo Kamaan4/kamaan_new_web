@@ -1243,7 +1243,7 @@ export function getRelatedServiceOfferings(
 
   if (links.length) {
     return links
-      .map((link) => {
+      .map((link): ResolvedServiceRelated | null => {
         const resolved = getServiceOffering(link.category, link.slug);
         if (!resolved) return null;
         return {
@@ -1252,7 +1252,7 @@ export function getRelatedServiceOfferings(
           summary: link.summary,
         };
       })
-      .filter((row): row is ResolvedServiceRelated => Boolean(row))
+      .filter((row): row is ResolvedServiceRelated => row !== null)
       .slice(0, limit);
   }
 
