@@ -1,8 +1,10 @@
 import { Seo } from '@/components/Seo';
 import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { submitSiteForm } from '@/lib/submitSiteForm';
+import { trackLead } from '@/lib/analytics';
 
 export function ContactPage() {
   usePurgeSpaScrollOnUnmount();
@@ -25,6 +27,7 @@ export function ContactPage() {
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
       });
+      trackLead('contact');
       form.reset();
       window.alert(settings.contact_success_message);
     } catch (err) {
@@ -91,6 +94,11 @@ export function ContactPage() {
         <p className="contact-extra reveal">
           Prefer to talk?{' '}
           <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a> · {settings.contact_reply_sla}.
+        </p>
+        <p className="contact-extra reveal">
+          Not ready to start yet? Grab our free{' '}
+          <Link to="/resources/website-launch-checklist">Website Launch Checklist</Link> — the
+          25-point check we run before every launch.
         </p>
       </section>
     </>

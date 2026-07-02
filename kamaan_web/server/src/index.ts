@@ -8,6 +8,7 @@ import { installContentRoutes } from './routesContent.js';
 import { installSiteSettingsRoutes } from './routesSiteSettings.js';
 import { installServicesRoutes } from './routesServices.js';
 import { installFormRoutes } from './routesForms.js';
+import { installLeadRoutes } from './routesLeads.js';
 import { installSitemapRoute } from './routesSitemap.js';
 import { runMigrationsOnStartup } from './ensureMigrations.js';
 import { hasAdminBearer } from './auth.js';
@@ -68,6 +69,7 @@ installContentRoutes(app);
 installSiteSettingsRoutes(app);
 installServicesRoutes(app);
 installFormRoutes(app);
+installLeadRoutes(app);
 installSitemapRoute(app);
 
 app.use((_req, res) => {

@@ -5,7 +5,16 @@ import { pool } from './db.js';
 const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://kamaansolutions.com').replace(/\/+$/, '');
 
 /** Static marketing routes that always exist. */
-const STATIC_PATHS = ['/', '/works', '/services', '/blog', '/contact', '/booking', '/team'];
+const STATIC_PATHS = [
+  '/',
+  '/works',
+  '/services',
+  '/blog',
+  '/contact',
+  '/booking',
+  '/team',
+  '/resources/website-launch-checklist',
+];
 
 function xmlEscape(s: string): string {
   return s

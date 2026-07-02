@@ -11,6 +11,7 @@ import { OurWorksGallerySection } from '@/components/OurWorksGallerySection';
 import { SiteCta } from '@/components/SiteCta';
 import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { trackBookCallClick } from '@/lib/analytics';
 
 const ORBIT_CARD_COUNT = 10;
 
@@ -395,6 +396,7 @@ export function HomePage() {
           target="_blank"
           rel="noopener noreferrer"
           className="hero-cta reveal"
+          onClick={() => trackBookCallClick('home_hero')}
         >
           {siteSettings.home_hero_cta_label}
           <span className="icon">📞</span>

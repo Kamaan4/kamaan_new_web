@@ -22,6 +22,7 @@ const LegacyCaseStudyQueryRedirect = lazy(() => named(import('@/pages/LegacyCase
 const LegacyCaseStudySlugRedirect = lazy(() => named(import('@/pages/LegacyCaseStudySlugRedirect'), 'LegacyCaseStudySlugRedirect'));
 const LegacyBlogPostRedirect = lazy(() => named(import('@/pages/LegacyBlogPostRedirect'), 'LegacyBlogPostRedirect'));
 const TeamPage = lazy(() => named(import('@/pages/TeamPage'), 'TeamPage'));
+const ChecklistPage = lazy(() => named(import('@/pages/ChecklistPage'), 'ChecklistPage'));
 const TeamMarketingPage = lazy(() => named(import('@/pages/team-marketing/TeamMarketingPage'), 'TeamMarketingPage'));
 const NotFoundPage = lazy(() => named(import('@/pages/NotFoundPage'), 'NotFoundPage'));
 
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="team/aubi" element={<TeamMarketingPage />} />
           <Route path="team/founder" element={<TeamMarketingPage />} />
           <Route path="booking" element={<BookingPage />} />
+          <Route path="resources/website-launch-checklist" element={<ChecklistPage />} />
           <Route
             path="white-label"
             element={

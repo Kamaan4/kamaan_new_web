@@ -17,6 +17,16 @@ export const adminAuthLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please wait 15 minutes and try again.' },
 });
 
+/** Spam protection for the lead-magnet email capture (POST only). */
+export const leadCaptureLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 8,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: (req: Request) => req.method !== 'POST',
+  message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
+});
+
 /** Spam protection for the public contact / partner forms (POST only). */
 export const contactFormLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,

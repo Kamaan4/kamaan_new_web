@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { submitSiteForm } from '@/lib/submitSiteForm';
+import { trackBookCallClick, trackLead, trackSocialClick } from '@/lib/analytics';
 
 export function DynamicFooter({ className = '' }: { className?: string }) {
   const { data: settings } = useSiteSettings();
@@ -22,6 +23,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
       });
+      trackLead('footer');
       form.reset();
       window.alert(settings.contact_success_message);
     } catch (err) {
@@ -44,6 +46,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             href={settings.social_upwork_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackSocialClick('upwork')}
           >
             <span className="dynamic-footer-card__label">Upwork</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
@@ -55,6 +58,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             href={settings.social_instagram_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackSocialClick('instagram')}
           >
             <span className="dynamic-footer-card__label">Instagram</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
@@ -66,6 +70,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             href={settings.social_linkedin_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackSocialClick('linkedin')}
           >
             <span className="dynamic-footer-card__label">LinkedIn</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">
@@ -77,6 +82,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
             href={settings.booking_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackBookCallClick('footer_card')}
           >
             <span className="dynamic-footer-card__label">Book a meeting</span>
             <span className="dynamic-footer-card__arrow" aria-hidden="true">

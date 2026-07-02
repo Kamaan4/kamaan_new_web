@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Seo } from '@/components/Seo';
 import { BOOKING_URL } from '@/lib/booking';
 import { submitSiteForm } from '@/lib/submitSiteForm';
+import { trackBookCallClick, trackLead, trackWhatsAppClick } from '@/lib/analytics';
 import { WhiteLabelGlobe } from './WhiteLabelGlobe';
 import { ResellDeck } from './ResellDeck';
 import { PromiseWall } from './PromiseWall';
@@ -121,6 +122,7 @@ export function WhiteLabelPage() {
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
       });
+      trackLead('partner');
       form.reset();
       window.alert("Thanks — we'll reply with next steps and an NDA, usually within one business day.");
     } catch (err) {
@@ -150,7 +152,7 @@ export function WhiteLabelPage() {
           </p>
           <div className="wl-cta-row">
             <a href="#apply" className="wl-btn wl-btn-primary">Become a partner</a>
-            <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-secondary">Book a call</a>
+            <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-secondary" onClick={() => trackBookCallClick('white_label_hero')}>Book a call</a>
           </div>
         </div>
         <div className="wl-trust">
@@ -328,10 +330,10 @@ export function WhiteLabelPage() {
               OR
             </p>
             <div className="wl-apply-alt">
-              <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">
+              <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost" onClick={() => trackBookCallClick('white_label_footer')}>
                 Book a call
               </a>
-              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost">
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="wl-btn wl-btn-ghost" onClick={() => trackWhatsAppClick('white_label_footer')}>
                 WhatsApp
               </a>
             </div>

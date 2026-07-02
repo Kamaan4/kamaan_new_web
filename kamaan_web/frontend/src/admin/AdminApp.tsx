@@ -11,6 +11,7 @@ import { TrustedFoundersPage } from './pages/TrustedFoundersPage';
 import { OurWorksGalleryAdminPage } from './pages/OurWorksGalleryAdminPage';
 import { ServicesGalleryAdminPage } from './pages/ServicesGalleryAdminPage';
 import { WorksAdminPage } from './pages/WorksAdminPage';
+import { LeadsAdminPage } from './pages/LeadsAdminPage';
 import './admin.css';
 
 function AdminProtectedRoutes() {
@@ -43,6 +44,7 @@ function AdminProtectedRoutes() {
         <Route path="founders" element={<TrustedFoundersPage />} />
         <Route path="our-works-gallery" element={<OurWorksGalleryAdminPage />} />
         <Route path="team-page" element={<TeamPageAdmin />} />
+        <Route path="leads" element={<LeadsAdminPage />} />
         <Route path="*" element={<Navigate to="works" replace />} />
       </Route>
     </Routes>

@@ -1,14 +1,38 @@
 import '@/css/booking.css';
 import { Seo } from '@/components/Seo';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { trackBookCallClick, trackEvent } from '@/lib/analytics';
 
 export function BookingPage() {
   const { data: settings } = useSiteSettings();
+  const iframeWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     document.body.classList.add('booking-body');
     return () => document.body.classList.remove('booking-body');
+  }, []);
+
+  useEffect(() => {
+    trackEvent('booking_page_view');
+  }, []);
+
+  // The Google calendar iframe is cross-origin, so clicks inside it are
+  // invisible to us. When the window loses focus while the calendar iframe is
+  // the active element, the visitor has clicked into it — the closest signal
+  // to "started booking" we can get from outside.
+  useEffect(() => {
+    let fired = false;
+    const onBlur = () => {
+      if (fired) return;
+      const active = document.activeElement;
+      if (active?.tagName === 'IFRAME' && iframeWrapRef.current?.contains(active)) {
+        fired = true;
+        trackEvent('booking_calendar_interact');
+      }
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
   }, []);
 
   return (
@@ -24,6 +48,7 @@ export function BookingPage() {
         </header>
 
         <div
+          ref={iframeWrapRef}
           style={{
             position: 'relative',
             width: '100%',
@@ -45,7 +70,12 @@ export function BookingPage() {
 
         <p style={{ marginTop: 18, fontSize: 14, opacity: 0.65 }}>
           {settings.booking_fallback_text}{' '}
-          <a href={settings.booking_url} target="_blank" rel="noopener noreferrer">
+          <a
+            href={settings.booking_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackBookCallClick('booking_page_fallback')}
+          >
             Open the booking page in a new tab
           </a>
           .
