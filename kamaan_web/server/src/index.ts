@@ -10,8 +10,11 @@ import { installServicesRoutes } from './routesServices.js';
 import { installFormRoutes } from './routesForms.js';
 import { installSitemapRoute } from './routesSitemap.js';
 import { runMigrationsOnStartup } from './ensureMigrations.js';
+import { hasAdminBearer } from './auth.js';
 const app = express();
-app.set('trust proxy', config.trustProxy);
+// Numeric hop count, not `true`: trust exactly the one proxy in front of us
+// (gateway/Render). `true` trusts anyone and breaks per-visitor rate limiting.
+app.set('trust proxy', config.trustProxy ? 1 : false);
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', config.corsOrigin);
@@ -26,16 +29,23 @@ app.get('/healthz', (_req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/healthz/db', async (_req, res) => {
+// Public response is minimal (ok/db only); admin counts, session-table state,
+// and raw error text are visible only with the ADMIN_API_TOKEN bearer header.
+app.get('/healthz/db', async (req, res) => {
+  const detailed = hasAdminBearer(req);
   try {
     await pool.query('SELECT 1');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    if (!detailed) {
+      res.json({ ok: true, db: true });
+      return;
+    }
     const admin = await pool.query<{ n: string }>(
       `SELECT COUNT(*)::text AS n FROM admin_users WHERE is_active = 1`
     );
     const sess = await pool.query<{ ok: string | null }>(
       `SELECT to_regclass('public.session')::text AS ok`
     );
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.json({
       ok: true,
       db: true,
@@ -43,7 +53,12 @@ app.get('/healthz/db', async (_req, res) => {
       sessionTable: Boolean(sess.rows[0]?.ok),
     });
   } catch (e) {
-    res.status(500).json({ ok: false, db: false, error: String(e) });
+    console.error('[healthz/db]', e);
+    if (detailed) {
+      res.status(500).json({ ok: false, db: false, error: String(e) });
+    } else {
+      res.status(500).json({ ok: false, db: false });
+    }
   }
 });
 

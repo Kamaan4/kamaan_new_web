@@ -2,6 +2,7 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { isEmailConfigured, sendSiteFormEmail } from './sendSiteFormEmail.js';
+import { contactFormLimiter } from './rateLimit.js';
 
 type FormSource = 'contact' | 'footer' | 'partner';
 
@@ -44,7 +45,7 @@ function isValidEmail(email: string): boolean {
 
 export function installFormRoutes(app: Express): void {
   const json = express.json({ limit: '32kb' });
-  app.post('/api/contact-form.php', json, contactFormHandler);
+  app.post('/api/contact-form.php', contactFormLimiter, json, contactFormHandler);
   app.options('/api/contact-form.php', contactFormHandler);
 }
 

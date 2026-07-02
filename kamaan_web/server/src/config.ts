@@ -33,7 +33,8 @@ export const config = {
   databaseUrl: env('DATABASE_URL'),
   sessionSecret: env('SESSION_SECRET', 'dev-only-change-me'),
   adminApiToken: env('ADMIN_API_TOKEN'),
-  corsOrigin: env('CORS_ORIGIN', '*'),
+  /** Same-origin in production (gateway proxies /api), so lock CORS to the public site unless overridden. */
+  corsOrigin: env('CORS_ORIGIN', process.env.NODE_ENV === 'production' ? 'https://kamaansolutions.com' : '*'),
   supabaseUrl: env('SUPABASE_URL'),
   /** Prefer SUPABASE_SECRET_KEY (sb_secret_…). Legacy SUPABASE_SERVICE_ROLE_KEY still accepted. */
   supabaseSecretKey: env('SUPABASE_SECRET_KEY') || env('SUPABASE_SERVICE_ROLE_KEY'),

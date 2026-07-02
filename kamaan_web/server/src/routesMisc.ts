@@ -10,6 +10,7 @@ import { generateGalleryThumbnail } from './galleryThumbnail.js';
 import { detectMime, randomSuffix, writeMediaFile } from './uploads.js';
 import { deleteAdminMedia, uploadAdminMedia } from './supabaseStorage.js';
 import { ensureOurWorksGallerySchema, ensureServicesGallerySchema } from './schemaEnsure.js';
+import { adminAuthLimiter } from './rateLimit.js';
 
 const uploadMem = multer({
   storage: multer.memoryStorage(),
@@ -40,7 +41,7 @@ export function installMiscRoutes(app: Express): void {
   app.all('/api/our-works-gallery.php', uploadMem.any(), ourWorksGalleryHandler);
   app.all('/api/services-gallery.php', uploadMem.any(), servicesGalleryHandler);
   app.all('/api/confessions.php', express.json(), confessionsHandler);
-  app.all('/api/admin-auth.php', express.json({ limit: '1mb' }), adminAuthHandler);
+  app.all('/api/admin-auth.php', adminAuthLimiter, express.json({ limit: '1mb' }), adminAuthHandler);
 }
 
 async function footerThemeHandler(req: Request, res: Response): Promise<void> {
@@ -943,10 +944,8 @@ async function verifyAndMaybeUpgradePassword(
     }
     return ok;
   }
-  if (stored !== password) return false;
-  const newHash = await bcrypt.hash(password, 10);
-  await client.query(`UPDATE admin_users SET password = $1 WHERE id = $2`, [newHash, user.id]);
-  return true;
+  // Only bcrypt hashes are accepted; all stored passwords were migrated off plaintext.
+  return false;
 }
 
 async function adminAuthHandler(req: Request, res: Response): Promise<void> {
@@ -972,8 +971,9 @@ async function adminAuthHandler(req: Request, res: Response): Promise<void> {
       res.status(400).json({ error: 'Username and password are required.' });
       return;
     }
-    const client = await pool.connect();
+    let client: import('pg').PoolClient | undefined;
     try {
+      client = await pool.connect();
       const { rows } = await client.query(
         `SELECT id, username, password FROM admin_users WHERE username = $1 AND is_active = 1 LIMIT 1`,
         [username]
@@ -1001,7 +1001,7 @@ async function adminAuthHandler(req: Request, res: Response): Promise<void> {
       }
       res.status(500).json({ error: hint });
     } finally {
-      client.release();
+      client?.release();
     }
     return;
   }

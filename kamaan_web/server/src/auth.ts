@@ -10,6 +10,17 @@ export function requireAdminSession(req: Request, res: Response): boolean {
   return true;
 }
 
+/** True when the request carries a valid admin bearer token (no response written). */
+export function hasAdminBearer(req: Request): boolean {
+  const token = config.adminApiToken;
+  if (!token || token === 'change-this-to-a-long-random-secret') return false;
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
+  const given = m?.[1] ?? '';
+  const a = Buffer.from(token, 'utf8');
+  const b = Buffer.from(given, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /** Session OR Bearer admin_api_token (matches PHP team-intro / confessions pattern). */
 export function requireAdminSessionOrBearer(req: Request, res: Response): boolean {
   const sid = req.session as { adminUserId?: number } | undefined;

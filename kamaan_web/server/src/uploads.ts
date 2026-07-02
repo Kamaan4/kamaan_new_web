@@ -47,13 +47,3 @@ export async function writeMediaFile(
   await fs.writeFile(fsPath, data);
   return `/media/${subdir}/${filename}`;
 }
-
-export function repoPathFromMediaUrl(mediaUrl: string): string | null {
-  const rel = mediaUrl.startsWith('./media/')
-    ? mediaUrl.slice('./media/'.length)
-    : mediaUrl.startsWith('/media/')
-      ? mediaUrl.slice('/media/'.length)
-      : null;
-  if (rel == null || rel === '') return null;
-  return path.join(config.mediaRoot, ...rel.split('/'));
-}
