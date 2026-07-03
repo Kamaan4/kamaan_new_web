@@ -310,7 +310,6 @@ router.post("/quotes/:id/convert-to-invoice", requireAuth, async (req: Request, 
     const user: any = (req as any).user;
     const id = req.params.id;
     if (!id) return res.status(400).json({ message: "id is required" });
-    const activateClient = Boolean((req.body as any)?.activateClient);
 
     const quote = await prisma.quote.findFirst({
       where: { id, companyId: user.companyId },
@@ -340,34 +339,12 @@ router.post("/quotes/:id/convert-to-invoice", requireAuth, async (req: Request, 
         code: "CLIENT_INACTIVE",
       });
     }
-    if (quote.client.status === "PROSPECT" && !activateClient) {
-      return res.status(400).json({
-        message: "This client is a prospect. Activate the client to turn the quote into an invoice.",
-        code: "CLIENT_NEEDS_ACTIVATION",
-      });
-    }
 
     const companyId = user.companyId as string;
     const issueDate = new Date();
     const dueDate = quote.dueDate ?? new Date(new Date(issueDate).setDate(issueDate.getDate() + 30));
 
     const invoice = await prisma.$transaction(async (tx) => {
-      if (quote.client!.status === "PROSPECT" && activateClient) {
-        await tx.client.update({ where: { id: quote.clientId }, data: { status: "ACTIVE" } });
-        await tx.clientActivityLog.create({
-          data: activityLogData({
-            clientId: quote.clientId,
-            companyId,
-            userId: user.id,
-            userEmail: user.email ?? null,
-            kind: "CLIENT_STATUS_CHANGED",
-            fromStatus: "PROSPECT",
-            toStatus: "ACTIVE",
-            summary: "Status changed (PROSPECT → ACTIVE)",
-          }),
-        });
-      }
-
       const invoiceNumber = await nextDraftInvoiceNumber(companyId, tx);
       const inv = await tx.invoice.create({
         data: {

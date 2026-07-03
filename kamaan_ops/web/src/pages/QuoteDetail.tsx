@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Button,
   Card,
   CardContent,
-  Chip,
   CircularProgress,
   Paper,
   Stack,
@@ -28,13 +27,23 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Tooltip,
 } from '@mui/material';
 import { ArrowBack, Search, Add as AddIcon, Delete, Save, CheckCircle } from '@mui/icons-material';
-import { apiRequest, quotesApi, ApiError } from '../utils/api';
+import { apiRequest, quotesApi } from '../utils/api';
 import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
+import { StatusPill, type StatusPillTone } from '../components/StatusPill';
 
 const STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED'] as const;
 const CURRENCIES = Object.keys(CURRENCY_DETAILS);
+
+const QUOTE_STATUS_STYLE: Record<string, { tone: StatusPillTone; label: string }> = {
+  DRAFT: { tone: 'neutral', label: 'Draft' },
+  SENT: { tone: 'blue', label: 'Sent' },
+  ACCEPTED: { tone: 'green', label: 'Accepted' },
+  DECLINED: { tone: 'red', label: 'Declined' },
+  EXPIRED: { tone: 'neutral', label: 'Expired' },
+};
 
 interface Product {
   id: string;
@@ -52,12 +61,32 @@ interface QuoteLine {
   unitPriceCents: number;
   taxRate: number;
 }
+interface ContactRow {
+  firstName: string;
+  lastName: string;
+  email: string;
+  isPrimaryContact?: boolean;
+}
+interface Client {
+  id: string;
+  displayName: string;
+  status?: 'PROSPECT' | 'ACTIVE' | 'INACTIVE';
+  contacts?: ContactRow[];
+}
 
 export default function QuoteDetail() {
   const { quoteId } = useParams<{ quoteId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const prefillClientId = searchParams.get('clientId');
+  // Route "quotes/new" has no real id yet — the row is created lazily once a client is picked
+  // (see the deferred-creation effect below), the same pattern used for new invoices.
+  const isNew = !quoteId || quoteId === 'new';
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const createdRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [quote, setQuote] = useState<any>(null);
@@ -74,7 +103,11 @@ export default function QuoteDetail() {
   const [shippingCents, setShippingCents] = useState(0);
   const [taxRatePct, setTaxRatePct] = useState(0);
   const [convertOpen, setConvertOpen] = useState(false);
-  const [activateConfirmOpen, setActivateConfirmOpen] = useState(false);
+
+  // Client picker — only relevant before the quote exists (isNew).
+  const [clients, setClients] = useState<Client[]>([]);
+  const [clientId, setClientId] = useState(prefillClientId || '');
+  const [clientSearch, setClientSearch] = useState('');
 
   const hydrate = useCallback((q: any) => {
     setQuote(q);
@@ -99,6 +132,34 @@ export default function QuoteDetail() {
   }, []);
 
   useEffect(() => {
+    if (isNew) {
+      setLoading(false);
+      setQuote(null);
+      setTitle('');
+      setStatus('DRAFT');
+      setCurrency('USD');
+      setDueDate('');
+      setInternalNotes('');
+      setLines([]);
+      setDiscountCents(0);
+      setShippingCents(0);
+      setTaxRatePct(0);
+      setCreating(false);
+      createdRef.current = false;
+      (async () => {
+        try {
+          const [cl, prods] = await Promise.all([
+            apiRequest<Client[]>('/clients'),
+            apiRequest<Product[]>('/products?active=true').catch(() => [] as Product[]),
+          ]);
+          setClients(cl);
+          setProducts(prods);
+        } catch (e: unknown) {
+          setError(e instanceof Error ? e.message : 'Failed to load clients');
+        }
+      })();
+      return;
+    }
     if (!quoteId) return;
     (async () => {
       try {
@@ -115,7 +176,56 @@ export default function QuoteDetail() {
         setLoading(false);
       }
     })();
-  }, [quoteId, hydrate]);
+  }, [quoteId, isNew, hydrate]);
+
+  const buildPayload = useCallback(
+    (overrides: Record<string, unknown> = {}) => ({
+      title: title.trim(),
+      currency,
+      dueDate: dueDate || null,
+      internalNotes: internalNotes || null,
+      discountCents,
+      shippingCents,
+      items: lines.map((l, i) => ({
+        sortOrder: i,
+        description: l.description,
+        quantity: l.quantity,
+        unitPriceCents: l.unitPriceCents,
+        taxRate: taxRatePct,
+      })),
+      ...overrides,
+    }),
+    [title, currency, dueDate, internalNotes, discountCents, shippingCents, lines, taxRatePct]
+  );
+
+  // Defer creating the quote row until a client is picked — collapses what used to be a
+  // separate "pick a client" page into this same screen (line items can be entered first).
+  useEffect(() => {
+    if (!isNew || !clientId || creating || createdRef.current) return;
+    createdRef.current = true;
+    setCreating(true);
+    setError(null);
+    (async () => {
+      try {
+        const created = await quotesApi.create({ clientId, title: title.trim() || undefined });
+        const saved = await quotesApi.update(created.id, buildPayload());
+        navigate(`/app/quotes/${saved.id}`, { replace: true });
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Failed to create quote');
+        createdRef.current = false;
+        setCreating(false);
+      }
+    })();
+  }, [isNew, clientId, creating, title, buildPayload, navigate]);
+
+  const filteredClients = useMemo(() => {
+    const q = clientSearch.trim().toLowerCase();
+    if (!q) return clients;
+    return clients.filter((c) => {
+      const emails = (c.contacts || []).map((x) => x.email).join(' ');
+      return (c.displayName || '').toLowerCase().includes(q) || emails.toLowerCase().includes(q);
+    });
+  }, [clients, clientSearch]);
 
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
@@ -147,25 +257,8 @@ export default function QuoteDetail() {
   };
   const removeLine = (i: number) => setLines((prev) => prev.filter((_, idx) => idx !== i).map((l, idx) => ({ ...l, sortOrder: idx })));
 
-  const buildPayload = (overrides: Record<string, unknown> = {}) => ({
-    title: title.trim(),
-    currency,
-    dueDate: dueDate || null,
-    internalNotes: internalNotes || null,
-    discountCents,
-    shippingCents,
-    items: lines.map((l, i) => ({
-      sortOrder: i,
-      description: l.description,
-      quantity: l.quantity,
-      unitPriceCents: l.unitPriceCents,
-      taxRate: taxRatePct,
-    })),
-    ...overrides,
-  });
-
   const save = async (overrides: Record<string, unknown> = {}) => {
-    if (!quoteId) return;
+    if (!quoteId || isNew) return;
     try {
       setSaving(true);
       setError(null);
@@ -186,30 +279,23 @@ export default function QuoteDetail() {
     await save({ status: next });
   };
 
-  const doConvert = async (activateClient = false) => {
-    if (!quoteId) return;
+  const doConvert = async () => {
+    if (!quoteId || isNew) return;
     try {
       setSaving(true);
       setError(null);
       // Persist latest edits first so the invoice matches what's on screen.
       await quotesApi.update(quoteId, buildPayload());
-      const invoice = await quotesApi.convert(quoteId, activateClient ? { activateClient: true } : undefined);
+      const invoice = await quotesApi.convert(quoteId);
       setConvertOpen(false);
-      setActivateConfirmOpen(false);
       navigate(`/app/invoices/${invoice.id}`);
     } catch (e: unknown) {
-      if (e instanceof ApiError && e.code === 'CLIENT_NEEDS_ACTIVATION') {
-        setConvertOpen(false);
-        setActivateConfirmOpen(true);
-      } else {
-        setError(e instanceof Error ? e.message : 'Failed to convert quote');
-      }
+      setError(e instanceof Error ? e.message : 'Failed to convert quote');
     } finally {
       setSaving(false);
     }
   };
 
-  if (!quoteId) return <Alert severity="warning">Missing quote</Alert>;
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -217,7 +303,7 @@ export default function QuoteDetail() {
       </Box>
     );
   }
-  if (!quote) {
+  if (!isNew && !quote) {
     return (
       <Box>
         <Button startIcon={<ArrowBack />} onClick={() => navigate('/app/quotes')} sx={{ mb: 2 }}>
@@ -229,6 +315,8 @@ export default function QuoteDetail() {
   }
 
   const cur = currency in CURRENCY_DETAILS ? currency : 'USD';
+  const selectedClient = clients.find((c) => c.id === clientId);
+  const statusStyle = QUOTE_STATUS_STYLE[status] ?? QUOTE_STATUS_STYLE.DRAFT;
 
   return (
     <Box sx={{ maxWidth: 920 }}>
@@ -238,13 +326,13 @@ export default function QuoteDetail() {
         </IconButton>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="h5" fontWeight={700} noWrap>
-            {quote.quoteNumber}
+            {quote?.quoteNumber ?? 'New quote'}
           </Typography>
           <Typography variant="body2" color="text.secondary" noWrap>
-            {quote.client?.displayName ?? 'Client'}
+            {quote?.client?.displayName ?? selectedClient?.displayName ?? 'Pick a client to get started'}
           </Typography>
         </Box>
-        <Chip label={status} size="small" />
+        {!isNew && <StatusPill label={statusStyle.label} tone={statusStyle.tone} />}
       </Stack>
 
       {error && (
@@ -276,21 +364,95 @@ export default function QuoteDetail() {
           <CardContent>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField label="Title" fullWidth size="small" value={title} onChange={(e) => setTitle(e.target.value)} />
-              <TextField
-                select
-                label="Status"
-                size="small"
-                value={status}
-                onChange={(e) => changeStatus(e.target.value as (typeof STATUSES)[number])}
-                sx={{ minWidth: 160 }}
-              >
-                {STATUSES.map((s) => (
-                  <MenuItem key={s} value={s}>
-                    {s}
-                  </MenuItem>
-                ))}
-              </TextField>
+              {isNew ? (
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  {clientId ? (
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                      <Typography variant="body2" noWrap>
+                        Client: <strong>{selectedClient?.displayName ?? '…'}</strong>
+                      </Typography>
+                      {!creating && (
+                        <Button size="small" onClick={() => setClientId('')} sx={{ textTransform: 'none' }}>
+                          Change
+                        </Button>
+                      )}
+                    </Stack>
+                  ) : (
+                    <TextField
+                      fullWidth
+                      size="small"
+                      placeholder="Search clients to pick one…"
+                      value={clientSearch}
+                      onChange={(e) => setClientSearch(e.target.value)}
+                      InputProps={{
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <Search fontSize="small" />
+                          </InputAdornment>
+                        ),
+                      }}
+                    />
+                  )}
+                </Box>
+              ) : (
+                <TextField
+                  select
+                  label="Status"
+                  size="small"
+                  value={status}
+                  onChange={(e) => changeStatus(e.target.value as (typeof STATUSES)[number])}
+                  sx={{ minWidth: 160 }}
+                >
+                  {STATUSES.map((s) => (
+                    <MenuItem key={s} value={s}>
+                      {QUOTE_STATUS_STYLE[s]?.label ?? s}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
             </Stack>
+            {isNew && !clientId && clientSearch.trim() !== '' && (
+              <Paper variant="outlined" sx={{ mt: 1.5, maxHeight: 240, overflow: 'auto' }}>
+                <List dense disablePadding>
+                  {filteredClients.length === 0 ? (
+                    <ListItem>
+                      <ListItemText primary="No clients found." />
+                    </ListItem>
+                  ) : (
+                    filteredClients.map((c) => {
+                      const inactive = c.status === 'INACTIVE';
+                      return (
+                        <Tooltip key={c.id} title={inactive ? 'Inactive — reactivate in Clients first.' : ''} placement="left">
+                          <ListItem
+                            disablePadding
+                            onClick={() => {
+                              if (inactive) return;
+                              setClientId(c.id);
+                              setClientSearch('');
+                            }}
+                            sx={{
+                              px: 1.5,
+                              py: 0.75,
+                              cursor: inactive ? 'default' : 'pointer',
+                              opacity: inactive ? 0.55 : 1,
+                              '&:hover': { bgcolor: inactive ? undefined : 'action.hover' },
+                            }}
+                          >
+                            <ListItemText
+                              primary={c.displayName}
+                              secondary={(() => {
+                                const p = c.contacts?.find((x) => x.isPrimaryContact) || c.contacts?.[0];
+                                return p ? [`${p.firstName} ${p.lastName}`.trim(), p.email].filter(Boolean).join(' • ') : undefined;
+                              })()}
+                            />
+                          </ListItem>
+                        </Tooltip>
+                      );
+                    })
+                  )}
+                </List>
+              </Paper>
+            )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>
               <TextField
                 select
@@ -485,15 +647,20 @@ export default function QuoteDetail() {
         </Card>
 
         <Stack direction="row" spacing={2} flexWrap="wrap">
-          <Button variant="contained" startIcon={<Save />} onClick={() => save()} disabled={saving}>
-            Save quote
+          <Button
+            variant="contained"
+            startIcon={<Save />}
+            onClick={() => save()}
+            disabled={saving || isNew || creating}
+          >
+            {isNew ? (creating ? 'Creating…' : 'Pick a client to save') : 'Save quote'}
           </Button>
           <Button
             variant="contained"
             color="primary"
             startIcon={<CheckCircle />}
             onClick={() => setConvertOpen(true)}
-            disabled={saving || converted || lines.length === 0}
+            disabled={saving || isNew || creating || converted || lines.length === 0}
             sx={{ background: 'var(--flow-gradient)', '&:hover': { background: 'var(--flow-gradient-hover)' } }}
           >
             Convert to invoice
@@ -505,31 +672,15 @@ export default function QuoteDetail() {
         <DialogTitle>Convert quote to invoice?</DialogTitle>
         <DialogContent>
           <Typography>
-            This creates a new <strong>draft invoice</strong> for {quote.client?.displayName ?? 'this client'} with the same
+            This creates a new <strong>draft invoice</strong> for {quote?.client?.displayName ?? 'this client'} with the same
             line items and totals. The quote is marked <strong>Accepted</strong>. You can review and finalize the invoice
             afterwards.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConvertOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={() => doConvert(false)} disabled={saving}>
+          <Button variant="contained" onClick={() => doConvert()} disabled={saving}>
             Convert
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={activateConfirmOpen} onClose={() => setActivateConfirmOpen(false)}>
-        <DialogTitle>Activate client?</DialogTitle>
-        <DialogContent>
-          <Typography>
-            {quote.client?.displayName ?? 'This client'} is still a <strong>prospect</strong>. Converting the quote will move
-            them to <strong>Active</strong> so billing can proceed.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setActivateConfirmOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={() => doConvert(true)} disabled={saving}>
-            Activate &amp; convert
           </Button>
         </DialogActions>
       </Dialog>

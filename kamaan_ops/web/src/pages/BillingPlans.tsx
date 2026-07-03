@@ -44,7 +44,8 @@ interface BillingPlan {
   isActive: boolean;
 }
 
-export default function BillingPlans() {
+/** `embedded` renders as a tab panel inside ClientDetail (no back button / page title). */
+export default function BillingPlans({ embedded = false }: { embedded?: boolean } = {}) {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
   const { company } = useAuth();
@@ -171,53 +172,65 @@ export default function BillingPlans() {
     );
   }
 
+  const addPlanButton = (
+    <Button
+      variant="contained"
+      startIcon={<AddIcon />}
+      onClick={() => {
+        setEditingPlan(null);
+        setFormData({
+          type: 'RETAINER',
+          amountCents: '',
+          rateCents: '',
+          startDate: new Date().toISOString().split('T')[0],
+          frequency: 'MONTHLY',
+          scopeText: '',
+          overageRules: '',
+          isActive: true,
+        });
+        setOpenDialog(true);
+      }}
+      sx={
+        embedded
+          ? { textTransform: 'none', fontWeight: 600 }
+          : {
+              borderRadius: 2,
+              px: 3,
+              py: 1.5,
+              background: 'var(--flow-gradient)',
+              '&:hover': {
+                background: 'var(--flow-gradient-hover)',
+                transform: 'translateY(-2px)',
+                boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
+              },
+              transition: 'all 0.3s ease',
+            }
+      }
+    >
+      Add Plan
+    </Button>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
-        <IconButton onClick={() => navigate('/app/clients')}>
-          <ArrowBack />
-        </IconButton>
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="h4" fontWeight={700} gutterBottom>
-            Billing Plans
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Configure how you bill this client
-          </Typography>
+      {embedded ? (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>{addPlanButton}</Box>
+      ) : (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
+          <IconButton onClick={() => navigate('/app/clients')}>
+            <ArrowBack />
+          </IconButton>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="h4" fontWeight={700} gutterBottom>
+              Billing Plans
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Configure how you bill this client
+            </Typography>
+          </Box>
+          {addPlanButton}
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => {
-            setEditingPlan(null);
-            setFormData({
-              type: 'RETAINER',
-              amountCents: '',
-              rateCents: '',
-              startDate: new Date().toISOString().split('T')[0],
-              frequency: 'MONTHLY',
-              scopeText: '',
-              overageRules: '',
-              isActive: true,
-            });
-            setOpenDialog(true);
-          }}
-          sx={{
-            borderRadius: 2,
-            px: 3,
-            py: 1.5,
-            background: 'var(--flow-gradient)',
-            '&:hover': {
-              background: 'var(--flow-gradient-hover)',
-              transform: 'translateY(-2px)',
-              boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
-            },
-            transition: 'all 0.3s ease',
-          }}
-        >
-          Add Plan
-        </Button>
-      </Box>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }} onClose={() => setError(null)}>

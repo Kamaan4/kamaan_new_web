@@ -15,7 +15,6 @@ import {
   List,
   ListItem,
   ListItemText,
-  InputAdornment,
   Chip,
   Dialog,
   DialogTitle,
@@ -28,25 +27,34 @@ import {
   TableHead,
   TableRow,
   Paper,
-  Tooltip,
 } from '@mui/material';
 import {
   ArrowBack,
-  Save,
   PictureAsPdf,
-  Add as AddIcon,
-  Delete,
-  DragIndicator,
-  Search,
   CheckCircle,
   AccountBalance,
   Person,
   Note,
 } from '@mui/icons-material';
-import { apiRequest, ApiError, invoicePdfUrl } from '../utils/api';
+import { apiRequest, invoicePdfUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
-import { fmt, CURRENCY_DETAILS } from '../utils/invoiceCurrency';
+import { fmt } from '../utils/invoiceCurrency';
 import InvoiceDraftCreateOrder from './InvoiceDraftCreateOrder';
+import { StatusPill, type StatusPillTone } from '../components/StatusPill';
+
+const INVOICE_STATUS_LABEL: Record<string, string> = {
+  SENT: 'Unpaid',
+  PAID: 'Paid',
+  OVERDUE: 'Overdue',
+  CANCELLED: 'Cancelled',
+};
+
+const INVOICE_STATUS_TONE: Record<string, StatusPillTone> = {
+  SENT: 'blue',
+  PAID: 'green',
+  OVERDUE: 'red',
+  CANCELLED: 'neutral',
+};
 
 interface Product {
   id: string;
@@ -174,8 +182,6 @@ function AddCustomLineDialog({
   );
 }
 
-const CURRENCIES = Object.keys(CURRENCY_DETAILS);
-
 export default function InvoiceEdit() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -293,33 +299,11 @@ export default function InvoiceEdit() {
       setDiscountCents(0);
       setShippingCents(0);
       setTaxRatePct(0);
+      setCreating(false);
+      createdRef.current = false;
       loadProducts();
       loadClients();
       loadBankAccounts();
-      if (!createdRef.current) {
-        createdRef.current = true;
-        setCreating(true);
-        setError(null);
-        apiRequest<Invoice>('/invoices', { method: 'POST', body: JSON.stringify({}) })
-          .then((data) => {
-            if (data?.id) {
-              const cid = searchParams.get('clientId');
-              navigate(
-                `/app/invoices/${data.id}${cid ? `?clientId=${encodeURIComponent(cid)}` : ''}`,
-                { replace: true }
-              );
-            } else {
-              setError('Invalid response: no invoice id');
-              setCreating(false);
-              createdRef.current = false;
-            }
-          })
-          .catch((e: any) => {
-            setError(e.message || 'Failed to create draft');
-            setCreating(false);
-            createdRef.current = false;
-          });
-      }
       return;
     }
     if (!id || id === 'undefined') {
@@ -341,13 +325,63 @@ export default function InvoiceEdit() {
     loadClients,
     loadBankAccounts,
     navigate,
-    searchParams,
   ]);
 
+  // Prefill the client from ?clientId= (e.g. "New Invoice" from Client Detail) as soon as we
+  // land on the page — this doesn't need the invoice row to exist yet, it's local state.
   useEffect(() => {
-    if (!invoice?.id || invoice?.status !== 'DRAFT' || !prefillClientId || clientId) return;
+    if (!prefillClientId || clientId) return;
+    if (!isNew && invoice?.status !== 'DRAFT') return;
     setClientId(prefillClientId);
-  }, [invoice?.id, invoice?.status, prefillClientId, clientId]);
+  }, [isNew, invoice?.status, prefillClientId, clientId]);
+
+  const buildDraftPayload = useCallback(
+    () => ({
+      clientId: clientId || null,
+      bankAccountId: bankAccountId || null,
+      internalNotes: internalNotes || null,
+      dueDate: dueDate || null,
+      currency,
+      tags: invoiceTags.length ? invoiceTags.join(',') : undefined,
+      discountCents,
+      shippingCents,
+      items: lines.map((l, i) => ({
+        sortOrder: i,
+        description: l.description,
+        quantity: l.quantity,
+        unitPriceCents: l.unitPriceCents,
+        taxRate: taxRatePct,
+      })),
+    }),
+    [clientId, bankAccountId, internalNotes, dueDate, currency, invoiceTags, discountCents, shippingCents, lines, taxRatePct]
+  );
+
+  // Defer creating the invoice row until the user has actually put something on it (a client
+  // or a line item) — otherwise a misclick/back-button on "New Invoice" used to leave an empty
+  // DRAFT row behind with a burned invoice number. Once triggered, we create AND immediately
+  // save whatever's already been entered so nothing the user typed is lost.
+  const hasDraftContent = Boolean(clientId) || lines.length > 0;
+  useEffect(() => {
+    if (!isNew || invoice || creating || createdRef.current || !hasDraftContent) return;
+    createdRef.current = true;
+    setCreating(true);
+    setError(null);
+    (async () => {
+      try {
+        const created = await apiRequest<Invoice>('/invoices', { method: 'POST', body: JSON.stringify({}) });
+        const saved = await apiRequest<Invoice>(`/invoices/${created.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(buildDraftPayload()),
+        });
+        const cid = searchParams.get('clientId');
+        navigate(`/app/invoices/${saved.id}${cid ? `?clientId=${encodeURIComponent(cid)}` : ''}`, { replace: true });
+      } catch (e: any) {
+        setError(e.message || 'Failed to create draft');
+        createdRef.current = false;
+        setCreating(false);
+      }
+    })();
+  }, [isNew, invoice, creating, hasDraftContent, buildDraftPayload, navigate, searchParams]);
 
   const filteredProducts = productSearch
     ? products.filter(
@@ -419,26 +453,9 @@ export default function InvoiceEdit() {
       setSaving(true);
       setError(null);
       setSaveSuccess(false);
-      const payload = {
-        clientId: clientId || null,
-        bankAccountId: bankAccountId || null,
-        internalNotes: internalNotes || null,
-        dueDate: dueDate || null,
-        currency: currency,
-        tags: invoiceTags.length ? invoiceTags.join(',') : undefined,
-        discountCents,
-        shippingCents,
-        items: lines.map((l, i) => ({
-          sortOrder: i,
-          description: l.description,
-          quantity: l.quantity,
-          unitPriceCents: l.unitPriceCents,
-          taxRate: taxRatePct,
-        })),
-      };
       const data = await apiRequest<Invoice>(`/invoices/${invoice.id}`, {
         method: 'PUT',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(buildDraftPayload()),
       });
       setInvoice(data);
       setLines((data.items || []).map((item: any, i: number) => ({
@@ -545,43 +562,13 @@ export default function InvoiceEdit() {
       setSaving(true);
       setError(null);
       // Save draft first so latest changes are included
-      const payload = {
-        clientId: clientId || null,
-        bankAccountId: bankAccountId || null,
-        internalNotes: internalNotes || null,
-        dueDate: dueDate || null,
-        currency: currency,
-        tags: invoiceTags.length ? invoiceTags.join(',') : undefined,
-        discountCents,
-        shippingCents,
-        items: lines.map((l, i) => ({
-          sortOrder: i,
-          description: l.description,
-          quantity: l.quantity,
-          unitPriceCents: l.unitPriceCents,
-          taxRate: taxRatePct,
-        })),
-      };
-      await apiRequest(`/invoices/${invoice.id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      const st =
-        invoice.client?.status ??
-        clients.find((c) => c.id === clientId)?.status;
-      const activateClient = st === 'PROSPECT';
-      await apiRequest(`/invoices/${invoice.id}/finalize`, {
-        method: 'POST',
-        body: JSON.stringify({ activateClient }),
-      });
+      await apiRequest(`/invoices/${invoice.id}`, { method: 'PUT', body: JSON.stringify(buildDraftPayload()) });
+      await apiRequest(`/invoices/${invoice.id}/finalize`, { method: 'POST' });
       setFinalizeOpen(false);
       loadInvoice();
       loadClients();
     } catch (e: any) {
-      if (e instanceof ApiError && e.code === 'CLIENT_NEEDS_ACTIVATION') {
-        setError(
-          'This client is still a prospect. Save the draft, confirm the client is set to Active, then finalize again — or use Generate Invoice after activating the client from Clients.'
-        );
-      } else {
-        setError(e.message || 'Failed to generate invoice');
-      }
+      setError(e.message || 'Failed to generate invoice');
     } finally {
       setSaving(false);
     }
@@ -595,7 +582,10 @@ export default function InvoiceEdit() {
   );
   const estimatedTotalCents = Math.max(0, subtotalCents - discountCents + shippingCents + taxCents);
   const totalCents = estimatedTotalCents;
-  const showDraftCreateOrder = invoice?.status === 'DRAFT' || (isNew && creating && !invoice);
+  // Always show the create/edit screen for a brand-new invoice — the row may not exist on
+  // the server yet (see the deferred-creation effect above), which is fine: the screen works
+  // entirely off local state until the user adds a client or line item.
+  const showDraftCreateOrder = invoice?.status === 'DRAFT' || isNew;
 
   if (loading && !invoice && !isNew) {
     return (
@@ -701,11 +691,12 @@ export default function InvoiceEdit() {
           <ArrowBack />
         </IconButton>
         <Typography variant="h5" fontWeight={700}>
-          {invoice!.status === 'DRAFT' ? `Draft · ${invoice!.invoiceNumber}` : `Invoice ${invoice!.invoiceNumber}`}
+          Invoice {invoice!.invoiceNumber}
         </Typography>
-        {invoice!.status === 'DRAFT' && (
-          <Chip label="Draft" color="default" size="small" />
-        )}
+        <StatusPill
+          label={INVOICE_STATUS_LABEL[invoice!.status] ?? invoice!.status}
+          tone={INVOICE_STATUS_TONE[invoice!.status] ?? 'neutral'}
+        />
       </Stack>
 
       {error && (
@@ -713,459 +704,209 @@ export default function InvoiceEdit() {
           {error}
         </Alert>
       )}
-      {saveSuccess && (
-        <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSaveSuccess(false)}>
-          Draft saved.
-        </Alert>
-      )}
 
-      <Stack spacing={3}>
-        {/* Client & Bank */}
-        <Card>
-          <CardContent>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Person /> Bill to
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Search by client name, contact name, email, or phone
-            </Typography>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="Search clients..."
-              value={clientId ? (clients.find((c) => c.id === clientId)?.displayName ?? '') : clientSearch}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (clientId) {
-                  setClientId('');
-                  setClientSearch(v);
-                } else {
-                  setClientSearch(v);
-                }
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ mb: 1 }}
-            />
-            {clientId && (
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                Selected: {clients.find((c) => c.id === clientId)?.displayName}
-                <Button size="small" sx={{ ml: 1 }} onClick={() => { setClientId(''); setClientSearch(''); }}>
-                  Clear
-                </Button>
-              </Typography>
-            )}
-            {clientSearch.trim() !== '' && !clientId && (
-              <Paper variant="outlined" sx={{ p: 2, mb: 2, maxHeight: 260, overflow: 'auto' }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  {filteredClients.length > 0
-                    ? `${filteredClients.length} client${filteredClients.length === 1 ? '' : 's'} found — click to select`
-                    : 'No matching clients.'}
-                </Typography>
-                {filteredClients.length > 0 ? (
-                  <List dense disablePadding>
-                    {filteredClients.map((client) => {
-                      const inactive = client.status === 'INACTIVE';
-                      return (
-                        <Tooltip
-                          key={client.id}
-                          title={inactive ? 'Inactive — reactivate this client in Clients to assign them to invoices.' : ''}
-                          placement="left"
-                        >
-                          <ListItem
-                            disablePadding
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              if (inactive) return;
-                              setClientId(client.id);
-                              setClientSearch('');
-                              const dc = client.defaultCurrency || company?.currency;
-                              if (dc) setCurrency(dc);
-                            }}
-                            sx={{
-                              py: 0.5,
-                              borderRadius: 1,
-                              cursor: inactive ? 'default' : 'pointer',
-                              opacity: inactive ? 0.55 : 1,
-                              '&:hover': { bgcolor: inactive ? undefined : 'action.hover' },
-                            }}
-                          >
-                            <ListItemText
-                              primary={client.displayName}
-                              secondary={(() => {
-                                const p = client.contacts?.find((x) => x.isPrimaryContact) || client.contacts?.[0];
-                                return [p ? `${p.firstName} ${p.lastName}`.trim() : '', p?.email].filter(Boolean).join(' • ') || undefined;
-                              })()}
-                              primaryTypographyProps={{ fontSize: '0.9rem' }}
-                              secondaryTypographyProps={{ fontSize: '0.75rem' }}
-                            />
-                          </ListItem>
-                        </Tooltip>
-                      );
-                    })}
-                  </List>
-                ) : null}
-              </Paper>
-            )}
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
-              <AccountBalance /> Bank account (for payment details on PDF)
-            </Typography>
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Bank account"
-              value={bankAccountId}
-              onChange={(e) => setBankAccountId(e.target.value)}
-            >
-              <MenuItem value="">— Select bank account —</MenuItem>
-              {bankAccounts.map((b) => (
-                <MenuItem key={b.id} value={b.id}>
-                  {b.bankName ? `${b.bankName} – ${b.name}` : b.name}
-                  {b.isDefault && ' (Default)'}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Currency (billing currency)"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              sx={{ mt: 2 }}
-            >
-              {CURRENCIES.map((c) => (
-                <MenuItem key={c} value={c}>{c}</MenuItem>
-              ))}
-            </TextField>
-            <Box sx={{ mt: 2 }}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Tags (press Enter to add)
-              </Typography>
-              <TextField
-                fullWidth
-                size="small"
-                placeholder="Add tag..."
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const t = tagInput.trim();
-                    if (t && !invoiceTags.includes(t)) {
-                      setInvoiceTags((prev) => [...prev, t]);
-                      setTagInput('');
-                    }
-                  }
-                }}
-              />
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
-                {invoiceTags.map((tag) => (
-                  <Chip
-                    key={tag}
-                    label={tag}
-                    size="small"
-                    onDelete={() => setInvoiceTags((prev) => prev.filter((x) => x !== tag))}
-                  />
-                ))}
-              </Box>
-            </Box>
-            <TextField
-              fullWidth
-              size="small"
-              label="Due date"
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              sx={{ mt: 2 }}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Products / Line items */}
-        <Card>
-          <CardContent>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Line items
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Search and add from your product list, or create a product right here.
-            </Typography>
-            <Stack direction="row" spacing={2} sx={{ mb: 2 }} flexWrap="wrap">
-              <TextField
-                size="small"
-                placeholder="Search products..."
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{ maxWidth: 280 }}
-              />
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<AddIcon />}
-                onClick={() => setShowProductPicker(true)}
-              >
-                Show all products
-              </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<AddIcon />}
-                onClick={() => setShowAddProductDialog(true)}
-                color="primary"
-              >
-                Create product here
-              </Button>
-            </Stack>
-
-            {/* Inline search results - show as you type */}
-            {productSearch.trim() !== '' && (
-              <Paper variant="outlined" sx={{ p: 2, mb: 2, maxHeight: 280, overflow: 'auto' }}>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                  {filteredProducts.length > 0
-                    ? `${filteredProducts.length} product${filteredProducts.length === 1 ? '' : 's'} found — click Add to put on invoice`
-                    : 'No matching products. Add from list or create product here.'}
-                </Typography>
-                {filteredProducts.length > 0 ? (
-                  <List dense disablePadding>
-                    {filteredProducts.map((product) => (
-                      <ListItem
-                        key={product.id}
-                        disablePadding
-                        secondaryAction={
-                          <Button size="small" variant="outlined" onClick={() => { addProductToLines(product); setProductSearch(''); }}>
-                            Add
-                          </Button>
-                        }
-                        sx={{ py: 0.5 }}
-                      >
-                        <ListItemText
-                          primary={product.name}
-                          secondary={`$${fmt(product.rateCents)} • ${product.category}`}
-                          primaryTypographyProps={{ fontSize: '0.9rem' }}
-                          secondaryTypographyProps={{ fontSize: '0.75rem' }}
-                        />
-                      </ListItem>
-                    ))}
-                  </List>
-                ) : null}
-              </Paper>
-            )}
-
-            <TableContainer component={Paper} variant="outlined" sx={{ mt: 2 }}>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell width={40}>#</TableCell>
-                    <TableCell>Description</TableCell>
-                    <TableCell align="right" width={100}>Qty</TableCell>
-                    <TableCell align="right" width={120}>Rate ($)</TableCell>
-                    <TableCell align="right" width={100}>Total</TableCell>
-                    <TableCell width={50}></TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {lines.map((line, index) => (
-                    <TableRow key={index}>
-                      <TableCell>
-                        <Stack direction="row" alignItems="center" spacing={0.5}>
-                          <IconButton size="small" onClick={() => moveLine(index, index - 1)} disabled={index === 0}>
-                            <DragIndicator fontSize="small" />
-                          </IconButton>
-                          {index + 1}
-                        </Stack>
-                      </TableCell>
-                      <TableCell>
-                        <TextField
-                          size="small"
-                          fullWidth
-                          value={line.description}
-                          onChange={(e) => updateLine(index, 'description', e.target.value)}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <TextField
-                          size="small"
-                          type="number"
-                          value={line.quantity}
-                          onChange={(e) => updateLine(index, 'quantity', parseFloat(e.target.value) || 0)}
-                          inputProps={{ min: 0.01, step: 0.01 }}
-                          sx={{ width: 80 }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <TextField
-                          size="small"
-                          type="number"
-                          value={(line.unitPriceCents / 100).toFixed(2)}
-                          onChange={(e) => updateLine(index, 'unitPriceCents', Math.round(parseFloat(e.target.value) * 100) || 0)}
-                          inputProps={{ min: 0, step: 0.01 }}
-                          sx={{ width: 100 }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">${(line.quantity * line.unitPriceCents / 100).toFixed(2)}</TableCell>
-                      <TableCell>
-                        <IconButton size="small" color="error" onClick={() => removeLine(index)}>
-                          <Delete fontSize="small" />
-                        </IconButton>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-            <Stack spacing={0.5} sx={{ mt: 2, maxWidth: 280, ml: 'auto' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" color="text.secondary">Subtotal</Typography>
-                <Typography variant="body2">${(subtotalCents / 100).toFixed(2)}</Typography>
-              </Box>
-              {discountCents > 0 && (
-                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant="body2" color="text.secondary">Discount</Typography>
-                  <Typography variant="body2">−${(discountCents / 100).toFixed(2)}</Typography>
-                </Box>
-              )}
-              {shippingCents > 0 && (
-                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant="body2" color="text.secondary">Shipping</Typography>
-                  <Typography variant="body2">${(shippingCents / 100).toFixed(2)}</Typography>
-                </Box>
-              )}
-              <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" color="text.secondary">Tax{taxRatePct ? ` (${taxRatePct}%)` : ''}</Typography>
-                <Typography variant="body2">${(taxCents / 100).toFixed(2)}</Typography>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', pt: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
-                <Typography variant="body2" fontWeight={700}>Total</Typography>
-                <Typography variant="body2" fontWeight={700}>${(totalCents / 100).toFixed(2)}</Typography>
-              </Box>
-              {(invoice!.amountPaidCents || 0) > 0 && (
-                <>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="body2" color="text.secondary">Paid</Typography>
-                    <Typography variant="body2" color="success.main">−${((invoice!.amountPaidCents || 0) / 100).toFixed(2)}</Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="body2" fontWeight={700}>Balance due</Typography>
-                    <Typography variant="body2" fontWeight={700}>${(balanceCents / 100).toFixed(2)}</Typography>
-                  </Box>
-                </>
-              )}
-            </Stack>
-          </CardContent>
-        </Card>
-
-        {/* Internal notes */}
-        <Card>
-          <CardContent>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Note /> Internal notes (not shown on PDF)
-            </Typography>
-            <TextField
-              fullWidth
-              multiline
-              rows={3}
-              value={internalNotes}
-              onChange={(e) => setInternalNotes(e.target.value)}
-              placeholder="Notes for your team..."
-              size="small"
-            />
-          </CardContent>
-        </Card>
-
-        {/* Payment history */}
-        {(invoice!.payments?.length ?? 0) > 0 && (
+      {/* Finalized invoices are read-only here (line items/client/etc. can no longer change) —
+          two-column skeleton matches the draft editor so both screens feel like one app. */}
+      <Stack direction={{ xs: 'column', lg: 'row' }} spacing={3} alignItems="flex-start">
+        <Box sx={{ flex: 1, minWidth: 0, width: '100%' }}>
           <Card>
             <CardContent>
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <AccountBalance /> Payments
+              <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                Line items
               </Typography>
               <TableContainer component={Paper} variant="outlined">
                 <Table size="small">
                   <TableHead>
                     <TableRow>
-                      <TableCell>Date</TableCell>
-                      <TableCell>Method</TableCell>
-                      <TableCell>Reference</TableCell>
-                      <TableCell align="right">Amount</TableCell>
+                      <TableCell>Description</TableCell>
+                      <TableCell align="right" width={100}>Qty</TableCell>
+                      <TableCell align="right" width={120}>Rate</TableCell>
+                      <TableCell align="right" width={100}>Total</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {(invoice!.payments || []).map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell>{new Date(p.paidAt).toLocaleDateString()}</TableCell>
-                        <TableCell>{PAYMENT_METHODS.find((m) => m.value === p.method)?.label || p.method}</TableCell>
-                        <TableCell>{p.reference || '—'}</TableCell>
-                        <TableCell align="right">${(p.amountCents / 100).toFixed(2)}</TableCell>
+                    {lines.map((line, index) => (
+                      <TableRow key={line.id ?? index}>
+                        <TableCell>{line.description}</TableCell>
+                        <TableCell align="right">{line.quantity}</TableCell>
+                        <TableCell align="right">${(line.unitPriceCents / 100).toFixed(2)}</TableCell>
+                        <TableCell align="right">${((line.quantity * line.unitPriceCents) / 100).toFixed(2)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               </TableContainer>
+              <Stack spacing={0.5} sx={{ mt: 2, maxWidth: 280, ml: 'auto' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" color="text.secondary">Subtotal</Typography>
+                  <Typography variant="body2">${(subtotalCents / 100).toFixed(2)}</Typography>
+                </Box>
+                {discountCents > 0 && (
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">Discount</Typography>
+                    <Typography variant="body2">−${(discountCents / 100).toFixed(2)}</Typography>
+                  </Box>
+                )}
+                {shippingCents > 0 && (
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <Typography variant="body2" color="text.secondary">Shipping</Typography>
+                    <Typography variant="body2">${(shippingCents / 100).toFixed(2)}</Typography>
+                  </Box>
+                )}
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" color="text.secondary">Tax{taxRatePct ? ` (${taxRatePct}%)` : ''}</Typography>
+                  <Typography variant="body2">${(taxCents / 100).toFixed(2)}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', pt: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
+                  <Typography variant="body2" fontWeight={700}>Total</Typography>
+                  <Typography variant="body2" fontWeight={700}>${(totalCents / 100).toFixed(2)}</Typography>
+                </Box>
+                {(invoice!.amountPaidCents || 0) > 0 && (
+                  <>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <Typography variant="body2" color="text.secondary">Paid</Typography>
+                      <Typography variant="body2" color="success.main">−${((invoice!.amountPaidCents || 0) / 100).toFixed(2)}</Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <Typography variant="body2" fontWeight={700}>Balance due</Typography>
+                      <Typography variant="body2" fontWeight={700}>${(balanceCents / 100).toFixed(2)}</Typography>
+                    </Box>
+                  </>
+                )}
+              </Stack>
             </CardContent>
           </Card>
-        )}
 
-        {/* Actions */}
-        <Stack direction="row" spacing={2} flexWrap="wrap">
-          {invoice!.status === 'DRAFT' && (
-            <>
-              <Button variant="contained" startIcon={<Save />} onClick={saveDraft} disabled={saving}>
-                Save draft
-              </Button>
-              <Button variant="outlined" startIcon={<PictureAsPdf />} onClick={openPdf}>
-                Generate PDF
-              </Button>
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<CheckCircle />}
-                onClick={() => setFinalizeOpen(true)}
-                disabled={saving}
-                sx={{ background: 'var(--flow-gradient)', '&:hover': { background: 'var(--flow-gradient-hover)' } }}
-              >
-                Generate Invoice
-              </Button>
-            </>
+          {(invoice!.payments?.length ?? 0) > 0 && (
+            <Card sx={{ mt: 2 }}>
+              <CardContent>
+                <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <AccountBalance /> Payments
+                </Typography>
+                <TableContainer component={Paper} variant="outlined">
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Date</TableCell>
+                        <TableCell>Method</TableCell>
+                        <TableCell>Reference</TableCell>
+                        <TableCell align="right">Amount</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {(invoice!.payments || []).map((p) => (
+                        <TableRow key={p.id}>
+                          <TableCell>{new Date(p.paidAt).toLocaleDateString()}</TableCell>
+                          <TableCell>{PAYMENT_METHODS.find((m) => m.value === p.method)?.label || p.method}</TableCell>
+                          <TableCell>{p.reference || '—'}</TableCell>
+                          <TableCell align="right">${(p.amountCents / 100).toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </CardContent>
+            </Card>
           )}
-          {(invoice!.status === 'SENT' || invoice!.status === 'OVERDUE') && (
-            <>
+
+          <Stack direction="row" spacing={2} flexWrap="wrap" sx={{ mt: 2 }}>
+            {(invoice!.status === 'SENT' || invoice!.status === 'OVERDUE') && (
+              <>
+                <Button variant="outlined" startIcon={<PictureAsPdf />} onClick={openPdf}>
+                  View PDF
+                </Button>
+                <Button variant="contained" color="success" startIcon={<CheckCircle />} onClick={openPaymentDialog}>
+                  Record payment
+                </Button>
+                <Button variant="text" color="error" onClick={() => setCancelOpen(true)}>
+                  Cancel invoice
+                </Button>
+              </>
+            )}
+            {(invoice!.status === 'PAID' || invoice!.status === 'CANCELLED') && (
               <Button variant="outlined" startIcon={<PictureAsPdf />} onClick={openPdf}>
                 View PDF
               </Button>
-              <Button
-                variant="contained"
-                color="success"
-                startIcon={<CheckCircle />}
-                onClick={openPaymentDialog}
-              >
-                Record payment
-              </Button>
-              <Button variant="text" color="error" onClick={() => setCancelOpen(true)}>
-                Cancel invoice
-              </Button>
-            </>
+            )}
+          </Stack>
+        </Box>
+
+        <Box sx={{ width: { xs: '100%', lg: 380 }, flexShrink: 0 }}>
+          <Card>
+            <CardContent>
+              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Person fontSize="small" /> Customer
+              </Typography>
+              <Typography variant="body2" fontWeight={600}>
+                {invoice!.client?.displayName ?? '—'}
+              </Typography>
+              {(() => {
+                const p = invoice!.client?.contacts?.find((c) => c.isPrimaryContact) || invoice!.client?.contacts?.[0];
+                return p ? (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {[`${p.firstName} ${p.lastName}`.trim(), p.email].filter(Boolean).join(' · ')}
+                  </Typography>
+                ) : null;
+              })()}
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mt: 2 }}>
+            <CardContent>
+              <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <AccountBalance fontSize="small" /> Bank account
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {invoice!.bankAccount
+                  ? invoice!.bankAccount.bankName
+                    ? `${invoice!.bankAccount.bankName} – ${invoice!.bankAccount.name}`
+                    : invoice!.bankAccount.name
+                  : '—'}
+              </Typography>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mt: 2 }}>
+            <CardContent>
+              <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                Tags
+              </Typography>
+              {invoiceTags.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">—</Typography>
+              ) : (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {invoiceTags.map((tag) => (
+                    <Chip key={tag} label={tag} size="small" />
+                  ))}
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card sx={{ mt: 2 }}>
+            <CardContent>
+              <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                Due date
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {dueDate ? new Date(dueDate).toLocaleDateString() : '—'}
+              </Typography>
+            </CardContent>
+          </Card>
+
+          {internalNotes && (
+            <Card sx={{ mt: 2 }}>
+              <CardContent>
+                <Typography variant="subtitle1" fontWeight={600} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Note fontSize="small" /> Internal notes
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>
+                  {internalNotes}
+                </Typography>
+              </CardContent>
+            </Card>
           )}
-          {invoice!.status === 'PAID' && (
-            <Button variant="outlined" startIcon={<PictureAsPdf />} onClick={openPdf}>
-              View PDF
-            </Button>
-          )}
-        </Stack>
+        </Box>
       </Stack>
       </Box>
       )}
@@ -1229,12 +970,6 @@ export default function InvoiceEdit() {
           <Typography sx={{ mt: 1 }} color="text.secondary" variant="body2">
             You can mark it as paid once you receive payment.
           </Typography>
-          {(invoice?.client?.status === 'PROSPECT' ||
-            (!invoice?.client && clients.find((c) => c.id === clientId)?.status === 'PROSPECT')) && (
-            <Alert severity="info" sx={{ mt: 2 }}>
-              This client is a <strong>prospect</strong>. Generating the invoice will move them to <strong>Active</strong> so billing can proceed.
-            </Alert>
-          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFinalizeOpen(false)}>Cancel</Button>

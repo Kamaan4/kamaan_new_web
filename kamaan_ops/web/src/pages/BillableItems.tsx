@@ -65,7 +65,8 @@ interface Product {
   isActive: boolean;
 }
 
-export default function BillableItems() {
+/** `embedded` renders as a tab panel inside ClientDetail (no back button / page title). */
+export default function BillableItems({ embedded = false }: { embedded?: boolean } = {}) {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
   const { company } = useAuth();
@@ -234,52 +235,64 @@ export default function BillableItems() {
     );
   }
 
+  const logItemButton = (
+    <Button
+      variant="contained"
+      startIcon={<AddIcon />}
+      onClick={() => {
+        setEditingItem(null);
+        setSelectedProductId('');
+        setFormData({
+          date: new Date().toISOString().split('T')[0],
+          description: '',
+          quantity: '1',
+          rateCents: '',
+          category: 'EXTRA_WORK',
+          billable: true,
+        });
+        setOpenDialog(true);
+      }}
+      sx={
+        embedded
+          ? { textTransform: 'none', fontWeight: 600 }
+          : {
+              borderRadius: 2,
+              px: 3,
+              py: 1.5,
+              background: 'var(--flow-gradient)',
+              '&:hover': {
+                background: 'var(--flow-gradient-hover)',
+                transform: 'translateY(-2px)',
+                boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
+              },
+              transition: 'all 0.3s ease',
+            }
+      }
+    >
+      Log Item
+    </Button>
+  );
+
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
-        <IconButton onClick={() => navigate('/app/clients')}>
-          <ArrowBack />
-        </IconButton>
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="h4" fontWeight={700} gutterBottom>
-            Billable Items
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Track time, work, and expenses for invoicing
-          </Typography>
+      {embedded ? (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>{logItemButton}</Box>
+      ) : (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
+          <IconButton onClick={() => navigate('/app/clients')}>
+            <ArrowBack />
+          </IconButton>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="h4" fontWeight={700} gutterBottom>
+              Billable Items
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Track time, work, and expenses for invoicing
+            </Typography>
+          </Box>
+          {logItemButton}
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => {
-            setEditingItem(null);
-            setSelectedProductId('');
-            setFormData({
-              date: new Date().toISOString().split('T')[0],
-              description: '',
-              quantity: '1',
-              rateCents: '',
-              category: 'EXTRA_WORK',
-              billable: true,
-            });
-            setOpenDialog(true);
-          }}
-          sx={{
-            borderRadius: 2,
-            px: 3,
-            py: 1.5,
-            background: 'var(--flow-gradient)',
-            '&:hover': {
-              background: 'var(--flow-gradient-hover)',
-              transform: 'translateY(-2px)',
-              boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
-            },
-            transition: 'all 0.3s ease',
-          }}
-        >
-          Log Item
-        </Button>
-      </Box>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }} onClose={() => setError(null)}>

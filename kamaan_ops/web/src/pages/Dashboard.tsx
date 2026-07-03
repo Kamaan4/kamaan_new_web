@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
   Typography,
@@ -9,6 +10,12 @@ import {
   Stack,
   LinearProgress,
   Divider,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
 } from "@mui/material";
 import {
   TrendingUp,
@@ -23,6 +30,8 @@ import {
 import { apiRequest } from "../utils/api";
 import { useFlowPage } from "../hooks/useFlowTheme";
 import { flowGradient } from "../theme/flowUpTheme";
+import { StatusPill } from "../components/StatusPill";
+
 interface DashboardActivityRow {
   id: string;
   kind: string;
@@ -73,6 +82,32 @@ interface DashboardData {
       rag: "GREEN" | "AMBER" | "RED" | "GREY";
     }>;
   };
+  overdueInvoices?: Array<{
+    id: string;
+    invoiceNumber: string;
+    clientId: string | null;
+    clientName: string | null;
+    dueDate: string | null;
+    balanceCents: number;
+    daysOverdue: number;
+  }>;
+  aging?: {
+    current: number;
+    d1_30: number;
+    d31_60: number;
+    d61_90: number;
+    d90_plus: number;
+  };
+  quotePipeline?: Record<"draft" | "sent" | "accepted" | "declined" | "expired", { count: number; totalCents: number }>;
+  upcomingRenewals?: Array<{
+    id: string;
+    clientId: string;
+    clientName: string;
+    type: string;
+    frequency: string;
+    amountCents: number;
+    nextDate: string;
+  }>;
 }
 
 function fmtMoney(currency: string, cents: number) {
@@ -437,6 +472,183 @@ function ActivityFeedPanel({
   );
 }
 
+function OverdueInvoicesTable({
+  rows,
+  currency,
+}: {
+  rows: NonNullable<DashboardData["overdueInvoices"]>;
+  currency: string;
+}) {
+  const flowPage = useFlowPage();
+  const navigate = useNavigate();
+
+  if (rows.length === 0) {
+    return (
+      <Typography variant="body2" sx={{ color: flowPage.textMuted, py: 3, textAlign: "center" }}>
+        Nothing overdue — you're all caught up.
+      </Typography>
+    );
+  }
+
+  return (
+    <TableContainer>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell sx={{ fontWeight: 700, color: flowPage.textMuted, fontSize: "0.72rem" }}>Invoice</TableCell>
+            <TableCell sx={{ fontWeight: 700, color: flowPage.textMuted, fontSize: "0.72rem" }}>Client</TableCell>
+            <TableCell align="right" sx={{ fontWeight: 700, color: flowPage.textMuted, fontSize: "0.72rem" }}>
+              Balance
+            </TableCell>
+            <TableCell align="right" sx={{ fontWeight: 700, color: flowPage.textMuted, fontSize: "0.72rem" }}>
+              Overdue by
+            </TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((inv) => (
+            <TableRow key={inv.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(`/app/invoices/${inv.id}`)}>
+              <TableCell sx={{ fontWeight: 600, color: flowPage.text }}>#{inv.invoiceNumber}</TableCell>
+              <TableCell sx={{ color: flowPage.textMuted }}>{inv.clientName ?? "—"}</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: flowPage.text }}>
+                {fmtMoney(currency, inv.balanceCents)}
+              </TableCell>
+              <TableCell align="right">
+                <StatusPill label={`${inv.daysOverdue}d`} tone="red" />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}
+
+function AgingBucketsBar({ aging, currency }: { aging: NonNullable<DashboardData["aging"]>; currency: string }) {
+  const flowPage = useFlowPage();
+  const buckets = [
+    { key: "current", label: "Not yet due", value: aging.current, color: flowPage.accent },
+    { key: "d1_30", label: "1–30 days", value: aging.d1_30, color: "#f59e0b" },
+    { key: "d31_60", label: "31–60 days", value: aging.d31_60, color: "#f97316" },
+    { key: "d61_90", label: "61–90 days", value: aging.d61_90, color: "#ef4444" },
+    { key: "d90_plus", label: "90+ days", value: aging.d90_plus, color: "#b91c1c" },
+  ];
+  const total = buckets.reduce((s, b) => s + b.value, 0);
+
+  if (total === 0) {
+    return (
+      <Typography variant="body2" sx={{ color: flowPage.textMuted, py: 3, textAlign: "center" }}>
+        No outstanding balance right now.
+      </Typography>
+    );
+  }
+
+  return (
+    <Stack spacing={1.5}>
+      <Box sx={{ display: "flex", height: 12, borderRadius: 99, overflow: "hidden", bgcolor: flowPage.panelMuted }}>
+        {buckets
+          .filter((b) => b.value > 0)
+          .map((b) => (
+            <Box key={b.key} sx={{ width: `${(b.value / total) * 100}%`, bgcolor: b.color, minWidth: 4 }} />
+          ))}
+      </Box>
+      <Stack spacing={1}>
+        {buckets.map((b) => (
+          <Stack key={b.key} direction="row" justifyContent="space-between" alignItems="center">
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: b.color }} />
+              <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 600 }}>
+                {b.label}
+              </Typography>
+            </Stack>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text }}>
+              {fmtMoney(currency, b.value)}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </Stack>
+  );
+}
+
+function QuotePipelinePanel({
+  pipeline,
+  currency,
+}: {
+  pipeline: NonNullable<DashboardData["quotePipeline"]>;
+  currency: string;
+}) {
+  const flowPage = useFlowPage();
+  const stages: Array<{ key: keyof typeof pipeline; label: string; tone: "neutral" | "blue" | "green" | "red" }> = [
+    { key: "draft", label: "Draft", tone: "neutral" },
+    { key: "sent", label: "Awaiting response", tone: "blue" },
+    { key: "accepted", label: "Accepted", tone: "green" },
+    { key: "declined", label: "Declined", tone: "red" },
+  ];
+  const openValue = (pipeline.sent?.totalCents || 0) + (pipeline.draft?.totalCents || 0);
+
+  return (
+    <Stack spacing={1.75}>
+      {stages.map((s) => (
+        <Stack key={s.key} direction="row" justifyContent="space-between" alignItems="center">
+          <StatusPill label={s.label} tone={s.tone} />
+          <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text }}>
+            {pipeline[s.key]?.count ?? 0}
+          </Typography>
+        </Stack>
+      ))}
+      <Divider />
+      <Stack direction="row" justifyContent="space-between">
+        <Typography variant="caption" sx={{ color: flowPage.textMuted, fontWeight: 600 }}>
+          Open pipeline value
+        </Typography>
+        <Typography variant="body2" sx={{ fontWeight: 800, color: flowPage.text }}>
+          {fmtMoney(currency, openValue)}
+        </Typography>
+      </Stack>
+    </Stack>
+  );
+}
+
+function UpcomingRenewalsList({
+  rows,
+  currency,
+}: {
+  rows: NonNullable<DashboardData["upcomingRenewals"]>;
+  currency: string;
+}) {
+  const flowPage = useFlowPage();
+
+  if (rows.length === 0) {
+    return (
+      <Typography variant="body2" sx={{ color: flowPage.textMuted, py: 3, textAlign: "center" }}>
+        Nothing renewing in the next 30 days.
+      </Typography>
+    );
+  }
+
+  return (
+    <Stack spacing={1.5}>
+      {rows.map((r) => (
+        <Stack key={r.id} direction="row" justifyContent="space-between" alignItems="center">
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600, color: flowPage.text }} noWrap>
+              {r.clientName}
+            </Typography>
+            <Typography variant="caption" sx={{ color: flowPage.textSoft }}>
+              {r.type.replace("_", " ").toLowerCase()} ·{" "}
+              {new Date(r.nextDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+            </Typography>
+          </Box>
+          <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text, flexShrink: 0 }}>
+            {fmtMoney(currency, r.amountCents)}
+          </Typography>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
 export default function Dashboard() {
   const flowPage = useFlowPage();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -493,6 +705,11 @@ export default function Dashboard() {
     data.amounts.totalBilledCents > 0
       ? `${Math.round((collectedCents / data.amounts.totalBilledCents) * 100)}% collected`
       : "No billing yet";
+
+  const overdueInvoices = data.overdueInvoices || [];
+  const aging = data.aging;
+  const quotePipeline = data.quotePipeline;
+  const upcomingRenewals = data.upcomingRenewals || [];
 
   return (
     <Box sx={{ width: "100%", maxWidth: "100%", minWidth: 0, pb: 3 }}>
@@ -616,6 +833,76 @@ export default function Dashboard() {
           sx={{ bgcolor: "rgba(255,255,255,0.2)", color: "#fff", fontWeight: 700 }}
         />
       </Paper>
+
+      {/* Overdue invoices — the single most actionable item on the board */}
+      <Paper
+        elevation={0}
+        sx={{
+          p: 2.5,
+          mb: 2,
+          borderRadius: 3,
+          bgcolor: flowPage.panel,
+          border: `1px solid ${flowPage.border}`,
+          boxShadow: flowPage.shadow,
+        }}
+      >
+        <Typography variant="h6" sx={{ fontWeight: 800, color: flowPage.text, mb: 0.5 }}>
+          Overdue invoices
+        </Typography>
+        <Typography variant="caption" sx={{ color: flowPage.textMuted, display: "block", mb: 1 }}>
+          Sorted oldest-first — click a row to open the invoice
+        </Typography>
+        <OverdueInvoicesTable rows={overdueInvoices} currency={currency} />
+      </Paper>
+
+      {/* Aging, quote pipeline, upcoming renewals — the rest of "what needs my attention" */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", lg: "repeat(3, 1fr)" },
+          gap: 2,
+          mb: 2,
+        }}
+      >
+        <Paper
+          elevation={0}
+          sx={{ p: 2.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}`, boxShadow: flowPage.shadow }}
+        >
+          <Typography variant="h6" sx={{ fontWeight: 800, color: flowPage.text, mb: 0.5 }}>
+            AR aging
+          </Typography>
+          <Typography variant="caption" sx={{ color: flowPage.textMuted, display: "block", mb: 2 }}>
+            Outstanding balance by how overdue it is
+          </Typography>
+          {aging ? <AgingBucketsBar aging={aging} currency={currency} /> : null}
+        </Paper>
+
+        <Paper
+          elevation={0}
+          sx={{ p: 2.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}`, boxShadow: flowPage.shadow }}
+        >
+          <Typography variant="h6" sx={{ fontWeight: 800, color: flowPage.text, mb: 0.5 }}>
+            Quote pipeline
+          </Typography>
+          <Typography variant="caption" sx={{ color: flowPage.textMuted, display: "block", mb: 2 }}>
+            Estimates in play right now
+          </Typography>
+          {quotePipeline ? <QuotePipelinePanel pipeline={quotePipeline} currency={currency} /> : null}
+        </Paper>
+
+        <Paper
+          elevation={0}
+          sx={{ p: 2.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}`, boxShadow: flowPage.shadow }}
+        >
+          <Typography variant="h6" sx={{ fontWeight: 800, color: flowPage.text, mb: 0.5 }}>
+            Upcoming renewals
+          </Typography>
+          <Typography variant="caption" sx={{ color: flowPage.textMuted, display: "block", mb: 2 }}>
+            Retainers due in the next 30 days (estimated)
+          </Typography>
+          <UpcomingRenewalsList rows={upcomingRenewals} currency={currency} />
+        </Paper>
+      </Box>
 
       {/* Charts row */}
       <Box

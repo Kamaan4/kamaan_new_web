@@ -584,12 +584,6 @@ router.post("/invoices/:id/payments", requireAuth, async (req: Request, res: Res
           code: "CLIENT_INACTIVE",
         });
       }
-      if (invoice.client.status === "PROSPECT") {
-        return res.status(400).json({
-          message: "Activate the client before recording payment on an invoice.",
-          code: "CLIENT_NEEDS_ACTIVATION",
-        });
-      }
     }
 
     const companyId = user.companyId as string;
@@ -765,12 +759,6 @@ router.post("/invoices/:id/add-billable-items", requireAuth, async (req: Request
     const client = billables[0]!.client;
     if (client.status === "INACTIVE") {
       return res.status(400).json({ message: "Cannot bill an inactive client.", code: "CLIENT_INACTIVE" });
-    }
-    if (client.status === "PROSPECT") {
-      return res.status(400).json({
-        message: "Activate the client before adding billable items to an invoice.",
-        code: "CLIENT_PROSPECT",
-      });
     }
 
     const updated = await prisma.$transaction(async (tx) => {

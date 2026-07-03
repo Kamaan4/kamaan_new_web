@@ -491,10 +491,10 @@ export const quotesApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
-  convert: (id: string, body?: { activateClient?: boolean }) =>
+  convert: (id: string) =>
     apiRequest<any>(`/quotes/${id}/convert-to-invoice`, {
       method: 'POST',
-      body: JSON.stringify(body ?? {}),
+      body: JSON.stringify({}),
     }),
 };
 

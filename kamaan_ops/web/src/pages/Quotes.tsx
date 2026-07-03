@@ -4,7 +4,6 @@ import {
   Box,
   Typography,
   Button,
-  Chip,
   Alert,
   CircularProgress,
   TextField,
@@ -23,6 +22,7 @@ import {
 import { Search, Refresh, Add as AddIcon, Edit } from "@mui/icons-material";
 import { quotesApi } from "../utils/api";
 import { formatMoney } from "../utils/invoiceCurrency";
+import { StatusPill, type StatusPillTone } from "../components/StatusPill";
 
 interface QuoteRow {
   id: string;
@@ -36,12 +36,12 @@ interface QuoteRow {
   client: { id: string; displayName: string } | null;
 }
 
-const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-  DRAFT: { bg: "#ede9fe", color: "#5b21b6", label: "Draft" },
-  SENT: { bg: "#e0f2fe", color: "#0369a1", label: "Sent" },
-  ACCEPTED: { bg: "#dcfce7", color: "#166534", label: "Accepted" },
-  DECLINED: { bg: "#fee2e2", color: "#b91c1c", label: "Declined" },
-  EXPIRED: { bg: "#f1f5f9", color: "#475569", label: "Expired" },
+const STATUS_STYLE: Record<string, { tone: StatusPillTone; label: string }> = {
+  DRAFT: { tone: "neutral", label: "Draft" },
+  SENT: { tone: "blue", label: "Sent" },
+  ACCEPTED: { tone: "green", label: "Accepted" },
+  DECLINED: { tone: "red", label: "Declined" },
+  EXPIRED: { tone: "neutral", label: "Expired" },
 };
 
 export default function Quotes() {
@@ -201,11 +201,7 @@ export default function Quotes() {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          label={s.label}
-                          sx={{ fontWeight: 600, fontSize: "0.7rem", height: 24, bgcolor: s.bg, color: s.color }}
-                        />
+                        <StatusPill label={s.label} tone={s.tone} />
                       </TableCell>
                       <TableCell>
                         <Typography variant="body2" color="text.secondary">

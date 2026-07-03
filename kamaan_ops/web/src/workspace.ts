@@ -81,11 +81,9 @@ export function workspaceFromPathname(pathname: string): WorkspaceId {
   ) {
     return "billing";
   }
-  if (pathname.startsWith("/app/clients")) {
-    const s = readStoredWorkspace();
-    if (s === "crm") return "crm";
-    return "task";
-  }
+  // Client Detail (billing plans, billable items, financial snapshot) belongs to
+  // Billing, not whichever workspace happened to be open last.
+  if (pathname.startsWith("/app/clients")) return "billing";
   return "task";
 }
 
