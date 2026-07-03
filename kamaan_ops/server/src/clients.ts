@@ -464,6 +464,7 @@ router.get("/clients/:id/overview", requireAuth, attachPermissions, requirePermi
         status: true,
         issueDate: true,
         currency: true,
+        convertedInvoiceId: true,
       },
     });
 

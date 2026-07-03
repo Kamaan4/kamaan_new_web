@@ -511,7 +511,21 @@ export default function ClientDetail() {
                           sx={{ cursor: 'pointer' }}
                           onClick={() => navigate(`/app/quotes/${q.id}`)}
                         >
-                          <TableCell>{q.quoteNumber}</TableCell>
+                          <TableCell>
+                            {q.quoteNumber}
+                            {q.convertedInvoiceId && (
+                              <Box
+                                component="span"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`/app/invoices/${q.convertedInvoiceId}`);
+                                }}
+                                sx={{ ml: 1, color: 'primary.main', textDecoration: 'underline', cursor: 'pointer', fontSize: '0.75rem' }}
+                              >
+                                view invoice
+                              </Box>
+                            )}
+                          </TableCell>
                           <TableCell>{q.title || '—'}</TableCell>
                           <TableCell align="right">{formatMoney(q.totalCents ?? 0, q.currency || currency)}</TableCell>
                           <TableCell>

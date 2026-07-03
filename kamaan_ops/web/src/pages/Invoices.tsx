@@ -155,6 +155,9 @@ export default function Invoices() {
 
   // Drafts live on the dedicated Drafts page; never show them on the Invoices list.
   const nonDraftInvoices = useMemo(() => invoices.filter((inv) => !isInvoiceDraft(inv)), [invoices]);
+  // Converting a quote (or clicking "New Invoice") creates a draft, which lives on the
+  // dedicated Drafts page — surface a count + link here so that isn't a dead end.
+  const draftCount = invoices.length - nonDraftInvoices.length;
 
   const searched = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -347,21 +350,32 @@ export default function Invoices() {
             Manage and track all invoices
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => navigate("/app/invoices/new")}
-          sx={{
-            textTransform: "none",
-            fontWeight: 600,
-            px: 2.5,
-            bgcolor: "#1e3a5f",
-            boxShadow: "none",
-            "&:hover": { bgcolor: "#152a45", boxShadow: "none" },
-          }}
-        >
-          New Invoice
-        </Button>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          {draftCount > 0 && (
+            <Chip
+              label={`${draftCount} draft${draftCount === 1 ? "" : "s"} awaiting review`}
+              size="small"
+              onClick={() => navigate("/app/drafts")}
+              clickable
+              sx={{ fontWeight: 600, bgcolor: "#ede9fe", color: "#5b21b6" }}
+            />
+          )}
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate("/app/invoices/new")}
+            sx={{
+              textTransform: "none",
+              fontWeight: 600,
+              px: 2.5,
+              bgcolor: "#1e3a5f",
+              boxShadow: "none",
+              "&:hover": { bgcolor: "#152a45", boxShadow: "none" },
+            }}
+          >
+            New Invoice
+          </Button>
+        </Box>
       </Box>
 
       {error && (

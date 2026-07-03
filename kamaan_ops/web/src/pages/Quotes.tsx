@@ -192,7 +192,23 @@ export default function Quotes() {
                         </Typography>
                         <Typography variant="caption" color="text.secondary" noWrap display="block">
                           {row.quoteNumber}
-                          {row.convertedInvoiceId ? " · converted" : ""}
+                          {row.convertedInvoiceId ? (
+                            <>
+                              {" · "}
+                              <Box
+                                component="span"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`/app/invoices/${row.convertedInvoiceId}`);
+                                }}
+                                sx={{ color: "primary.main", textDecoration: "underline", cursor: "pointer" }}
+                              >
+                                converted → view invoice
+                              </Box>
+                            </>
+                          ) : (
+                            ""
+                          )}
                         </Typography>
                       </TableCell>
                       <TableCell>
