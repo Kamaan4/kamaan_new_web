@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Container,
   Paper,
@@ -179,20 +179,6 @@ export default function Login() {
                 />
               </Box>
             )}
-
-            <Typography variant="body2" align="center" color="text.secondary">
-              Don't have an account?{' '}
-              <Link
-                to="/signup"
-                style={{
-                  color: '#2563eb',
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                }}
-              >
-                Sign up
-              </Link>
-            </Typography>
           </Box>
         </Paper>
       </Container>

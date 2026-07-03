@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ColorModeProvider } from "./context/ColorModeContext";
 import BillingThemeProvider from "./components/BillingThemeProvider";
-import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import Clients from "./pages/Clients";
 import BillingPlans from "./pages/BillingPlans";
@@ -77,7 +76,6 @@ function App() {
         <AuthProvider>
           <BrowserRouter basename={routerBasename()}>
           <Routes>
-            <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
             <Route
               path="/app"

@@ -93,11 +93,6 @@ export async function apiRequestForm<T>(endpoint: string, formData: FormData, me
 
 // Auth endpoints
 export const authApi = {
-  signup: (data: { name?: string; email: string; password: string; companyName: string; currency?: string }) =>
-    apiRequest<{ token: string; user: any; company: any }>('/auth/signup', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
   login: (data: { email: string; password: string }) =>
     apiRequest<{ token: string; user: any; company: any }>('/auth/login', {
       method: 'POST',
@@ -107,11 +102,6 @@ export const authApi = {
     apiRequest<{ token: string; user: any; company: any }>('/auth/google/login', {
       method: 'POST',
       body: JSON.stringify({ idToken }),
-    }),
-  googleSignup: (data: { idToken: string; companyName: string; currency?: string; timezone?: string }) =>
-    apiRequest<{ token: string; user: any; company: any }>('/auth/google/signup', {
-      method: 'POST',
-      body: JSON.stringify(data),
     }),
   me: () => apiRequest<{ user: any; company: any }>('/auth/me'),
 };
