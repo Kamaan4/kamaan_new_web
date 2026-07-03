@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { submitSiteForm } from '@/lib/submitSiteForm';
-import { trackLead } from '@/lib/analytics';
+import { newEventId, trackLead } from '@/lib/analytics';
 
 export function ContactPage() {
   usePurgeSpaScrollOnUnmount();
@@ -17,6 +17,7 @@ export function ContactPage() {
     const form = e.currentTarget;
     const fd = new FormData(form);
     setSubmitting(true);
+    const eventId = newEventId();
     try {
       await submitSiteForm({
         source: 'contact',
@@ -26,8 +27,9 @@ export function ContactPage() {
         service: String(fd.get('service') || ''),
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
+        meta_event_id: eventId,
       });
-      trackLead('contact');
+      trackLead('contact', eventId);
       form.reset();
       window.alert(settings.contact_success_message);
     } catch (err) {

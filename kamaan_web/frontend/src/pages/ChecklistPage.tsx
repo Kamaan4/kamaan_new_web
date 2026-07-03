@@ -2,7 +2,7 @@ import '@/css/checklist.css';
 import { FormEvent, useState } from 'react';
 import { Seo } from '@/components/Seo';
 import { apiFetch } from '@/lib/api';
-import { trackEvent, trackLead } from '@/lib/analytics';
+import { newEventId, trackEvent, trackLead } from '@/lib/analytics';
 
 const PDF_PATH = '/downloads/kamaan-website-launch-checklist.pdf';
 
@@ -25,6 +25,7 @@ export function ChecklistPage() {
     if (submitting) return;
     const fd = new FormData(e.currentTarget);
     setSubmitting(true);
+    const eventId = newEventId();
     try {
       await apiFetch<{ ok: boolean }>('/api/leads.php', {
         method: 'POST',
@@ -34,10 +35,11 @@ export function ChecklistPage() {
           email: String(fd.get('email') || ''),
           website: String(fd.get('website') || ''),
           page_path: window.location.pathname,
+          meta_event_id: eventId,
           ...utmParams(),
         }),
       });
-      trackLead('launch_checklist');
+      trackLead('launch_checklist', eventId);
       trackEvent('checklist_download');
       setDone(true);
       // Kick off the download right away — the success box keeps a manual link.

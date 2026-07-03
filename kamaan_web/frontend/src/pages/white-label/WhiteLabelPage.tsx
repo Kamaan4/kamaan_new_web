@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Seo } from '@/components/Seo';
 import { BOOKING_URL } from '@/lib/booking';
 import { submitSiteForm } from '@/lib/submitSiteForm';
-import { trackBookCallClick, trackLead, trackWhatsAppClick } from '@/lib/analytics';
+import { newEventId, trackBookCallClick, trackLead, trackWhatsAppClick } from '@/lib/analytics';
 import { WhiteLabelGlobe } from './WhiteLabelGlobe';
 import { ResellDeck } from './ResellDeck';
 import { PromiseWall } from './PromiseWall';
@@ -112,6 +112,7 @@ export function WhiteLabelPage() {
     const form = e.currentTarget;
     const fd = new FormData(form);
     setSubmitting(true);
+    const eventId = newEventId();
     try {
       await submitSiteForm({
         source: 'partner',
@@ -121,8 +122,9 @@ export function WhiteLabelPage() {
         need: String(fd.get('need') || ''),
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
+        meta_event_id: eventId,
       });
-      trackLead('partner');
+      trackLead('partner', eventId);
       form.reset();
       window.alert("Thanks — we'll reply with next steps and an NDA, usually within one business day.");
     } catch (err) {

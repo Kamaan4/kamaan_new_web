@@ -14,6 +14,8 @@ export type SiteFormPayload = {
   need?: string;
   /** Honeypot — must stay empty. */
   website?: string;
+  /** Shared with the browser Meta Pixel call so the server-side Conversions API event dedupes with it. */
+  meta_event_id?: string;
 };
 
 export async function submitSiteForm(payload: SiteFormPayload): Promise<void> {

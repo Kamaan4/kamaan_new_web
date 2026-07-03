@@ -27,6 +27,15 @@ export const leadCaptureLimiter = rateLimit({
   message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
 });
 
+/** Loose limiter for anonymous ad-tracking click events (book-call, WhatsApp, booking-page). */
+export const metaEventLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: (req: Request) => req.method !== 'POST',
+});
+
 /** Spam protection for the public contact / partner forms (POST only). */
 export const contactFormLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,

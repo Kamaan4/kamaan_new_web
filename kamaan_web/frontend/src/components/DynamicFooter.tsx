@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { submitSiteForm } from '@/lib/submitSiteForm';
-import { trackBookCallClick, trackLead, trackSocialClick } from '@/lib/analytics';
+import { newEventId, trackBookCallClick, trackLead, trackSocialClick } from '@/lib/analytics';
 
 export function DynamicFooter({ className = '' }: { className?: string }) {
   const { data: settings } = useSiteSettings();
@@ -13,6 +13,7 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
     const form = e.currentTarget;
     const fd = new FormData(form);
     setSubmitting(true);
+    const eventId = newEventId();
     try {
       await submitSiteForm({
         source: 'footer',
@@ -22,8 +23,9 @@ export function DynamicFooter({ className = '' }: { className?: string }) {
         subject: String(fd.get('subject') || ''),
         message: String(fd.get('message') || ''),
         website: String(fd.get('website') || ''),
+        meta_event_id: eventId,
       });
-      trackLead('footer');
+      trackLead('footer', eventId);
       form.reset();
       window.alert(settings.contact_success_message);
     } catch (err) {

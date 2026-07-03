@@ -64,6 +64,9 @@ export const config = {
   smtpUser: env('SMTP_USER'),
   smtpPass: env('SMTP_PASS'),
   smtpFrom: env('SMTP_FROM', 'Kamaan Website <noreply@kamaansolutions.com>'),
+  /** Meta Conversions API — server-side event mirror for the browser Pixel (dedup via event_id). */
+  metaPixelId: env('META_PIXEL_ID'),
+  metaCapiAccessToken: env('META_CAPI_ACCESS_TOKEN'),
 };
 
 export function assertDb(): void {

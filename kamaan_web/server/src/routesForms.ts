@@ -3,8 +3,16 @@ import express from 'express';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { isEmailConfigured, sendSiteFormEmail } from './sendSiteFormEmail.js';
 import { contactFormLimiter } from './rateLimit.js';
+import { clientIp, readMetaCookies, sendMetaEvent } from './metaCapi.js';
 
 type FormSource = 'contact' | 'footer' | 'partner';
+
+/** Contact-form sources map to Meta's generic Lead event; the partner form maps to SubmitApplication. */
+const META_EVENT_BY_SOURCE: Record<FormSource, string> = {
+  contact: 'Lead',
+  footer: 'Lead',
+  partner: 'SubmitApplication',
+};
 
 /** Gmail label paths — must match labels in your inbox (filters apply them automatically). */
 const FORM_META: Record<
@@ -135,6 +143,27 @@ async function contactFormHandler(req: Request, res: Response): Promise<void> {
       fields,
       replyTo: email,
     });
+
+    // Server-side mirror of the browser Pixel's Lead/SubmitApplication event — same event_id, so Meta dedupes.
+    const eventId = str(body, 'meta_event_id');
+    if (eventId) {
+      const { fbc, fbp } = readMetaCookies(req);
+      const referer = req.headers.referer?.toString();
+      void sendMetaEvent({
+        eventName: META_EVENT_BY_SOURCE[source],
+        eventId,
+        eventSourceUrl: referer && referer.startsWith('https://kamaansolutions.com') ? referer : 'https://kamaansolutions.com/',
+        user: {
+          email,
+          firstName: name,
+          fbc,
+          fbp,
+          clientIp: clientIp(req),
+          userAgent: req.headers['user-agent']?.toString(),
+        },
+      });
+    }
+
     res.json({ ok: true });
   } catch (e) {
     console.error('[contact-form]', e);

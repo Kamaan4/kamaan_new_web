@@ -5,6 +5,7 @@ import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession } from './auth.js';
 import { leadCaptureLimiter } from './rateLimit.js';
 import { isEmailConfigured, sendSiteFormEmail } from './sendSiteFormEmail.js';
+import { clientIp, readMetaCookies, sendMetaEvent } from './metaCapi.js';
 
 /**
  * Lead-magnet email capture (e.g. the Website Launch Checklist download).
@@ -102,13 +103,15 @@ async function createLead(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  let leadId: number | undefined;
   try {
     await ensureLeadsSchema();
-    await pool.query(
+    const { rows } = await pool.query<{ id: number }>(
       `INSERT INTO site_leads (email, name, source, page_path, utm_source, utm_medium, utm_campaign)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (email, source) DO UPDATE
-         SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE site_leads.name END`,
+         SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE site_leads.name END
+       RETURNING id`,
       [
         email,
         name,
@@ -119,10 +122,31 @@ async function createLead(req: Request, res: Response): Promise<void> {
         str(body, 'utm_campaign', 120),
       ]
     );
+    leadId = rows[0]?.id;
   } catch (e) {
     console.error('[leads:create]', e);
     res.status(500).json({ error: 'Could not save your email. Please try again.' });
     return;
+  }
+
+  // Server-side mirror of the browser Pixel's Lead event — same event_id, so Meta dedupes them.
+  const eventId = str(body, 'meta_event_id', 128);
+  if (eventId) {
+    const { fbc, fbp } = readMetaCookies(req);
+    void sendMetaEvent({
+      eventName: 'Lead',
+      eventId,
+      eventSourceUrl: str(body, 'page_path') ? `https://kamaansolutions.com${str(body, 'page_path')}` : 'https://kamaansolutions.com/',
+      user: {
+        email,
+        firstName: name,
+        externalId: leadId ? String(leadId) : undefined,
+        fbc,
+        fbp,
+        clientIp: clientIp(req),
+        userAgent: req.headers['user-agent']?.toString(),
+      },
+    });
   }
 
   // Heads-up email is best-effort — the lead is already saved.

@@ -1,15 +1,19 @@
 /**
- * GA4 event helpers — thin wrapper over the gtag snippet in index.html.
- * Tracking must never break the site: every call is fire-and-forget and
- * swallows errors (ad blockers commonly remove window.gtag).
+ * Conversion tracking — thin wrapper over the GA4 (gtag) and Meta (fbq)
+ * snippets in index.html. Tracking must never break the site: every call is
+ * fire-and-forget and swallows errors (ad blockers commonly remove these
+ * globals entirely).
  *
- * Event names follow GA4 recommended events where one exists
- * (generate_lead); custom names use snake_case.
+ * Meta events use a shared `event_id` between the browser Pixel call here
+ * and the matching server-side Conversions API call (see
+ * kamaan_web/server/src/metaCapi.ts), so Meta deduplicates the two into one
+ * event instead of double-counting.
  */
 
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
+    fbq?: (...args: unknown[]) => void;
   }
 }
 
@@ -23,19 +27,79 @@ export function trackEvent(name: string, params: EventParams = {}): void {
   }
 }
 
+export function newEventId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+function trackMeta(eventName: string, eventId: string): void {
+  try {
+    window.fbq?.('track', eventName, {}, { eventID: eventId });
+  } catch {
+    /* never let analytics break the page */
+  }
+}
+
+/** Mirrors a click-only event (no form data) to the server so it also reaches Meta's Conversions API. */
+function beaconMetaEvent(eventName: string, eventId: string): void {
+  try {
+    void fetch('/api/meta-events.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_name: eventName,
+        event_id: eventId,
+        event_source_url: window.location.href,
+      }),
+    });
+  } catch {
+    /* never let analytics break the page */
+  }
+}
+
+/** formSource → Meta standard event. Keep in sync with server/src/routesForms.ts and routesLeads.ts. */
+const META_LEAD_EVENT_BY_SOURCE: Record<string, string> = {
+  contact: 'Lead',
+  footer: 'Lead',
+  launch_checklist: 'Lead',
+  partner: 'SubmitApplication',
+};
+
 /** Any "Book a call / meeting" CTA. `location` says which button was clicked. */
 export function trackBookCallClick(location: string): void {
   trackEvent('book_call_click', { link_location: location });
+  const eventId = newEventId();
+  trackMeta('Schedule', eventId);
+  beaconMetaEvent('Schedule', eventId);
 }
 
 /** WhatsApp deep-link clicks. */
 export function trackWhatsAppClick(location: string): void {
   trackEvent('whatsapp_click', { link_location: location });
+  const eventId = newEventId();
+  trackMeta('Contact', eventId);
+  beaconMetaEvent('Contact', eventId);
 }
 
-/** Successful form submission — GA4 recommended lead event. */
-export function trackLead(formSource: string): void {
+/** Visitor engaged with the booking calendar embed — the strongest signal we get from a cross-origin widget. */
+export function trackBookingCalendarInteract(): void {
+  trackEvent('booking_calendar_interact');
+  const eventId = newEventId();
+  trackMeta('CompleteRegistration', eventId);
+  beaconMetaEvent('CompleteRegistration', eventId);
+}
+
+/**
+ * Fires GA4 + the Meta Pixel for a successful form submission. `eventId` must be the
+ * same id already sent to the server in the form payload (see newEventId()) so the
+ * browser Pixel and the server-side Conversions API call dedupe into one event.
+ */
+export function trackLead(formSource: string, eventId: string): void {
   trackEvent('generate_lead', { form_source: formSource });
+  trackMeta(META_LEAD_EVENT_BY_SOURCE[formSource] ?? 'Lead', eventId);
 }
 
 /** Outbound social profile clicks (footer cards). */

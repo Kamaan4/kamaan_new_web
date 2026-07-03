@@ -2,7 +2,7 @@ import '@/css/booking.css';
 import { Seo } from '@/components/Seo';
 import { useEffect, useRef } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
-import { trackBookCallClick, trackEvent } from '@/lib/analytics';
+import { trackBookCallClick, trackBookingCalendarInteract, trackEvent } from '@/lib/analytics';
 
 export function BookingPage() {
   const { data: settings } = useSiteSettings();
@@ -28,7 +28,7 @@ export function BookingPage() {
       const active = document.activeElement;
       if (active?.tagName === 'IFRAME' && iframeWrapRef.current?.contains(active)) {
         fired = true;
-        trackEvent('booking_calendar_interact');
+        trackBookingCalendarInteract();
       }
     };
     window.addEventListener('blur', onBlur);
