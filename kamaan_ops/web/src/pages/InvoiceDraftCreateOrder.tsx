@@ -46,6 +46,7 @@ import {
 import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
 import { useAuth } from '../context/AuthContext';
 import BillableItemsPicker from '../components/BillableItemsPicker';
+import ClientPicker from '../components/ClientPicker';
 
 export interface Product {
   id: string;
@@ -120,6 +121,10 @@ export interface InvoiceDraftCreateOrderProps {
   creating: boolean;
   invoice: Invoice | null;
   error: string | null;
+  /** Shown as a "Try again" action on the error alert when the failure happened while
+   * creating the invoice row (before it exists) — retrying isn't automatic, so this button
+   * is the only way to re-attempt after a failed create. */
+  onRetryCreate?: () => void;
   saveSuccess: boolean;
   onDismissError: () => void;
   onDismissSuccess: () => void;
@@ -133,11 +138,8 @@ export interface InvoiceDraftCreateOrderProps {
   removeLine: (index: number) => void;
   updateLine: (index: number, field: keyof InvoiceLine, value: number | string) => void;
   moveLine: (from: number, to: number) => void;
-  clientSearch: string;
-  setClientSearch: (v: string) => void;
   clientId: string;
   setClientId: (v: string) => void;
-  filteredClients: Client[];
   clients: Client[];
   bankAccounts: BankAccount[];
   bankAccountId: string;
@@ -182,6 +184,7 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
     creating,
     invoice,
     error,
+    onRetryCreate,
     saveSuccess,
     onDismissError,
     onDismissSuccess,
@@ -195,11 +198,8 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
     removeLine,
     updateLine,
     moveLine,
-    clientSearch,
-    setClientSearch,
     clientId,
     setClientId,
-    filteredClients,
     clients,
     bankAccounts,
     bankAccountId,
@@ -267,7 +267,18 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
       )}
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={onDismissError}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2, borderRadius: 2 }}
+          onClose={onDismissError}
+          action={
+            !invoice && onRetryCreate ? (
+              <Button color="inherit" size="small" onClick={onRetryCreate} sx={{ textTransform: 'none' }}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
           {error}
         </Alert>
       )}
@@ -559,7 +570,7 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
           </Stack>
         </Box>
 
-        <Box sx={{ width: { xs: '100%', lg: 380 }, flexShrink: 0 }}>
+        <Box sx={{ width: { xs: '100%', lg: 420 }, flexShrink: 0 }}>
           <Card sx={cardSx}>
             <CardContent sx={{ p: 2.5 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
@@ -589,82 +600,18 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
               <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1.5 }}>
                 Customer
               </Typography>
-              <TextField
-                fullWidth
-                size="small"
+              <ClientPicker
+                clients={clients}
+                selectedClientId={clientId}
                 placeholder="Search or create a customer"
-                value={clientId ? (clients.find((c) => c.id === clientId)?.displayName ?? '') : clientSearch}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (clientId) {
-                    setClientId('');
-                    setClientSearch(v);
-                  } else {
-                    setClientSearch(v);
-                  }
+                onSelect={(id) => {
+                  setClientId(id);
+                  const c = clients.find((x) => x.id === id);
+                  const dc = c?.defaultCurrency || company?.currency;
+                  if (dc) setCurrency(dc);
                 }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search sx={{ color: 'text.secondary' }} />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                onClear={() => setClientId('')}
               />
-              {clientId && (
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                  Selected: {clients.find((c) => c.id === clientId)?.displayName}
-                  <Button size="small" sx={{ ml: 1 }} onClick={() => { setClientId(''); setClientSearch(''); }}>
-                    Clear
-                  </Button>
-                </Typography>
-              )}
-              {clientSearch.trim() !== '' && !clientId && (
-                <Paper variant="outlined" sx={{ p: 1.5, mt: 1, maxHeight: 220, overflow: 'auto', borderRadius: 2 }}>
-                  <List dense disablePadding>
-                    {filteredClients.map((client) => {
-                      const inactive = client.status === 'INACTIVE';
-                      return (
-                        <Tooltip
-                          key={client.id}
-                          title={inactive ? 'Inactive — reactivate this client in Clients to assign them to invoices.' : ''}
-                          placement="left"
-                        >
-                          <ListItem
-                            disablePadding
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              if (inactive) return;
-                              setClientId(client.id);
-                              setClientSearch('');
-                              const dc = client.defaultCurrency || company?.currency;
-                              if (dc) setCurrency(dc);
-                            }}
-                            sx={{
-                              py: 0.5,
-                              borderRadius: 1,
-                              cursor: inactive ? 'default' : 'pointer',
-                              opacity: inactive ? 0.55 : 1,
-                              '&:hover': { bgcolor: inactive ? undefined : 'action.hover' },
-                            }}
-                          >
-                            <ListItemText
-                              primary={client.displayName}
-                              secondary={(() => {
-                                const p = client.contacts?.find((x) => x.isPrimaryContact) || client.contacts?.[0];
-                                return [p ? `${p.firstName} ${p.lastName}`.trim() : '', p?.email].filter(Boolean).join(' • ') || undefined;
-                              })()}
-                              primaryTypographyProps={{ fontSize: '0.9rem' }}
-                              secondaryTypographyProps={{ fontSize: '0.75rem' }}
-                            />
-                          </ListItem>
-                        </Tooltip>
-                      );
-                    })}
-                  </List>
-                </Paper>
-              )}
               <Button size="small" sx={{ mt: 1, textTransform: 'none' }} onClick={() => navigate('/app/clients')}>
                 Create new customer
               </Button>

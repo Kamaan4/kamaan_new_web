@@ -27,12 +27,12 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Tooltip,
 } from '@mui/material';
 import { ArrowBack, Search, Add as AddIcon, Delete, Save, CheckCircle } from '@mui/icons-material';
 import { apiRequest, quotesApi } from '../utils/api';
 import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
 import { StatusPill, type StatusPillTone } from '../components/StatusPill';
+import ClientPicker from '../components/ClientPicker';
 
 const STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED'] as const;
 const CURRENCIES = Object.keys(CURRENCY_DETAILS);
@@ -86,6 +86,7 @@ export default function QuoteDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createAttempt, setCreateAttempt] = useState(0);
   const createdRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -107,7 +108,6 @@ export default function QuoteDetail() {
   // Client picker — only relevant before the quote exists (isNew).
   const [clients, setClients] = useState<Client[]>([]);
   const [clientId, setClientId] = useState(prefillClientId || '');
-  const [clientSearch, setClientSearch] = useState('');
 
   const hydrate = useCallback((q: any) => {
     setQuote(q);
@@ -211,21 +211,21 @@ export default function QuoteDetail() {
         const saved = await quotesApi.update(created.id, buildPayload());
         navigate(`/app/quotes/${saved.id}`, { replace: true });
       } catch (e: unknown) {
+        // Deliberately do NOT reset createdRef here — `creating` is in this effect's own
+        // dependency array, so flipping it back to false would immediately re-fire the same
+        // effect and retry forever on any persistent error. Retrying requires the user to
+        // click "Try again" (bumps createAttempt, which resets the guard below).
         setError(e instanceof Error ? e.message : 'Failed to create quote');
-        createdRef.current = false;
         setCreating(false);
       }
     })();
-  }, [isNew, clientId, creating, title, buildPayload, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, clientId, creating, title, buildPayload, navigate, createAttempt]);
 
-  const filteredClients = useMemo(() => {
-    const q = clientSearch.trim().toLowerCase();
-    if (!q) return clients;
-    return clients.filter((c) => {
-      const emails = (c.contacts || []).map((x) => x.email).join(' ');
-      return (c.displayName || '').toLowerCase().includes(q) || emails.toLowerCase().includes(q);
-    });
-  }, [clients, clientSearch]);
+  const retryQuoteCreate = () => {
+    createdRef.current = false;
+    setCreateAttempt((n) => n + 1);
+  };
 
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
@@ -336,7 +336,18 @@ export default function QuoteDetail() {
       </Stack>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          onClose={() => setError(null)}
+          action={
+            isNew ? (
+              <Button color="inherit" size="small" onClick={retryQuoteCreate} sx={{ textTransform: 'none' }}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
           {error}
         </Alert>
       )}
@@ -366,33 +377,13 @@ export default function QuoteDetail() {
               <TextField label="Title" fullWidth size="small" value={title} onChange={(e) => setTitle(e.target.value)} />
               {isNew ? (
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  {clientId ? (
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                      <Typography variant="body2" noWrap>
-                        Client: <strong>{selectedClient?.displayName ?? '…'}</strong>
-                      </Typography>
-                      {!creating && (
-                        <Button size="small" onClick={() => setClientId('')} sx={{ textTransform: 'none' }}>
-                          Change
-                        </Button>
-                      )}
-                    </Stack>
-                  ) : (
-                    <TextField
-                      fullWidth
-                      size="small"
-                      placeholder="Search clients to pick one…"
-                      value={clientSearch}
-                      onChange={(e) => setClientSearch(e.target.value)}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <Search fontSize="small" />
-                          </InputAdornment>
-                        ),
-                      }}
-                    />
-                  )}
+                  <ClientPicker
+                    clients={clients}
+                    selectedClientId={clientId}
+                    placeholder="Search clients to pick one…"
+                    onSelect={setClientId}
+                    onClear={() => setClientId('')}
+                  />
                 </Box>
               ) : (
                 <TextField
@@ -411,48 +402,6 @@ export default function QuoteDetail() {
                 </TextField>
               )}
             </Stack>
-            {isNew && !clientId && clientSearch.trim() !== '' && (
-              <Paper variant="outlined" sx={{ mt: 1.5, maxHeight: 240, overflow: 'auto' }}>
-                <List dense disablePadding>
-                  {filteredClients.length === 0 ? (
-                    <ListItem>
-                      <ListItemText primary="No clients found." />
-                    </ListItem>
-                  ) : (
-                    filteredClients.map((c) => {
-                      const inactive = c.status === 'INACTIVE';
-                      return (
-                        <Tooltip key={c.id} title={inactive ? 'Inactive — reactivate in Clients first.' : ''} placement="left">
-                          <ListItem
-                            disablePadding
-                            onClick={() => {
-                              if (inactive) return;
-                              setClientId(c.id);
-                              setClientSearch('');
-                            }}
-                            sx={{
-                              px: 1.5,
-                              py: 0.75,
-                              cursor: inactive ? 'default' : 'pointer',
-                              opacity: inactive ? 0.55 : 1,
-                              '&:hover': { bgcolor: inactive ? undefined : 'action.hover' },
-                            }}
-                          >
-                            <ListItemText
-                              primary={c.displayName}
-                              secondary={(() => {
-                                const p = c.contacts?.find((x) => x.isPrimaryContact) || c.contacts?.[0];
-                                return p ? [`${p.firstName} ${p.lastName}`.trim(), p.email].filter(Boolean).join(' • ') : undefined;
-                              })()}
-                            />
-                          </ListItem>
-                        </Tooltip>
-                      );
-                    })
-                  )}
-                </List>
-              </Paper>
-            )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>
               <TextField
                 select

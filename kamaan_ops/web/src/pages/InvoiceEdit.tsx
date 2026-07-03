@@ -200,7 +200,6 @@ export default function InvoiceEdit() {
   const [error, setError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [productSearch, setProductSearch] = useState('');
-  const [clientSearch, setClientSearch] = useState('');
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [showAddProductDialog, setShowAddProductDialog] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -211,6 +210,7 @@ export default function InvoiceEdit() {
   const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createAttempt, setCreateAttempt] = useState(0);
   const createdRef = React.useRef(false);
 
   const [clientId, setClientId] = useState<string>('');
@@ -376,12 +376,21 @@ export default function InvoiceEdit() {
         const cid = searchParams.get('clientId');
         navigate(`/app/invoices/${saved.id}${cid ? `?clientId=${encodeURIComponent(cid)}` : ''}`, { replace: true });
       } catch (e: any) {
+        // Deliberately do NOT reset createdRef here — the effect's own dependency array
+        // includes `creating`, so flipping that back to false would immediately re-fire this
+        // same effect and retry forever on any persistent error. Retrying now requires the
+        // user to click "Try again" (below), which bumps createAttempt and resets the guard.
         setError(e.message || 'Failed to create draft');
-        createdRef.current = false;
         setCreating(false);
       }
     })();
-  }, [isNew, invoice, creating, hasDraftContent, buildDraftPayload, navigate, searchParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, invoice, creating, hasDraftContent, buildDraftPayload, navigate, searchParams, createAttempt]);
+
+  const retryDraftCreate = () => {
+    createdRef.current = false;
+    setCreateAttempt((n) => n + 1);
+  };
 
   const filteredProducts = productSearch
     ? products.filter(
@@ -390,21 +399,6 @@ export default function InvoiceEdit() {
           (p.description || '').toLowerCase().includes(productSearch.toLowerCase())
       )
     : products;
-
-  const contactMatch = (c: Client, q: string) => {
-    const pq = q.toLowerCase();
-    const primary = c.contacts?.find((x) => x.isPrimaryContact) || c.contacts?.[0];
-    const emails = (c.contacts || []).map((x) => x.email).join(' ');
-    const phones = (c.contacts || []).flatMap((x) => [x.phone, x.mobile].filter(Boolean)).join(' ');
-    return (
-      (c.displayName || '').toLowerCase().includes(pq) ||
-      emails.toLowerCase().includes(pq) ||
-      [primary?.firstName, primary?.lastName].filter(Boolean).join(' ').toLowerCase().includes(pq) ||
-      phones.toLowerCase().includes(pq)
-    );
-  };
-
-  const filteredClients = clientSearch.trim() ? clients.filter((c) => contactMatch(c, clientSearch.trim())) : clients;
 
   const addProductToLines = (product: Product) => {
     const newLine: InvoiceLine = {
@@ -629,6 +623,7 @@ export default function InvoiceEdit() {
           creating={creating}
           invoice={invoice}
           error={error}
+          onRetryCreate={retryDraftCreate}
           saveSuccess={saveSuccess}
           onDismissError={() => setError(null)}
           onDismissSuccess={() => setSaveSuccess(false)}
@@ -642,11 +637,8 @@ export default function InvoiceEdit() {
           removeLine={removeLine}
           updateLine={updateLine}
           moveLine={moveLine}
-          clientSearch={clientSearch}
-          setClientSearch={setClientSearch}
           clientId={clientId}
           setClientId={setClientId}
-          filteredClients={filteredClients}
           clients={clients}
           bankAccounts={bankAccounts}
           bankAccountId={bankAccountId}
