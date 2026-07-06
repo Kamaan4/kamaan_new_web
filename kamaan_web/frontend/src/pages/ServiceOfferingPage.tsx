@@ -12,6 +12,7 @@ import {
   getServiceOfferingPath,
   type ServiceOffering,
 } from '@/lib/serviceOfferings';
+import { ServiceStoryPage } from '@/pages/ServiceStoryPage';
 
 async function fetchOffering(category: string, slug: string): Promise<ServiceOffering | null> {
   try {
@@ -70,6 +71,12 @@ export function ServiceOfferingPage() {
   }
 
   const page = getServiceOfferingPageContent(offering);
+
+  // Story-scroll template (new design) — used when the offering has story copy.
+  if (page.story) {
+    return <ServiceStoryPage offering={offering} story={page.story} related={relatedRows} />;
+  }
+
   const eyebrow = offering.title.toUpperCase();
 
   return (

@@ -7565,3 +7565,545 @@ html.case-study-lock body.case-study-page--case-ref {
 
 /* Case study reference layout (cs-ref): see css/case-study.css (React /case-study/:slug) */
 
+
+/* ============================================================================
+   SERVICE STORY TEMPLATE (/services/:category/:slug with story copy)
+   The page reads top-to-bottom like a short story: the problem → why it
+   happens → how we fix it → life after launch → booking CTA.
+   Animations: hero rises on first load; sections use `.story-reveal` + `.is-in`
+   from an IntersectionObserver in ServiceStoryPage (NOT `.reveal`, which is
+   force-disabled on /services routes).
+   ========================================================================== */
+
+.service-story {
+  background: #000;
+  color: #fff;
+  min-height: calc(100dvh - var(--site-nav-height, 64px));
+  overflow-x: hidden;
+}
+
+.service-story__inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px clamp(48px, 9vw, 128px) 48px;
+}
+
+/* —— Shared: scroll reveal —— */
+.story-reveal {
+  opacity: 0;
+  transform: translateY(34px);
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.75s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-delay: var(--d, 0ms);
+}
+
+.story-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* —— Shared: mono section label with a line that draws itself in —— */
+.service-story-label {
+  position: relative;
+  display: inline-block;
+  margin: 0 0 26px;
+  font-family: var(--brand-font-label, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-orange);
+  padding-bottom: 8px;
+}
+
+.service-story-label::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--accent-orange);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) 0.25s;
+}
+
+.service-story-label.is-in::after,
+.is-in .service-story-label::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-story-label::after {
+    transform: scaleX(1);
+    transition: none;
+  }
+}
+
+/* —— 1. Hero (the problem you feel) —— */
+.service-story-hero {
+  min-height: min(66vh, 560px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px 0 40px;
+}
+
+@keyframes story-hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.service-story-hero__load {
+  opacity: 0;
+  animation: story-hero-rise 0.85s cubic-bezier(0.22, 0.61, 0.36, 1) var(--load, 0ms) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-story-hero__load {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+.service-story-eyebrow {
+  display: inline-block;
+  align-self: flex-start;
+  margin: 0 0 22px;
+  padding-bottom: 6px;
+  font-family: var(--brand-font-label, monospace);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-orange);
+  border-bottom: 1px solid var(--accent-orange);
+}
+
+.service-story-headline {
+  margin: 0 0 26px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(38px, 5.6vw, 68px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  max-width: 13em;
+  color: #fff;
+}
+
+.service-story-lede {
+  margin: 0 0 40px;
+  font-size: clamp(15px, 1.5vw, 18px);
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.66);
+  max-width: 52ch;
+}
+
+.service-story-scrollhint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--brand-font-label, monospace);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+@keyframes story-hint-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+.service-story-scrollhint__arrow {
+  display: inline-block;
+  color: var(--accent-orange);
+  animation: story-hint-bob 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-story-scrollhint__arrow {
+    animation: none;
+  }
+}
+
+/* —— Section rhythm —— */
+.service-story-section {
+  padding: 72px 0 0;
+}
+
+/* —— 2. Pain cards ("Sound familiar?") —— */
+.service-story-pains {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.service-story-pain {
+  padding: 26px 24px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.service-story-pain:hover {
+  border-color: rgba(255, 77, 28, 0.45);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.service-story-pain__title {
+  margin: 0 0 12px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.service-story-pain__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* —— 3. The shift (why it happens) —— */
+.service-story-shift__title {
+  margin: 0 0 26px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(26px, 3.4vw, 42px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  max-width: 21em;
+  color: #fff;
+}
+
+.service-story-shift__body p {
+  margin: 0 0 18px;
+  font-size: clamp(15px, 1.5vw, 17px);
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.72);
+  max-width: 62ch;
+}
+
+/* —— 4. Steps (how we fix it) —— */
+.service-story-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.service-story-step {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 22px;
+  padding: 30px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.service-story-step:last-child {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.service-story-step__num {
+  font-family: var(--brand-font-impact, sans-serif);
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--accent-orange);
+  transition: color 0.5s ease 0.35s;
+}
+
+.service-story-step.is-in .service-story-step__num {
+  color: var(--accent-orange);
+  -webkit-text-stroke: 0;
+}
+
+.service-story-step__title {
+  margin: 0 0 10px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.service-story-step__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.66);
+  max-width: 56ch;
+}
+
+/* —— Deliverables chips —— */
+.service-story-deliverables {
+  margin-top: 36px;
+}
+
+.service-story-deliverables__label {
+  margin: 0 0 14px;
+  font-family: var(--brand-font-label, monospace);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.service-story-deliverables__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.service-story-deliverables__list li {
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* —— 5. Life after launch —— */
+.service-story-after__title {
+  margin: 0 0 28px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.service-story-after__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.service-story-after__item {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.service-story-after__item:last-child {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.service-story-after__tick {
+  flex: 0 0 auto;
+  color: var(--accent-orange);
+  font-size: 0.95em;
+}
+
+/* —— 6. Closing CTA —— */
+.service-story-closing {
+  margin-top: 88px;
+  padding: 56px clamp(20px, 4vw, 48px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.03);
+  text-align: center;
+}
+
+.service-story-closing__title {
+  margin: 0 auto 18px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(26px, 3.4vw, 42px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  max-width: 18em;
+  color: #fff;
+}
+
+.service-story-closing__text {
+  margin: 0 auto 32px;
+  font-size: clamp(14px, 1.4vw, 16px);
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.64);
+  max-width: 52ch;
+}
+
+.service-story-closing__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.service-story-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 30px;
+  border-radius: 999px;
+  background: var(--accent-orange);
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  transition:
+    background 0.22s ease,
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.service-story-cta:hover {
+  background: #ff6a42;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 32px rgba(255, 77, 28, 0.35);
+}
+
+.service-story-closing__alt {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease;
+}
+
+.service-story-closing__alt:hover {
+  color: #fff;
+}
+
+/* —— Related services —— */
+.service-story-related {
+  margin-top: 72px;
+  padding-top: 44px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.service-story-related__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.service-story-related__card {
+  display: flex;
+  flex-direction: column;
+  min-height: 140px;
+  padding: 22px 20px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    border-color 0.22s ease,
+    background 0.22s ease;
+}
+
+.service-story-related__card:hover,
+.service-story-related__card:focus-visible {
+  border-color: rgba(255, 77, 28, 0.45);
+  background: rgba(255, 255, 255, 0.06);
+  outline: none;
+}
+
+.service-story-related__card-title {
+  margin: 0 0 10px;
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(19px, 2vw, 24px);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: #fff;
+}
+
+.service-story-related__card-summary {
+  flex: 1;
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.service-story-related__card-cta {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--accent-orange);
+}
+
+/* —— Back link spacing on story pages —— */
+.service-story .service-offering-back {
+  display: inline-block;
+  margin-top: 48px;
+}
+
+/* —— Mobile —— */
+@media (max-width: 900px) {
+  .service-story__inner {
+    padding: 20px 24px 40px;
+  }
+
+  .service-story-hero {
+    min-height: 0;
+    padding: 40px 0 32px;
+  }
+
+  .service-story-section {
+    padding: 56px 0 0;
+  }
+
+  .service-story-pains {
+    grid-template-columns: 1fr;
+  }
+
+  .service-story-step {
+    grid-template-columns: 56px 1fr;
+    gap: 16px;
+    padding: 24px 0;
+  }
+
+  .service-story-closing {
+    margin-top: 64px;
+    padding: 40px 20px;
+  }
+
+  .service-story-related__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .service-story-related__card {
+    min-height: 0;
+  }
+}
