@@ -13,6 +13,8 @@ const STATIC_PATHS = [
   '/contact',
   '/booking',
   '/team',
+  '/team/aubi',
+  '/white-label',
   '/resources/website-launch-checklist',
 ];
 

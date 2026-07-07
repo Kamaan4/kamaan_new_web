@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Seo } from '@/components/Seo';
+import { JsonLd } from '@/components/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd } from '@/lib/structuredData';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import {
   getServiceOfferingPath,
@@ -54,6 +56,21 @@ export function ServiceStoryPage({ offering, story, related }: ServiceStoryPageP
   return (
     <>
       <Seo title={`${offering.title} · Kamaan`} description={offering.summary} />
+      <JsonLd
+        data={[
+          serviceJsonLd({
+            name: offering.title,
+            description: offering.summary,
+            path: getServiceOfferingPath(offering),
+            serviceType: offering.category,
+          }),
+          breadcrumbJsonLd([
+            { name: 'Home', path: '/' },
+            { name: 'Services', path: '/services' },
+            { name: offering.title, path: getServiceOfferingPath(offering) },
+          ]),
+        ]}
+      />
 
       <main className="service-story">
         <div className="service-story__inner">

@@ -8,6 +8,8 @@ import { apiFetch, type BlogPostRow } from '@/lib/api';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { sanitizeBlogHtml } from '@/lib/sanitizeBlogHtml';
 import { formatDate } from '@/lib/blogUtils';
+import { JsonLd } from '@/components/JsonLd';
+import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structuredData';
 
 export function BlogPostPage() {
   const { slug: slugParam } = useParams();
@@ -70,12 +72,31 @@ export function BlogPostPage() {
   return (
     <>
       {post ? (
-        <Seo
-          title={`${post.meta_title || post.title || 'Blog'} · Kamaan`}
-          description={post.meta_excerpt || post.meta_title || post.title || ''}
-          image={post.image_url ? resolveMediaUrl(post.image_url) : undefined}
-          type="article"
-        />
+        <>
+          <Seo
+            title={`${post.meta_title || post.title || 'Blog'} · Kamaan`}
+            description={post.meta_excerpt || post.meta_title || post.title || ''}
+            image={post.image_url ? resolveMediaUrl(post.image_url) : undefined}
+            type="article"
+          />
+          <JsonLd
+            data={[
+              articleJsonLd({
+                title: post.title || post.meta_title || 'Kamaan',
+                description: post.meta_excerpt || post.preview_text || '',
+                image: post.image_url ? resolveMediaUrl(post.image_url) : undefined,
+                path: `/blog/${post.slug || slug}`,
+                datePublished: post.published_at,
+                author: post.author,
+              }),
+              breadcrumbJsonLd([
+                { name: 'Home', path: '/' },
+                { name: 'Blog', path: '/blog' },
+                { name: post.title || 'Article', path: `/blog/${post.slug || slug}` },
+              ]),
+            ]}
+          />
+        </>
       ) : (
         <Seo title="Blog · Kamaan" />
       )}

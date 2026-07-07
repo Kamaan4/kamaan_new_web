@@ -13,6 +13,8 @@ import {
   type ServiceOffering,
 } from '@/lib/serviceOfferings';
 import { ServiceStoryPage } from '@/pages/ServiceStoryPage';
+import { JsonLd } from '@/components/JsonLd';
+import { serviceJsonLd, breadcrumbJsonLd } from '@/lib/structuredData';
 
 async function fetchOffering(category: string, slug: string): Promise<ServiceOffering | null> {
   try {
@@ -82,6 +84,21 @@ export function ServiceOfferingPage() {
   return (
     <>
       <Seo title={`${offering.title} · Kamaan`} description={offering.summary} />
+      <JsonLd
+        data={[
+          serviceJsonLd({
+            name: offering.title,
+            description: offering.summary,
+            path: getServiceOfferingPath(offering),
+            serviceType: offering.category,
+          }),
+          breadcrumbJsonLd([
+            { name: 'Home', path: '/' },
+            { name: 'Services', path: '/services' },
+            { name: offering.title, path: getServiceOfferingPath(offering) },
+          ]),
+        ]}
+      />
 
       <main className="service-offering-page">
         <div className="service-offering-page__viewport">

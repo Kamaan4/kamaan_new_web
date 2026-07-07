@@ -4,9 +4,11 @@ const WORD1 = ['K', 'a', 'm', 'a', 'a', 'n'];
 const WORD2 = ['S', 'o', 'l', 'u', 't', 'i', 'o', 'n', 's'];
 const ALL_LETTERS = [...WORD1, ...WORD2];
 
-const STAGGER_MS = 70;
-const HOLD_MS = 800;
-const EXIT_MS = 650;
+// Tuned so the full intro (letter stagger → hold → slide-out) runs ~1.5s.
+// initialDelay(120) + 15 letters * STAGGER(40) + HOLD(300) + EXIT(480) = 1500ms.
+const STAGGER_MS = 40;
+const HOLD_MS = 300;
+const EXIT_MS = 480;
 
 function hasSeenPreloader() {
   try { return sessionStorage.getItem('kamaan_preloader') === '1'; } catch { return false; }

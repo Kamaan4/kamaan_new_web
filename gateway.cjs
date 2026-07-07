@@ -24,12 +24,236 @@ const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const kamaanTarget = process.env.KAMAAN_INTERNAL_URL || 'http://127.0.0.1:3001';
 const opsTarget = process.env.BILLING_INTERNAL_URL || process.env.OPS_INTERNAL_URL || 'http://127.0.0.1:4001';
 
+// --- Per-page SEO / social meta (rendered at the edge for crawlers) -----------
+// The SPA sets <title>/description/OG tags with JS after load, but social
+// scrapers (LinkedIn, WhatsApp, Facebook, Slack) and first-pass crawlers do NOT
+// run JS — so without this every share shows the bare index.html title and no
+// image. Below we inject the correct title/description/OG image into the HTML
+// before sending it, fetching per-slug values from the Kamaan API for blog
+// posts, case studies, and service pages.
+const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://kamaansolutions.com').replace(/\/+$/, '');
+const DEFAULT_TITLE = 'Kamaan | Your Creative Partner';
+const DEFAULT_DESCRIPTION =
+  'Kamaan is your on-demand creative partner — brand identity, design, web and app development, and paid growth, delivered by one senior team.';
+const DEFAULT_OG_IMAGE = `${SITE_URL}/apple-touch-icon.png`;
+
+const STATIC_META = {
+  '/': { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
+  '/works': {
+    title: 'Our Work · Kamaan',
+    description: 'Selected case studies — the strategy, design, and build behind brands we have partnered with.',
+  },
+  '/services': {
+    title: 'Services · Kamaan',
+    description: 'Brand identity, design, web and app development, paid growth, and ongoing management — under one senior team.',
+  },
+  '/blog': {
+    title: 'Blog · Kamaan',
+    description: 'Playbooks and perspective on brand, design, development, and growth from the Kamaan team.',
+  },
+  '/contact': {
+    title: 'Contact · Kamaan',
+    description: 'Tell us about your project. Kamaan replies fast and gets you a clear next step.',
+  },
+  '/booking': {
+    title: 'Book a Call · Kamaan',
+    description: 'Book a call with Kamaan to scope your brand, website, app, or growth project.',
+  },
+  '/team': {
+    title: 'Team · Kamaan',
+    description: 'Meet the senior designers, developers, and strategists behind Kamaan.',
+  },
+  '/team/aubi': {
+    title: 'Aubi · Kamaan',
+    description: 'The story and work behind Kamaan — from the founder.',
+  },
+  '/white-label': {
+    title: 'White-Label Partnerships · Kamaan',
+    description: 'Resell Kamaan design and development under your own brand. A senior team behind your agency, invisibly.',
+  },
+  '/resources/website-launch-checklist': {
+    title: 'Website Launch Checklist · Kamaan',
+    description: 'The free checklist we run before every website goes live — performance, SEO, analytics, and QA.',
+  },
+};
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Resolve a CMS media path/filename to an absolute URL for social cards. */
+function absMedia(src) {
+  const s = String(src || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (s.startsWith('//')) return `https:${s}`;
+  if (s.startsWith('./media/')) return `${SITE_URL}/media/${s.slice('./media/'.length)}`;
+  if (s.startsWith('/')) return `${SITE_URL}${s}`;
+  if (s.startsWith('media/')) return `${SITE_URL}/${s}`;
+  return `${SITE_URL}/media/${s}`;
+}
+
+/**
+ * GET JSON from the internal Kamaan API with a short timeout.
+ *  - object    → success
+ *  - null      → API answered but said no (4xx/5xx) → the resource genuinely does not exist
+ *  - undefined → API unreachable/timed out → status unknown, callers must not treat as 404
+ */
+async function fetchApiJson(pathAndQuery) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2000);
+  try {
+    const r = await fetch(`${kamaanTarget}${pathAndQuery}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Decide the meta for a route. Returns { status, meta }.
+ * status 404 is returned only for content routes whose slug does not exist
+ * (blog posts, case studies) — this turns "soft 404s" into real ones so Google
+ * stops wasting crawl budget on deleted pages.
+ */
+async function resolveRouteMeta(pathname) {
+  const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+
+  const blog = clean.match(/^\/blog\/([^/]+)$/);
+  if (blog) {
+    const slug = decodeURIComponent(blog[1]);
+    const post = await fetchApiJson(`/api/blog-posts.php?slug=${encodeURIComponent(slug)}`);
+    if (post && (post.title || post.meta_title)) {
+      return {
+        status: 200,
+        meta: {
+          title: `${post.meta_title || post.title} · Kamaan`,
+          description: post.meta_excerpt || post.preview_text || post.meta_title || post.title || DEFAULT_DESCRIPTION,
+          image: absMedia(post.image_url) || DEFAULT_OG_IMAGE,
+          type: 'article',
+        },
+      };
+    }
+    // null → API said this post does not exist (real 404). undefined → API
+    // unreachable, so don't 404 a page that may well be valid; serve defaults.
+    return post === null ? { status: 404, meta: null } : { status: 200, meta: null };
+  }
+
+  const works = clean.match(/^\/works\/([^/]+)$/);
+  if (works) {
+    const slug = decodeURIComponent(works[1]);
+    const cs = await fetchApiJson(`/api/case-study.php?slug=${encodeURIComponent(slug)}`);
+    if (cs && cs.title) {
+      return {
+        status: 200,
+        meta: {
+          title: `${cs.title} · Case Study · Kamaan`,
+          description:
+            cs.tagline || cs.hero_intro || 'A Kamaan case study — the strategy, design, and build behind the work.',
+          type: 'article',
+        },
+      };
+    }
+    return cs === null ? { status: 404, meta: null } : { status: 200, meta: null };
+  }
+
+  const svc = clean.match(/^\/services\/([^/]+)\/([^/]+)$/);
+  if (svc) {
+    const off = await fetchApiJson(
+      `/api/service-offerings.php?category=${encodeURIComponent(decodeURIComponent(svc[1]))}&slug=${encodeURIComponent(decodeURIComponent(svc[2]))}`
+    );
+    if (off && off.title) {
+      return {
+        status: 200,
+        meta: { title: `${off.title} · Kamaan`, description: off.summary || DEFAULT_DESCRIPTION },
+      };
+    }
+    // Service pages also have built-in static fallbacks in the SPA, so never hard-404 here.
+    return { status: 200, meta: null };
+  }
+
+  if (STATIC_META[clean]) return { status: 200, meta: STATIC_META[clean] };
+  return { status: 200, meta: null };
+}
+
+/** Build the <title> + meta tag block for a resolved route. */
+function buildHeadTags(meta, url) {
+  const title = (meta && meta.title) || DEFAULT_TITLE;
+  const description = (meta && meta.description) || DEFAULT_DESCRIPTION;
+  const image = (meta && meta.image) || DEFAULT_OG_IMAGE;
+  const type = (meta && meta.type) || 'website';
+  const twitterCard = image === DEFAULT_OG_IMAGE ? 'summary' : 'summary_large_image';
+  const tags = [
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    `<meta property="og:type" content="${escapeHtml(type)}" />`,
+    `<meta property="og:site_name" content="Kamaan Solutions" />`,
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:url" content="${escapeHtml(url)}" />`,
+    `<meta property="og:image" content="${escapeHtml(image)}" />`,
+    `<meta name="twitter:card" content="${twitterCard}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+  ];
+  return { title, tagsHtml: tags.join('\n    ') };
+}
+
+function injectMeta(html, meta, url) {
+  const { title, tagsHtml } = buildHeadTags(meta, url);
+  let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+  out = out.replace('</head>', `    ${tagsHtml}\n  </head>`);
+  return out;
+}
+
+// index.html is stable for the life of the process (a redeploy restarts it), so
+// read it once and reuse the string for every SPA request.
+let indexHtmlCache;
+function getIndexHtml() {
+  if (indexHtmlCache !== undefined) return indexHtmlCache;
+  try {
+    indexHtmlCache = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+  } catch {
+    indexHtmlCache = null;
+  }
+  return indexHtmlCache;
+}
+
 const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
 
 // Gzip/brotli-style compression for all text responses (HTML, JS, CSS, JSON, SVG).
 // Hashed assets are large and highly compressible — this cuts transfer ~70%.
 app.use(compression());
+
+// Baseline security headers on every response (marketing SPA + proxied ops app).
+// No Content-Security-Policy is set here on purpose: the site intentionally loads
+// GTM, GA4, Clarity, Google Fonts, and three.js, so a strict CSP would break them —
+// that needs a nonce-based policy done carefully later. These headers are the
+// high-value, zero-risk subset.
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
+  // HSTS only over HTTPS (we sit behind Render's TLS-terminating proxy).
+  if (process.env.TRUST_PROXY === '1') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  }
+  next();
+});
 
 app.get('/healthz', (_req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -110,6 +334,10 @@ app.get('/favicon.ico', (_req, res) => {
 
 app.use(
   express.static(distDir, {
+    // Don't let static serve index.html for "/" (or any dir) — that would bypass
+    // the SPA handler below, and with it the per-page SEO/meta injection. The
+    // handler serves index.html for every HTML route instead.
+    index: false,
     setHeaders(res, filePath) {
       // Hashed build assets (Vite emits content-hashed names under /assets) never
       // change for a given name, so let browsers/CDNs cache them forever.
@@ -126,7 +354,7 @@ app.use(
   })
 );
 
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     next();
     return;
@@ -143,10 +371,31 @@ app.use((req, res, next) => {
     res.status(404).type('text/plain').send('Not found');
     return;
   }
+
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(path.join(distDir, 'index.html'), (err) => {
-    if (err) next(err);
-  });
+
+  const html = getIndexHtml();
+  if (html == null) {
+    // Template unreadable — fall back to streaming the file as-is.
+    res.sendFile(path.join(distDir, 'index.html'), (err) => {
+      if (err) next(err);
+    });
+    return;
+  }
+
+  let status = 200;
+  let meta = null;
+  try {
+    const resolved = await resolveRouteMeta(req.path);
+    status = resolved.status;
+    meta = resolved.meta;
+  } catch {
+    /* fall through to default meta */
+  }
+
+  const canonicalPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
+  const url = `${SITE_URL}${canonicalPath}`;
+  res.status(status).type('html').send(injectMeta(html, meta, url));
 });
 
 app.listen(PORT, '0.0.0.0', () => {
