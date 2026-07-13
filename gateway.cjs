@@ -278,6 +278,13 @@ function opsProxy() {
   });
 }
 
+// The CRM lead-intake endpoint is machine-to-machine only (website server →
+// ops over loopback). It must never be reachable through the public gateway,
+// otherwise its loopback trust would apply to proxied internet traffic.
+app.use(`${OPS_PUBLIC_PATH}/api/crm/intake`, (_req, res) => {
+  res.status(404).type('text/plain').send('Not found');
+});
+
 app.use(`${OPS_PUBLIC_PATH}/api`, opsProxy());
 app.use(OPS_PUBLIC_PATH, opsProxy());
 

@@ -67,6 +67,18 @@ export const config = {
   /** Meta Conversions API — server-side event mirror for the browser Pixel (dedup via event_id). */
   metaPixelId: env('META_PIXEL_ID'),
   metaCapiAccessToken: env('META_CAPI_ACCESS_TOKEN'),
+  /**
+   * Ops API base URL for forwarding website leads into the CRM. Same Render
+   * service in production (ops listens on 4001 there; 4000 in the dev stack).
+   */
+  opsInternalUrl: env(
+    'OPS_INTERNAL_URL',
+    process.env.NODE_ENV === 'production' ? 'http://127.0.0.1:4001' : 'http://127.0.0.1:4000',
+  ),
+  /** Shared secret for the ops /crm/intake endpoint. If unset, the loopback call still works in-service. */
+  leadIntakeSecret: env('LEAD_INTAKE_SECRET'),
+  /** Public "book a call" link used in the auto-reply to new leads. Mirrors the site-settings default. */
+  bookingUrl: env('BOOKING_URL', 'https://calendar.app.google/iiEgTzZgiza6uzX38'),
 };
 
 export function assertDb(): void {

@@ -4,8 +4,9 @@ import { pool } from './db.js';
 import { applyJsonCors, handleOptions } from './cors.js';
 import { requireAdminSession } from './auth.js';
 import { leadCaptureLimiter } from './rateLimit.js';
-import { isEmailConfigured, sendSiteFormEmail } from './sendSiteFormEmail.js';
+import { isEmailConfigured, sendSiteFormEmail, sendLeadAutoReply } from './sendSiteFormEmail.js';
 import { clientIp, readMetaCookies, sendMetaEvent } from './metaCapi.js';
+import { forwardLeadToCrm } from './crmIntake.js';
 
 /**
  * Lead-magnet email capture (e.g. the Website Launch Checklist download).
@@ -148,6 +149,23 @@ async function createLead(req: Request, res: Response): Promise<void> {
       },
     });
   }
+
+  // Forward into the CRM (Contact + Sales-board Deal) and auto-reply to the
+  // lead. Both best-effort — the lead is already saved in site_leads above.
+  void forwardLeadToCrm({
+    source,
+    email,
+    name,
+    pagePath: str(body, 'page_path'),
+    utm: {
+      source: str(body, 'utm_source', 120),
+      medium: str(body, 'utm_medium', 120),
+      campaign: str(body, 'utm_campaign', 120),
+    },
+  });
+  void sendLeadAutoReply({ to: email, name }).catch((e) =>
+    console.error('[leads:auto-reply]', e instanceof Error ? e.message : e),
+  );
 
   // Heads-up email is best-effort — the lead is already saved.
   if (isEmailConfigured()) {

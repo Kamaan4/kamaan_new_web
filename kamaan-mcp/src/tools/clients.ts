@@ -95,4 +95,25 @@ export function registerClientTools(server: McpServer): void {
     previewLabel: "delete a client and its related records",
     handler: (a) => apiRequest("DELETE", `clients/${a.id}`),
   });
+
+  registerKamaanTool(server, {
+    name: "kamaan_get_client_report",
+    title: "Client Monthly Report",
+    description:
+      "Get a client's monthly delivery report — projects & progress, tasks completed, deliverables " +
+      "shipped, hours logged (total + billable), client messages, and invoicing for the month. Use to " +
+      "write a 'here's what we did this month' summary for the client. Args: id (client id); optional " +
+      "month as YYYY-MM (defaults to the current month). Marketing numbers are null until the Phase 3 " +
+      "ad/analytics connections are live.",
+    inputSchema: {
+      id: z.string(),
+      month: z
+        .string()
+        .regex(/^\d{4}-\d{2}$/)
+        .optional(),
+    },
+    risk: "read",
+    handler: (a) =>
+      apiRequest("GET", `clients/${a.id}/report`, a.month ? { params: { month: a.month } } : undefined),
+  });
 }

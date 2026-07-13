@@ -1,9 +1,10 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { applyJsonCors, handleOptions } from './cors.js';
-import { isEmailConfigured, sendSiteFormEmail } from './sendSiteFormEmail.js';
+import { isEmailConfigured, sendSiteFormEmail, sendLeadAutoReply } from './sendSiteFormEmail.js';
 import { contactFormLimiter } from './rateLimit.js';
 import { clientIp, readMetaCookies, sendMetaEvent } from './metaCapi.js';
+import { forwardLeadToCrm } from './crmIntake.js';
 
 type FormSource = 'contact' | 'footer' | 'partner';
 
@@ -163,6 +164,27 @@ async function contactFormHandler(req: Request, res: Response): Promise<void> {
         },
       });
     }
+
+    // Forward to the CRM (Contact + Sales-board Deal) and send the lead an
+    // auto-reply. Both are best-effort — the enquiry is already emailed above.
+    void forwardLeadToCrm({
+      source,
+      email,
+      name,
+      phone: str(body, 'phone'),
+      company: str(body, 'company'),
+      service: str(body, 'service'),
+      message: str(body, 'message') || str(body, 'need'),
+      pagePath: req.headers.referer?.toString().replace(/^https?:\/\/[^/]+/, '') || '',
+      utm: {
+        source: str(body, 'utm_source'),
+        medium: str(body, 'utm_medium'),
+        campaign: str(body, 'utm_campaign'),
+      },
+    });
+    void sendLeadAutoReply({ to: email, name }).catch((e) =>
+      console.error('[contact-form:auto-reply]', e instanceof Error ? e.message : e),
+    );
 
     res.json({ ok: true });
   } catch (e) {

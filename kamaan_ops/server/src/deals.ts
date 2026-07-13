@@ -68,6 +68,40 @@ router.get("/deals", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Stale-lead nudge: open deals that haven't been touched in `days` days.
+ * "Touched" = the card's updatedAt (stage move, edit, or a fresh website
+ * enquiry all bump it). Sorted oldest-first so the coldest surface first.
+ */
+router.get("/deals/stale", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const daysRaw = asInt(req.query.days);
+    const days = daysRaw > 0 ? daysRaw : 3;
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const rows = await prisma.deal.findMany({
+      where: {
+        companyId: user.companyId,
+        stage: { in: ["Lead", "Qualified", "Proposal Sent", "Negotiation"] },
+        updatedAt: { lt: cutoff },
+      },
+      orderBy: { updatedAt: "asc" },
+    });
+
+    res.json(
+      rows.map((d) => ({
+        ...serialize(d),
+        lastTouchedAt: d.updatedAt.toISOString(),
+        daysSinceTouched: Math.floor((Date.now() - d.updatedAt.getTime()) / (24 * 60 * 60 * 1000)),
+      })),
+    );
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to list stale deals" });
+  }
+});
+
 router.post("/deals", requireAuth, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
