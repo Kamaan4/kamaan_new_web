@@ -77,6 +77,51 @@ const STATIC_META = {
   },
 };
 
+/** Real SPA routes that intentionally have no custom per-page meta above. */
+const KNOWN_ROUTES_WITHOUT_META = new Set(['/team/founder']);
+
+// --- Legacy URL redirects (301) -----------------------------------------------
+// Google Search Console flagged a batch of pre-redesign URLs still showing up in
+// Coverage ("crawled - not indexed", "duplicate, Google chose different
+// canonical"). The old site used full category words (development/marketing/
+// design/management); the current one uses short codes (develop/market/design/
+// manage) with different slugs. Redirecting tells Google (and any inbound links)
+// where the content actually lives now instead of silently 200-ing to the SPA
+// shell, which is what caused the duplicate/canonical confusion.
+const EXACT_REDIRECTS = {
+  '/services/marketing/social-media-marketing-agency': '/services/market/social-media-marketing',
+  '/services/design/ui-ux-design-and-development': '/services/design/ui-ux-design',
+  '/services/marketing/ppc-advertising-agency': '/services/market/ppc-advertising',
+  '/services/development/custom-web-application-developers': '/services/develop/web-app-development',
+  '/services/marketing/search-engine-optimization-agency': '/services/market/seo-content',
+  '/services/marketing/conversion-rate-optimization-services': '/services/market/performance-marketing',
+  // No current equivalent for these — send to the services hub rather than 404.
+  '/services/development/backend-development-company': '/services',
+  '/services/design/quality-print-design': '/services',
+  '/services/management/project-management': '/services',
+  '/services/development': '/services',
+  '/services/digital-marketing': '/services',
+};
+
+function resolveLegacyRedirect(pathname, search) {
+  const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (EXACT_REDIRECTS[clean]) return EXACT_REDIRECTS[clean];
+
+  const blogPost = clean.match(/^\/blog\/post\/([^/]+)$/);
+  if (blogPost) return `/blog/${blogPost[1]}`;
+
+  const caseStudySlug = clean.match(/^\/case-study\/([^/]+)$/);
+  if (caseStudySlug) return `/works/${caseStudySlug[1]}`;
+
+  if (clean === '/case-study') {
+    const params = new URLSearchParams(search || '');
+    const slug = (params.get('slug') || '').trim();
+    return slug ? `/works/${encodeURIComponent(slug)}` : '/works';
+  }
+
+  return null;
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -179,12 +224,17 @@ async function resolveRouteMeta(pathname) {
         meta: { title: `${off.title} · Kamaan`, description: off.summary || DEFAULT_DESCRIPTION },
       };
     }
-    // Service pages also have built-in static fallbacks in the SPA, so never hard-404 here.
-    return { status: 200, meta: null };
+    // null → API confirmed this category/slug does not exist (real 404, same as
+    // blog/works above). undefined → API unreachable, don't 404 a page that may
+    // well be valid.
+    return off === null ? { status: 404, meta: null } : { status: 200, meta: null };
   }
 
   if (STATIC_META[clean]) return { status: 200, meta: STATIC_META[clean] };
-  return { status: 200, meta: null };
+  if (KNOWN_ROUTES_WITHOUT_META.has(clean)) return { status: 200, meta: null };
+  // Anything else is not a route this site serves — real 404 instead of a false
+  // 200, so Google stops indexing/duplicating pages that never existed.
+  return { status: 404, meta: null };
 }
 
 /** Build the <title> + meta tag block for a resolved route. */
@@ -360,6 +410,19 @@ app.use(
     },
   })
 );
+
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    next();
+    return;
+  }
+  const target = resolveLegacyRedirect(req.path, req.url.split('?')[1]);
+  if (target) {
+    res.redirect(301, target);
+    return;
+  }
+  next();
+});
 
 app.use(async (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
