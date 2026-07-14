@@ -74,6 +74,10 @@ const STATIC_META = {
   '/resources/website-launch-checklist': {
     title: 'Website Launch Checklist · Kamaan',
     description: 'The free checklist we run before every website goes live — performance, SEO, analytics, and QA.',
+    breadcrumb: [
+      { name: 'Home', path: '/' },
+      { name: 'Website Launch Checklist', path: '/resources/website-launch-checklist' },
+    ],
   },
 };
 
@@ -180,13 +184,19 @@ async function resolveRouteMeta(pathname) {
     const slug = decodeURIComponent(blog[1]);
     const post = await fetchApiJson(`/api/blog-posts.php?slug=${encodeURIComponent(slug)}`);
     if (post && (post.title || post.meta_title)) {
+      const title = post.meta_title || post.title;
       return {
         status: 200,
         meta: {
-          title: `${post.meta_title || post.title} · Kamaan`,
+          title: `${title} · Kamaan`,
           description: post.meta_excerpt || post.preview_text || post.meta_title || post.title || DEFAULT_DESCRIPTION,
           image: absMedia(post.image_url) || DEFAULT_OG_IMAGE,
           type: 'article',
+          breadcrumb: [
+            { name: 'Home', path: '/' },
+            { name: 'Blog', path: '/blog' },
+            { name: title, path: clean },
+          ],
         },
       };
     }
@@ -207,6 +217,11 @@ async function resolveRouteMeta(pathname) {
           description:
             cs.tagline || cs.hero_intro || 'A Kamaan case study — the strategy, design, and build behind the work.',
           type: 'article',
+          breadcrumb: [
+            { name: 'Home', path: '/' },
+            { name: 'Works', path: '/works' },
+            { name: cs.title, path: clean },
+          ],
         },
       };
     }
@@ -221,7 +236,15 @@ async function resolveRouteMeta(pathname) {
     if (off && off.title) {
       return {
         status: 200,
-        meta: { title: `${off.title} · Kamaan`, description: off.summary || DEFAULT_DESCRIPTION },
+        meta: {
+          title: `${off.title} · Kamaan`,
+          description: off.summary || DEFAULT_DESCRIPTION,
+          breadcrumb: [
+            { name: 'Home', path: '/' },
+            { name: 'Services', path: '/services' },
+            { name: off.title, path: clean },
+          ],
+        },
       };
     }
     // null → API confirmed this category/slug does not exist (real 404, same as
@@ -235,6 +258,27 @@ async function resolveRouteMeta(pathname) {
   // Anything else is not a route this site serves — real 404 instead of a false
   // 200, so Google stops indexing/duplicating pages that never existed.
   return { status: 404, meta: null };
+}
+
+/**
+ * BreadcrumbList JSON-LD, rendered server-side. The SPA also renders this same
+ * schema client-side via react-helmet-async, but that only lands in the DOM
+ * after JS executes — Googlebot's initial crawl indexes the raw HTML and only
+ * picks up JS-injected tags on a slower second rendering pass (if at all).
+ * Emitting it here guarantees Google sees it on the very first fetch.
+ */
+function buildBreadcrumbJsonLd(items) {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: item.name,
+      item: `${SITE_URL}${item.path === '/' ? '/' : item.path.replace(/\/+$/, '')}`,
+    })),
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 }
 
 /** Build the <title> + meta tag block for a resolved route. */
@@ -258,6 +302,9 @@ function buildHeadTags(meta, url) {
     `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
   ];
+  if (meta && Array.isArray(meta.breadcrumb) && meta.breadcrumb.length) {
+    tags.push(buildBreadcrumbJsonLd(meta.breadcrumb));
+  }
   return { title, tagsHtml: tags.join('\n    ') };
 }
 

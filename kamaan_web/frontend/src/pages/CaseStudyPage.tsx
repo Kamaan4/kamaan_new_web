@@ -1,9 +1,11 @@
 import '@/css/case-study.css';
 import { Seo } from '@/components/Seo';
+import { JsonLd } from '@/components/JsonLd';
 import { useLayoutEffect, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import caseStudyRootHtml from '@/markup/case-study-root.html?raw';
 import { initCaseStudyPage } from '@/motion/caseStudyPage';
+import { breadcrumbJsonLd } from '@/lib/structuredData';
 
 import { worksDetailPath } from '@/lib/slugify';
 
@@ -71,12 +73,21 @@ export function CaseStudyPage() {
     return <p className="case-study-error">Missing slug.</p>;
   }
 
+  const displayTitle = slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
   return (
     <>
       <Seo
-        title={`${slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())} · Case Study · Kamaan`}
+        title={`${displayTitle} · Case Study · Kamaan`}
         description="A Kamaan case study — the strategy, design, and build behind the work."
         type="article"
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Works', path: '/works' },
+          { name: displayTitle, path: worksDetailPath(slug) },
+        ])}
       />
       <div key={slug} dangerouslySetInnerHTML={{ __html: caseStudyRootHtml.trim() }} />
     </>

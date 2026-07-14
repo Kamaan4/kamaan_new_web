@@ -1,6 +1,8 @@
 import '@/css/checklist.css';
 import { FormEvent, useState } from 'react';
 import { Seo } from '@/components/Seo';
+import { JsonLd } from '@/components/JsonLd';
+import { breadcrumbJsonLd } from '@/lib/structuredData';
 import { apiFetch } from '@/lib/api';
 import { newEventId, trackEvent, trackLead } from '@/lib/analytics';
 
@@ -56,6 +58,12 @@ export function ChecklistPage() {
       <Seo
         title="Free Website Launch Checklist | Kamaan"
         description="The 25-point checklist we run before every client website goes live — design, speed, SEO, tracking, and security. Free PDF download."
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Website Launch Checklist', path: '/resources/website-launch-checklist' },
+        ])}
       />
       <main className="checklist-page" aria-label="Website launch checklist download">
         <p className="checklist-kicker">Free download</p>
