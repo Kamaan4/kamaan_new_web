@@ -1,54 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Typography, CircularProgress, Alert, Stack, Chip, IconButton, Button, Avatar } from "@mui/material";
+import { Box, Typography, CircularProgress, Alert, Stack, Chip, Button, Avatar } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import {
   People,
   Schedule,
   WorkOutline,
   TrendingUp,
-  Sensors,
-  CalendarMonth,
-  ChevronLeft,
-  ChevronRight,
   PersonAdd,
   Groups,
   ShowChart,
-  TrackChanges,
   Domain,
 } from "@mui/icons-material";
 import { emsApi, type EmsOverviewStats } from "../utils/api";
-import EmsOverviewActivity from "../components/EmsOverviewActivity";
 import { useAuth } from "../context/AuthContext";
-import { shortenAppKey } from "../utils/appKeyDisplay";
-
 import { useFlowPage } from "../hooks/useFlowTheme";
-
-function localYmd(d = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(y, m - 1, d, 12, 0, 0, 0);
-}
-
-function addDaysYmd(ymd: string, delta: number): string {
-  const x = parseYmd(ymd);
-  x.setDate(x.getDate() + delta);
-  return localYmd(x);
-}
-
-function formatChangeDateLong(ymd: string): string {
-  const d = parseYmd(ymd);
-  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase();
-}
 
 export default function EmsOverview() {
   const flowPage = useFlowPage();
   const { user, company } = useAuth();
-  const canSupervise = user?.role === "OWNER" || user?.role === "ADMIN";
-  const [selectedYmd, setSelectedYmd] = useState(() => localYmd());
   const [stats, setStats] = useState<EmsOverviewStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,34 +26,31 @@ export default function EmsOverview() {
     try {
       setLoading(true);
       setError(null);
-      const data = await emsApi.overview({ date: selectedYmd });
+      const data = await emsApi.overview();
       setStats(data);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load overview");
     } finally {
       setLoading(false);
     }
-  }, [selectedYmd]);
+  }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
-  const stageTotal = useMemo(
-    () => (stats ? Object.values(stats.candidateStageCounts).reduce((a, b) => a + b, 0) : 0),
-    [stats]
-  );
+  const orgName = company?.name?.trim() || "Organization";
+  const stageTotal = useMemo(() => {
+    if (!stats?.candidateStageCounts) return 0;
+    return Object.values(stats.candidateStageCounts).reduce((a, b) => a + b, 0);
+  }, [stats]);
 
-  const orgName = (company?.name ?? "Organization").toUpperCase();
   const authorityLine = useMemo(() => {
     const r = (user?.role ?? "USER").toLowerCase();
     const who = user?.name?.trim() || user?.email || "—";
     return `${r}: ${who}`;
   }, [user]);
 
-  const totalFocusSec = stats?.organizationTotalFocusSecondsToday ?? 0;
-  const totalHours = totalFocusSec / 3600;
-  const topAppLabel = stats?.topAppsToday?.[0] ? shortenAppKey(stats.topAppsToday[0].key) : "—";
   const standbyLabel = (stats?.shiftsActiveNow ?? 0) > 0 ? "OPERATIONS ACTIVE" : "ORGANIZATION STANDBY";
 
   if (loading && !stats) {
@@ -136,34 +102,7 @@ export default function EmsOverview() {
 
   return (
     <Box sx={{ bgcolor: flowPage.bg, color: flowPage.text, pb: 4, mx: { xs: -2, sm: -3 }, px: { xs: 2, sm: 3 }, pt: { xs: 1, sm: 0 } }}>
-      {/* Top bar */}
-      <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2} sx={{ mb: 2.5 }}>
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={1}
-          sx={{
-            borderRadius: 999,
-            px: 0.5,
-            py: 0.5,
-            bgcolor: flowPage.panel,
-            border: `1px solid ${flowPage.border}`,
-          }}
-        >
-          <IconButton size="small" onClick={() => setSelectedYmd((d) => addDaysYmd(d, -1))} sx={{ color: flowPage.text }} aria-label="Previous day">
-            <ChevronLeft />
-          </IconButton>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.5 }}>
-            <CalendarMonth sx={{ color: flowPage.accent, fontSize: 22 }} />
-            <Typography variant="body2" sx={{ fontWeight: 800, letterSpacing: "0.04em", color: flowPage.text }}>
-              CHANGE DATE: {formatChangeDateLong(selectedYmd)}
-            </Typography>
-          </Stack>
-          <IconButton size="small" onClick={() => setSelectedYmd((d) => addDaysYmd(d, 1))} sx={{ color: flowPage.text }} aria-label="Next day">
-            <ChevronRight />
-          </IconButton>
-        </Stack>
-
+      <Stack direction="row" justifyContent="flex-end" alignItems="center" flexWrap="wrap" gap={2} sx={{ mb: 2.5 }}>
         <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap">
           <Button
             component={RouterLink}
@@ -197,7 +136,6 @@ export default function EmsOverview() {
         </Stack>
       </Stack>
 
-      {/* Hero + 2x2 stats */}
       <Box
         sx={{
           borderRadius: 4,
@@ -283,9 +221,9 @@ export default function EmsOverview() {
           })}
           {bigStat({
             icon: <Schedule sx={{ fontSize: 28 }} />,
-            category: "DAILY OUTPUT",
-            value: `${totalHours.toFixed(1)}h`,
-            footer: "ORGANIZATION TOTAL (ALL USERS)",
+            category: "SHIFTS THIS WEEK",
+            value: stats.shiftsThisWeek,
+            footer: "SCHEDULED AHEAD",
           })}
           {bigStat({
             icon: <ShowChart sx={{ fontSize: 28 }} />,
@@ -294,15 +232,14 @@ export default function EmsOverview() {
             footer: "ON-SHIFT NOW",
           })}
           {bigStat({
-            icon: <TrackChanges sx={{ fontSize: 28 }} />,
-            category: "DAILY TOP APP",
-            value: topAppLabel.length > 18 ? `${topAppLabel.slice(0, 16)}…` : topAppLabel,
-            footer: "MOST USED (SELECTED DAY)",
+            icon: <People sx={{ fontSize: 28 }} />,
+            category: "ACTIVE PROFILES",
+            value: stats.activeProfiles,
+            footer: "EMPLOYMENT STATUS ACTIVE",
           })}
         </Box>
       </Box>
 
-      {/* Legacy compact strip — hiring / devices snapshot */}
       <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mb: 3 }}>
         <Stack
           direction="row"
@@ -324,20 +261,6 @@ export default function EmsOverview() {
           alignItems="center"
           sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
         >
-          <Sensors sx={{ color: flowPage.accent, fontSize: "small" }} />
-          <Box>
-            <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
-              AGENTS ONLINE
-            </Typography>
-            <Typography sx={{ color: "#fff", fontWeight: 800 }}>{stats.trackedDevicesOnline ?? 0}</Typography>
-          </Box>
-        </Stack>
-        <Stack
-          direction="row"
-          spacing={1.25}
-          alignItems="center"
-          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
-        >
           <TrendingUp sx={{ color: flowPage.accent, fontSize: "small" }} />
           <Box>
             <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
@@ -346,38 +269,12 @@ export default function EmsOverview() {
             <Typography sx={{ color: "#fff", fontWeight: 800 }}>{stageTotal}</Typography>
           </Box>
         </Stack>
-        <Stack
-          direction="row"
-          spacing={1.25}
-          alignItems="center"
-          sx={{ flex: "1 1 160px", py: 1.25, px: 1.5, borderRadius: 3, bgcolor: flowPage.panel, border: `1px solid ${flowPage.border}` }}
-        >
-          <People sx={{ color: flowPage.accent, fontSize: "small" }} />
-          <Box>
-            <Typography variant="caption" sx={{ color: "rgba(148,163,184,0.9)", fontWeight: 700 }}>
-              ACTIVE PROFILES
-            </Typography>
-            <Typography sx={{ color: "#fff", fontWeight: 800 }}>{stats.activeProfiles}</Typography>
-          </Box>
-        </Stack>
       </Stack>
-
-      <EmsOverviewActivity stats={stats} showSuperviseLink={canSupervise} />
 
       <Typography variant="subtitle1" fontWeight={800} sx={{ mt: 4, mb: 1.5, color: "#fff", letterSpacing: "0.04em" }}>
         Quick links
       </Typography>
       <Stack direction="row" flexWrap="wrap" gap={1}>
-        {canSupervise ? (
-          <Chip
-            component={RouterLink}
-            to="/app/ems/supervise"
-            clickable
-            label="Supervise"
-            sx={{ bgcolor: flowPage.accentSoft, color: flowPage.accent, borderColor: flowPage.accentBorder, fontWeight: 700 }}
-            variant="outlined"
-          />
-        ) : null}
         <Chip
           component={RouterLink}
           to="/app/ems/shifts"

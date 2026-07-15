@@ -71,7 +71,7 @@ const QUOTE_STATUS_STYLE: Record<string, { tone: StatusPillTone; label: string }
 
 const INVOICE_STATUS_STYLE: Record<string, { tone: StatusPillTone; label: string }> = {
   DRAFT: { tone: 'neutral', label: 'Draft' },
-  SENT: { tone: 'blue', label: 'Sent' },
+  SENT: { tone: 'blue', label: 'Issued' },
   PAID: { tone: 'green', label: 'Paid' },
   OVERDUE: { tone: 'red', label: 'Overdue' },
   CANCELLED: { tone: 'neutral', label: 'Cancelled' },

@@ -2,16 +2,23 @@ import { Router, Request, Response } from "express";
 import puppeteer from "puppeteer-core";
 import prisma from "./prisma";
 import { getPuppeteerLaunchOptions } from "./pdfChromium";
-import { requireAuth, authQueryToken } from "./auth";
+import { requireAuth, authQueryToken, createDownloadToken } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData } from "./client-activity";
+import { isOpsEmailConfigured, sendOpsEmail } from "./mail";
 import type { Prisma } from "@prisma/client";
 
 const router = Router();
 
-/** Payments, line items; billable rows unlinked. Activity logs use onDelete SetNull on invoice. */
+const viewInvoices = [requireAuth, attachPermissions, requirePermission("invoices.view")] as const;
+const manageInvoices = [requireAuth, attachPermissions, requirePermission("invoices.manage")] as const;
+
+/** Payments, line items; billable rows unlinked. Activity logs use onDelete SetNull on invoice.
+ * Only drafts and cancelled invoices may be permanently deleted. */
 async function deleteInvoiceInTx(tx: Prisma.TransactionClient, id: string, companyId: string): Promise<boolean> {
   const inv = await tx.invoice.findFirst({ where: { id, companyId } });
   if (!inv) return false;
+  if (inv.status !== "DRAFT" && inv.status !== "CANCELLED") return false;
   await tx.payment.deleteMany({ where: { invoiceId: id } });
   await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
   await tx.billableItem.updateMany({
@@ -61,7 +68,7 @@ async function nextInvoiceNumber(companyId: string): Promise<string> {
 }
 
 // List invoices for the company
-router.get("/invoices", requireAuth, async (req: Request, res: Response) => {
+router.get("/invoices", ...viewInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { status } = req.query;
@@ -85,7 +92,7 @@ router.get("/invoices", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.post("/invoices/bulk-delete", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices/bulk-delete", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const raw = (req.body || {}).ids;
@@ -114,7 +121,7 @@ router.post("/invoices/bulk-delete", requireAuth, async (req: Request, res: Resp
 });
 
 // Get one invoice
-router.get("/invoices/:id", requireAuth, async (req: Request, res: Response) => {
+router.get("/invoices/:id", ...viewInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -140,7 +147,7 @@ router.get("/invoices/:id", requireAuth, async (req: Request, res: Response) => 
 });
 
 // Create draft invoice
-router.post("/invoices", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const company = await prisma.company.findUnique({
@@ -217,7 +224,7 @@ router.post("/invoices", requireAuth, async (req: Request, res: Response) => {
 });
 
 // Update draft (items, client, bank, notes, dueDate, reorder)
-router.put("/invoices/:id", requireAuth, async (req: Request, res: Response) => {
+router.put("/invoices/:id", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -338,7 +345,7 @@ router.put("/invoices/:id", requireAuth, async (req: Request, res: Response) => 
 });
 
 // Reorder line items (body: { itemIds: string[] })
-router.put("/invoices/:id/reorder", requireAuth, async (req: Request, res: Response) => {
+router.put("/invoices/:id/reorder", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -380,7 +387,7 @@ router.put("/invoices/:id/reorder", requireAuth, async (req: Request, res: Respo
 });
 
 // Finalize: assign real invoice number and set status to SENT
-router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices/:id/finalize", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -432,7 +439,7 @@ router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Res
             userId: user.id,
             userEmail: user.email ?? null,
             kind: "INVOICE_SENT",
-            summary: `Invoice ${invoiceNumber} sent`,
+            summary: `Invoice ${invoiceNumber} issued`,
             invoiceId: id,
           }),
         });
@@ -454,8 +461,82 @@ router.post("/invoices/:id/finalize", requireAuth, async (req: Request, res: Res
   }
 });
 
+/** POST /invoices/:id/send — email the PDF to the client's billing contact. */
+router.post("/invoices/:id/send", ...manageInvoices, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+
+    if (!isOpsEmailConfigured()) {
+      return res.status(503).json({
+        message: "Email is not configured. Set RESEND_API_KEY and EMAIL_FROM (or OPS_EMAIL_FROM).",
+      });
+    }
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id, companyId: user.companyId },
+      include: {
+        client: { include: { contacts: { orderBy: { createdAt: "asc" } } } },
+        company: true,
+      },
+    });
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    if (invoice.status === "DRAFT" || invoice.status === "CANCELLED") {
+      return res.status(400).json({ message: "Issue the invoice before sending it to the client." });
+    }
+
+    const contacts = invoice.client?.contacts || [];
+    const billing = contacts.find((c) => c.isBillingContact && c.email?.trim())
+      || contacts.find((c) => c.isPrimaryContact && c.email?.trim())
+      || contacts.find((c) => c.email?.trim());
+    const to = (typeof req.body?.to === "string" && req.body.to.trim()) || billing?.email?.trim();
+    if (!to) {
+      return res.status(400).json({ message: "No client email on file. Add a billing contact or pass { to }." });
+    }
+
+    const protocol = req.protocol;
+    const host = req.get("host") || "localhost";
+    const token = createDownloadToken(user.id, user.companyId);
+    const pdfRes = await fetch(`${protocol}://${host}/api/invoices/${id}/pdf?token=${encodeURIComponent(token)}`);
+    if (!pdfRes.ok) {
+      const errBody = await pdfRes.json().catch(() => ({}));
+      return res.status(500).json({ message: (errBody as any).message || "Failed to generate PDF for email" });
+    }
+    const pdfBuf = Buffer.from(await pdfRes.arrayBuffer());
+    const companyName = invoice.company?.name || "Kamaan";
+    const subject = `Invoice ${invoice.invoiceNumber} from ${companyName}`;
+    await sendOpsEmail({
+      to,
+      subject,
+      html: `<p>Please find invoice <strong>${invoice.invoiceNumber}</strong> attached.</p><p>${companyName}</p>`,
+      text: `Please find invoice ${invoice.invoiceNumber} attached.\n\n${companyName}`,
+      attachments: [{ filename: `invoice-${invoice.invoiceNumber}.pdf`, content: pdfBuf, contentType: "application/pdf" }],
+    });
+
+    if (invoice.clientId) {
+      await prisma.clientActivityLog.create({
+        data: activityLogData({
+          clientId: invoice.clientId,
+          companyId: user.companyId,
+          userId: user.id,
+          userEmail: user.email ?? null,
+          kind: "INVOICE_SENT",
+          summary: `Invoice ${invoice.invoiceNumber} emailed to ${to}`,
+          invoiceId: id,
+        }),
+      });
+    }
+
+    res.json({ ok: true, to });
+  } catch (err: any) {
+    console.error(err);
+    res.status(500).json({ message: err?.message || "Failed to send invoice" });
+  }
+});
+
 // Mark as paid (if still DRAFT, assigns invoice number first then marks PAID)
-router.post("/invoices/:id/mark-paid", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices/:id/mark-paid", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -553,7 +634,7 @@ router.post("/invoices/:id/mark-paid", requireAuth, async (req: Request, res: Re
 
 // Record a payment of any amount (partial-aware). Status becomes PAID only when fully covered.
 const PAYMENT_METHODS = ["BANK_TRANSFER", "CASH", "STRIPE", "PAYPAL", "OTHER"] as const;
-router.post("/invoices/:id/payments", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices/:id/payments", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -662,7 +743,7 @@ router.post("/invoices/:id/payments", requireAuth, async (req: Request, res: Res
 });
 
 // Cancel (void) an invoice. Frees any attached billable items so they can be re-billed.
-router.post("/invoices/:id/cancel", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices/:id/cancel", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -717,7 +798,7 @@ router.post("/invoices/:id/cancel", requireAuth, async (req: Request, res: Respo
 });
 
 // Pull selected unbilled billable items onto a draft invoice as line items.
-router.post("/invoices/:id/add-billable-items", requireAuth, async (req: Request, res: Response) => {
+router.post("/invoices/:id/add-billable-items", ...manageInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -815,7 +896,7 @@ router.post("/invoices/:id/add-billable-items", requireAuth, async (req: Request
 });
 
 // PDF: authQueryToken allows ?token= so frontend can use direct GET (no CORS preflight)
-router.get("/invoices/:id/pdf", authQueryToken, requireAuth, async (req: Request, res: Response) => {
+router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -834,23 +915,7 @@ router.get("/invoices/:id/pdf", authQueryToken, requireAuth, async (req: Request
       return res.status(404).json({ message: "Invoice not found" });
     }
 
-    const draftPdf = invoice.status === "DRAFT";
-    if (!draftPdf && invoice.status !== "DRAFT" && invoice.clientId && !invoice.viewedAt) {
-      await prisma.$transaction(async (tx) => {
-        await tx.invoice.update({ where: { id }, data: { viewedAt: new Date() } });
-        await tx.clientActivityLog.create({
-          data: activityLogData({
-            clientId: invoice.clientId,
-            companyId: user.companyId,
-            userId: user.id,
-            userEmail: user.email ?? null,
-            kind: "INVOICE_VIEWED_BY_CLIENT",
-            summary: `Invoice ${invoice.invoiceNumber} viewed`,
-            invoiceId: id,
-          }),
-        });
-      });
-    }
+    // Staff PDF downloads must NOT log "viewed by client" — only the portal marks viewedAt.
 
     const fmt = (cents: number) =>
       (cents / 100).toLocaleString(invoice.currency === "USD" ? "en-US" : "en-GB", {
@@ -1090,7 +1155,7 @@ router.get("/invoices/:id/pdf", authQueryToken, requireAuth, async (req: Request
     <span class="bank-badge">${escapeHtml(bank.name || "BANK")}</span>
     <div class="pay-details">
       ${bank.bankName ? `<p><strong>Bank name:</strong> ${escapeHtml(bank.bankName)}</p>` : ""}
-      <p><strong>Transfer type:</strong> Local transfer</p>
+      ${bank.iban || bank.accountNumber ? `<p><strong>Payment:</strong> Bank transfer</p>` : ""}
       ${bank.sortCode ? `<p><strong>Sort code:</strong> ${escapeHtml(bank.sortCode)}</p>` : ""}
     </div>
     <div class="bank-key-lines">
@@ -1104,12 +1169,11 @@ router.get("/invoices/:id/pdf", authQueryToken, requireAuth, async (req: Request
     }
     <div class="footer-mid">
       <div class="terms">
-        <h4>Term and Conditions :</h4>
+        <h4>Terms and conditions</h4>
         <ul>
-          <li>All Payments Are Non-Refundable</li>
-          <li>Invoices are valid for 7 Days Only</li>
-          <li>Late fees may be applicable after 7 Days</li>
-          <li>Currency Conversions may apply</li>
+          <li>Payment is due by the due date shown on this invoice${invoice.dueDate ? ` (${new Date(invoice.dueDate).toISOString().slice(0, 10)})` : ""}.</li>
+          <li>Please use the bank details above when paying.</li>
+          <li>Currency conversions may apply for international transfers.</li>
         </ul>
       </div>
       <div class="sig-col">

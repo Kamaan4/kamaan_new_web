@@ -235,42 +235,64 @@ export default function BillableItems({ embedded = false }: { embedded?: boolean
     );
   }
 
-  const logItemButton = (
-    <Button
-      variant="contained"
-      startIcon={<AddIcon />}
-      onClick={() => {
-        setEditingItem(null);
-        setSelectedProductId('');
-        setFormData({
-          date: new Date().toISOString().split('T')[0],
-          description: '',
-          quantity: '1',
-          rateCents: '',
-          category: 'EXTRA_WORK',
-          billable: true,
-        });
-        setOpenDialog(true);
-      }}
-      sx={
-        embedded
-          ? { textTransform: 'none', fontWeight: 600 }
-          : {
-              borderRadius: 2,
-              px: 3,
-              py: 1.5,
-              background: 'var(--flow-gradient)',
-              '&:hover': {
-                background: 'var(--flow-gradient-hover)',
-                transform: 'translateY(-2px)',
-                boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
-              },
-              transition: 'all 0.3s ease',
-            }
+  const pullTrackedHours = async () => {
+    if (!clientId) return;
+    try {
+      setError(null);
+      const result = await apiRequest<{ count: number; message?: string }>(
+        `/clients/${clientId}/billable-items/from-time`,
+        { method: 'POST', body: JSON.stringify({}) }
+      );
+      if (!result.count) {
+        setError(result.message || 'No unbilled tracked hours found for this client.');
       }
-    >
-      Log Item
-    </Button>
+      await loadItems();
+    } catch (e: any) {
+      setError(e.message || 'Failed to pull tracked hours');
+    }
+  };
+
+  const logItemButton = (
+    <Stack direction="row" spacing={1}>
+      <Button variant="outlined" onClick={() => void pullTrackedHours()} sx={{ textTransform: 'none', fontWeight: 600 }}>
+        Pull tracked hours
+      </Button>
+      <Button
+        variant="contained"
+        startIcon={<AddIcon />}
+        onClick={() => {
+          setEditingItem(null);
+          setSelectedProductId('');
+          setFormData({
+            date: new Date().toISOString().split('T')[0],
+            description: '',
+            quantity: '1',
+            rateCents: '',
+            category: 'EXTRA_WORK',
+            billable: true,
+          });
+          setOpenDialog(true);
+        }}
+        sx={
+          embedded
+            ? { textTransform: 'none', fontWeight: 600 }
+            : {
+                borderRadius: 2,
+                px: 3,
+                py: 1.5,
+                background: 'var(--flow-gradient)',
+                '&:hover': {
+                  background: 'var(--flow-gradient-hover)',
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
+                },
+                transition: 'all 0.3s ease',
+              }
+        }
+      >
+        Log Item
+      </Button>
+    </Stack>
   );
 
   return (

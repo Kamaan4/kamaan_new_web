@@ -8,10 +8,8 @@ import path from "path";
 const MIGRATION_TABLES: Record<string, string[]> = {
   "20260402140000_client_activity_log": ["ClientActivityLog"],
   "20260402152144_client_detail_quotes_activity": ["Quote"],
-  "20260430130733_employee_tracking_agent_pairing": ["PairingCode", "TrackedDevice", "EmployeeActivity"],
   "20260430151827_crm_contacts": ["CrmContact"],
   "20260430161714_ems_core": ["EmsEmployeeProfile", "EmsShiftAssignment", "EmsJobRequisition", "EmsCandidate"],
-  "20260430180000_google_oauth_agent_user_screenshots": ["AgentScreenshot"],
   "20260505200000_ems_calendar_reminders": ["EmsCalendarReminder"],
 };
 

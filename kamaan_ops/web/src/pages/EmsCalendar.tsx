@@ -232,15 +232,6 @@ export default function EmsCalendar() {
     () => selectedReminders.find((r) => isHolidayReminder(r)) ?? null,
     [selectedReminders]
   );
-  const selectedTotalHours = useMemo(() => {
-    const sec = daySummary?.organizationTotalFocusSecondsToday ?? 0;
-    return sec > 0 ? (sec / 3600).toFixed(1) : "0.0";
-  }, [daySummary]);
-  const selectedTopApp = useMemo(() => {
-    const app = daySummary?.topAppsToday?.[0];
-    return app?.key ?? "No activity";
-  }, [daySummary]);
-
   const toggleHoliday = async () => {
     if (!selectedYmd) return;
     try {
@@ -518,10 +509,10 @@ export default function EmsCalendar() {
                 ) : (
                   <Stack spacing={0.75} sx={{ mt: 1 }}>
                     <Typography variant="body2" sx={{ color: "#e2e8f0", fontWeight: 700 }}>
-                      Team work hours: {selectedTotalHours}h
+                      On-shift now: {daySummary?.shiftsActiveNow ?? 0}
                     </Typography>
                     <Typography variant="body2" sx={{ color: "#cbd5e1" }}>
-                      Most used app: {selectedTopApp}
+                      Shifts this week: {daySummary?.shiftsThisWeek ?? 0}
                     </Typography>
                   </Stack>
                 )}

@@ -22,6 +22,11 @@ import {
   serializeTask,
   TASK_COUNT_INCLUDE,
 } from "./task-workflow";
+import {
+  buildClientMonthlyReport,
+  renderClientReportHtml,
+  renderClientReportPdf,
+} from "./client-report";
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET!;
@@ -384,6 +389,7 @@ router.get("/portal/quotes", requireClientAuth, async (req: PortalRequest, res: 
         totalCents: q.totalCents,
         currency: q.currency,
         issueDate: q.issueDate.toISOString(),
+        dueDate: q.dueDate ? q.dueDate.toISOString() : null,
       }))
     );
   } catch (err) {
@@ -391,6 +397,64 @@ router.get("/portal/quotes", requireClientAuth, async (req: PortalRequest, res: 
     res.status(500).json({ message: "Failed to load quotes" });
   }
 });
+
+async function decideQuote(
+  req: PortalRequest,
+  res: Response,
+  decision: "ACCEPTED" | "DECLINED"
+) {
+  try {
+    const p = req.portal!;
+    const id = String(req.params.id || "").trim();
+    if (!id) return res.status(400).json({ message: "id required" });
+
+    const quote = await prisma.quote.findFirst({
+      where: { id, companyId: p.companyId, clientId: p.clientId, status: { not: "DRAFT" } },
+    });
+    if (!quote) return res.status(404).json({ message: "Quote not found" });
+    if (quote.status !== "SENT") {
+      return res.status(400).json({ message: `Only sent quotes can be ${decision === "ACCEPTED" ? "approved" : "declined"} (current: ${quote.status}).` });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.quote.update({
+        where: { id },
+        data: { status: decision },
+      });
+      await tx.clientActivityLog.create({
+        data: {
+          clientId: p.clientId,
+          companyId: p.companyId,
+          userId: null,
+          userEmail: null,
+          kind: decision === "ACCEPTED" ? "QUOTE_ACCEPTED" : "QUOTE_DECLINED",
+          summary: `Quote ${quote.quoteNumber} ${decision === "ACCEPTED" ? "approved" : "declined"} by client`,
+          quoteId: id,
+        },
+      });
+      return row;
+    });
+
+    res.json({
+      id: updated.id,
+      quoteNumber: updated.quoteNumber,
+      title: updated.title,
+      status: updated.status,
+      totalCents: updated.totalCents,
+      currency: updated.currency,
+      issueDate: updated.issueDate.toISOString(),
+      dueDate: updated.dueDate ? updated.dueDate.toISOString() : null,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to update quote" });
+  }
+}
+
+/** POST /portal/quotes/:id/approve */
+router.post("/portal/quotes/:id/approve", requireClientAuth, (req, res) => decideQuote(req, res, "ACCEPTED"));
+/** POST /portal/quotes/:id/decline */
+router.post("/portal/quotes/:id/decline", requireClientAuth, (req, res) => decideQuote(req, res, "DECLINED"));
 
 /** GET /portal/invoices — the client's own non-draft invoices. */
 router.get("/portal/invoices", requireClientAuth, async (req: PortalRequest, res: Response) => {
@@ -400,6 +464,29 @@ router.get("/portal/invoices", requireClientAuth, async (req: PortalRequest, res
       where: { companyId: p.companyId, clientId: p.clientId, status: { not: "DRAFT" } },
       orderBy: { issueDate: "desc" },
     });
+
+    // First portal open marks unpaid invoices as viewed (honest activity log).
+    const unviewed = rows.filter((inv) => !inv.viewedAt && (inv.status === "SENT" || inv.status === "OVERDUE"));
+    if (unviewed.length) {
+      const now = new Date();
+      await prisma.$transaction(async (tx) => {
+        for (const inv of unviewed) {
+          await tx.invoice.update({ where: { id: inv.id }, data: { viewedAt: now } });
+          await tx.clientActivityLog.create({
+            data: {
+              clientId: p.clientId,
+              companyId: p.companyId,
+              userId: null,
+              userEmail: null,
+              kind: "INVOICE_VIEWED_BY_CLIENT",
+              summary: `Invoice ${inv.invoiceNumber} viewed in client portal`,
+              invoiceId: inv.id,
+            },
+          });
+        }
+      });
+    }
+
     res.json(
       rows.map((inv) => ({
         id: inv.id,
@@ -416,6 +503,44 @@ router.get("/portal/invoices", requireClientAuth, async (req: PortalRequest, res
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load invoices" });
+  }
+});
+
+/** GET /portal/report?month=YYYY-MM — monthly delivery & billing summary for this client. */
+router.get("/portal/report", requireClientAuth, async (req: PortalRequest, res: Response) => {
+  try {
+    const p = req.portal!;
+    const monthParam = typeof req.query.month === "string" ? req.query.month : "";
+    const result = await buildClientMonthlyReport(p.companyId, p.clientId, monthParam);
+    if (!result.ok) return res.status(result.status).json({ message: result.message });
+    res.json(result.report);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to build monthly report" });
+  }
+});
+
+/** GET /portal/report/pdf?month=YYYY-MM — PDF of the monthly report. */
+router.get("/portal/report/pdf", requireClientAuth, async (req: PortalRequest, res: Response) => {
+  try {
+    const p = req.portal!;
+    const monthParam = typeof req.query.month === "string" ? req.query.month : "";
+    const result = await buildClientMonthlyReport(p.companyId, p.clientId, monthParam);
+    if (!result.ok) return res.status(result.status).json({ message: result.message });
+
+    const company = await prisma.company.findFirst({
+      where: { id: p.companyId },
+      select: { name: true },
+    });
+    const html = renderClientReportHtml(result.report, company?.name || "Kamaan");
+    const pdf = await renderClientReportPdf(html);
+    const filename = `monthly-report-${result.report.period.month}.pdf`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(pdf);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to generate report PDF" });
   }
 });
 

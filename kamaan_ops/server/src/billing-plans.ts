@@ -1,11 +1,14 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
 
 const router = Router();
+const viewClients = [requireAuth, attachPermissions, requirePermission("clients.view")] as const;
+const manageBillingPlans = [requireAuth, attachPermissions, requirePermission("clients.billing_plans")] as const;
 
 // List billing plans for a client
-router.get("/clients/:clientId/billing-plans", requireAuth, async (req: Request, res: Response) => {
+router.get("/clients/:clientId/billing-plans", ...viewClients, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { clientId } = req.params;
@@ -30,7 +33,7 @@ router.get("/clients/:clientId/billing-plans", requireAuth, async (req: Request,
 });
 
 // Create billing plan for a client
-router.post("/clients/:clientId/billing-plans", requireAuth, async (req: Request, res: Response) => {
+router.post("/clients/:clientId/billing-plans", ...manageBillingPlans, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { clientId } = req.params;
@@ -54,6 +57,24 @@ router.post("/clients/:clientId/billing-plans", requireAuth, async (req: Request
       return res.status(400).json({ message: "type, startDate, and frequency are required" });
     }
 
+    const parseMoney = (raw: unknown, label: string): number | null => {
+      if (raw === undefined || raw === null || raw === "") return null;
+      const n = typeof raw === "number" ? raw : Number.parseInt(String(raw).replace(/[^0-9-]/g, ""), 10);
+      if (!Number.isFinite(n) || n < 0) {
+        throw new Error(`${label} must be a whole number of cents (digits only).`);
+      }
+      return n;
+    };
+
+    let amount: number | null;
+    let rate: number | null;
+    try {
+      amount = parseMoney(amountCents, "amountCents");
+      rate = parseMoney(rateCents, "rateCents");
+    } catch (e: any) {
+      return res.status(400).json({ message: e?.message || "Invalid amount" });
+    }
+
     // Validate that client belongs to the company
     const client = await prisma.client.findFirst({
       where: {
@@ -75,8 +96,8 @@ router.post("/clients/:clientId/billing-plans", requireAuth, async (req: Request
     const plan = await prisma.clientBillingPlan.create({
       data: {
         type,
-        amountCents: amountCents ? parseInt(amountCents) : null,
-        rateCents: rateCents ? parseInt(rateCents) : null,
+        amountCents: amount,
+        rateCents: rate,
         startDate: new Date(startDate),
         frequency,
         scopeText,
@@ -95,7 +116,7 @@ router.post("/clients/:clientId/billing-plans", requireAuth, async (req: Request
 });
 
 // Update billing plan
-router.put("/billing-plans/:planId", requireAuth, async (req: Request, res: Response) => {
+router.put("/billing-plans/:planId", ...manageBillingPlans, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { planId } = req.params;
@@ -148,7 +169,7 @@ router.put("/billing-plans/:planId", requireAuth, async (req: Request, res: Resp
 });
 
 // Delete billing plan
-router.delete("/billing-plans/:planId", requireAuth, async (req: Request, res: Response) => {
+router.delete("/billing-plans/:planId", ...manageBillingPlans, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { planId } = req.params;

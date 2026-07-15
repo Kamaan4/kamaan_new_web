@@ -266,6 +266,13 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
         </Alert>
       )}
 
+      {invoice && (
+        <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
+          This is a <strong>draft</strong> — it is <strong>not issued yet</strong>. Use{' '}
+          <strong>Issue invoice</strong> to assign a real number (KS-…) and move it to the Invoices list.
+        </Alert>
+      )}
+
       {error && (
         <Alert
           severity="error"
@@ -565,7 +572,7 @@ export default function InvoiceDraftCreateOrder(props: InvoiceDraftCreateOrderPr
                 '&:hover': { background: 'var(--flow-gradient-hover)' },
               }}
             >
-              Generate Invoice
+              Issue invoice
             </Button>
           </Stack>
         </Box>

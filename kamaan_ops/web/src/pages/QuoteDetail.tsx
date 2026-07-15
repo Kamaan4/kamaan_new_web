@@ -28,7 +28,7 @@ import {
   DialogContent,
   DialogActions,
 } from '@mui/material';
-import { ArrowBack, Search, Add as AddIcon, Delete, Save, CheckCircle } from '@mui/icons-material';
+import { ArrowBack, Search, Add as AddIcon, Delete, Save, CheckCircle, PictureAsPdf } from '@mui/icons-material';
 import { apiRequest, quotesApi } from '../utils/api';
 import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
 import { StatusPill, type StatusPillTone } from '../components/StatusPill';
@@ -104,6 +104,7 @@ export default function QuoteDetail() {
   const [shippingCents, setShippingCents] = useState(0);
   const [taxRatePct, setTaxRatePct] = useState(0);
   const [convertOpen, setConvertOpen] = useState(false);
+  const [convertAndIssue, setConvertAndIssue] = useState(false);
 
   // Client picker — only relevant before the quote exists (isNew).
   const [clients, setClients] = useState<Client[]>([]);
@@ -279,7 +280,7 @@ export default function QuoteDetail() {
     await save({ status: next });
   };
 
-  const doConvert = async () => {
+  const doConvert = async (issue: boolean) => {
     if (!quoteId || isNew) return;
     try {
       setSaving(true);
@@ -288,6 +289,21 @@ export default function QuoteDetail() {
       await quotesApi.update(quoteId, buildPayload());
       const invoice = await quotesApi.convert(quoteId);
       setConvertOpen(false);
+      if (issue && invoice?.id) {
+        try {
+          await apiRequest(`/invoices/${invoice.id}/finalize`, { method: 'POST' });
+          navigate(`/app/invoices/${invoice.id}`);
+          return;
+        } catch (fe: unknown) {
+          setError(
+            fe instanceof Error
+              ? `Draft created, but could not issue it: ${fe.message}`
+              : 'Draft created, but could not issue it.'
+          );
+          navigate(`/app/invoices/${invoice.id}`);
+          return;
+        }
+      }
       navigate(`/app/invoices/${invoice.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to convert quote');
@@ -605,10 +621,37 @@ export default function QuoteDetail() {
             {isNew ? (creating ? 'Creating…' : 'Pick a client to save') : 'Save quote'}
           </Button>
           <Button
+            variant="outlined"
+            startIcon={<PictureAsPdf />}
+            disabled={isNew || creating || !quoteId}
+            onClick={async () => {
+              if (!quoteId) return;
+              const win = window.open('about:blank', '_blank');
+              try {
+                const url = await quotesApi.pdfUrl(quoteId);
+                if (!url) {
+                  win?.close();
+                  setError('Please log in to download PDF');
+                  return;
+                }
+                if (win) win.location.href = url;
+                else window.open(url, '_blank');
+              } catch (e: unknown) {
+                win?.close();
+                setError(e instanceof Error ? e.message : 'Failed to generate quote PDF');
+              }
+            }}
+          >
+            PDF
+          </Button>
+          <Button
             variant="contained"
             color="primary"
             startIcon={<CheckCircle />}
-            onClick={() => setConvertOpen(true)}
+            onClick={() => {
+              setConvertAndIssue(false);
+              setConvertOpen(true);
+            }}
             disabled={saving || isNew || creating || converted || lines.length === 0}
             sx={{ background: 'var(--flow-gradient)', '&:hover': { background: 'var(--flow-gradient-hover)' } }}
           >
@@ -617,19 +660,45 @@ export default function QuoteDetail() {
         </Stack>
       </Stack>
 
-      <Dialog open={convertOpen} onClose={() => setConvertOpen(false)}>
+      <Dialog
+        open={convertOpen}
+        onClose={() => {
+          setConvertOpen(false);
+          setConvertAndIssue(false);
+        }}
+      >
         <DialogTitle>Convert quote to invoice?</DialogTitle>
         <DialogContent>
           <Typography>
             This creates a new <strong>draft invoice</strong> for {quote?.client?.displayName ?? 'this client'} with the same
-            line items and totals. The quote is marked <strong>Accepted</strong>. You can review and finalize the invoice
-            afterwards.
+            line items and totals. The quote is marked <strong>Accepted</strong>.
+          </Typography>
+          <Typography sx={{ mt: 1.5 }} color="text.secondary" variant="body2">
+            A draft is <strong>not issued yet</strong> — open it and click Issue invoice, or use Convert &amp; issue below
+            to do both in one step.
           </Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConvertOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={() => doConvert()} disabled={saving}>
-            Convert
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
+          <Button
+            onClick={() => {
+              setConvertOpen(false);
+              setConvertAndIssue(false);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button variant="outlined" onClick={() => doConvert(false)} disabled={saving}>
+            Convert to draft
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setConvertAndIssue(true);
+              void doConvert(true);
+            }}
+            disabled={saving}
+          >
+            {saving && convertAndIssue ? 'Issuing…' : 'Convert & issue'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -9,10 +9,9 @@ import {
   Alert,
   CircularProgress,
   Stack,
-  Divider,
 } from '@mui/material';
 import { Save, Business, Person, Image, CloudUpload } from '@mui/icons-material';
-import { agentApi, apiRequest, getApiBase, getAuthToken } from '../utils/api';
+import { apiRequest, getApiBase, getAuthToken } from '../utils/api';
 
 interface CompanySettings {
   id: string;
@@ -37,20 +36,6 @@ export default function Settings() {
   const [uploadingSignature, setUploadingSignature] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [pairingCode, setPairingCode] = useState<string | null>(null);
-  const [pairingExpiresAt, setPairingExpiresAt] = useState<string | null>(null);
-  const [creatingPairCode, setCreatingPairCode] = useState(false);
-  const [devices, setDevices] = useState<
-    Array<{
-      id: string;
-      machineName?: string | null;
-      platform?: string | null;
-      appVersion?: string | null;
-      lastSeenAt?: string | null;
-      lastActivity?: { type: string; createdAt: string } | null;
-    }>
-  >([]);
-  const [devicesLoading, setDevicesLoading] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const signatureInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
@@ -89,40 +74,10 @@ export default function Settings() {
         contactPersonPosition: data.contactPersonPosition || '',
         signatureUrl: data.signatureUrl || '',
       });
-      const linked = await agentApi.listDevices();
-      setDevices(linked);
     } catch (e: any) {
       setError(e.message || 'Failed to load settings');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const createPairingCode = async () => {
-    try {
-      setCreatingPairCode(true);
-      setError(null);
-      const code = await agentApi.createPairingCode(10);
-      setPairingCode(code.code);
-      setPairingExpiresAt(code.expiresAt);
-      const linked = await agentApi.listDevices();
-      setDevices(linked);
-    } catch (e: any) {
-      setError(e.message || 'Failed to create pairing code');
-    } finally {
-      setCreatingPairCode(false);
-    }
-  };
-
-  const refreshDevices = async () => {
-    try {
-      setDevicesLoading(true);
-      const linked = await agentApi.listDevices();
-      setDevices(linked);
-    } catch (e: any) {
-      setError(e.message || 'Failed to load linked devices');
-    } finally {
-      setDevicesLoading(false);
     }
   };
 
@@ -235,61 +190,6 @@ export default function Settings() {
                 <TextField label="Timezone" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} sx={{ width: 180 }} />
               </Stack>
             </Stack>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent>
-            <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-              Desktop Agent Pairing (Python EXE)
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Generate a one-time code here. On the desktop app, the employee enters this code plus the same{' '}
-              <strong>email and password</strong> as their company user account (create users under Team). Optional:
-              Google or legacy pairing in the app for special cases.
-            </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-              <Button variant="contained" onClick={createPairingCode} disabled={creatingPairCode}>
-                {creatingPairCode ? 'Generating...' : 'Generate 10-min code'}
-              </Button>
-              <Button variant="outlined" onClick={refreshDevices} disabled={devicesLoading}>
-                {devicesLoading ? 'Refreshing...' : 'Refresh linked devices'}
-              </Button>
-            </Stack>
-            {pairingCode && (
-              <Alert severity="info" sx={{ mb: 2 }}>
-                Pairing code: <strong>{pairingCode}</strong>
-                {pairingExpiresAt ? ` (expires ${new Date(pairingExpiresAt).toLocaleString()})` : ''}
-              </Alert>
-            )}
-            <Divider sx={{ my: 2 }} />
-            <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>
-              Linked devices
-            </Typography>
-            {!devices.length ? (
-              <Typography variant="body2" color="text.secondary">
-                No EXE devices linked yet.
-              </Typography>
-            ) : (
-              <Stack spacing={1.25}>
-                {devices.map((device) => (
-                  <Box key={device.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, p: 1.5 }}>
-                    <Typography variant="body2" fontWeight={600}>
-                      {device.machineName || 'Unknown machine'} {device.platform ? `(${device.platform})` : ''}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Last seen: {device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString() : 'Never'}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Version: {device.appVersion || '-'}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      Last activity: {device.lastActivity ? `${device.lastActivity.type} at ${new Date(device.lastActivity.createdAt).toLocaleString()}` : 'No activity yet'}
-                    </Typography>
-                  </Box>
-                ))}
-              </Stack>
-            )}
           </CardContent>
         </Card>
 

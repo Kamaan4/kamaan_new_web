@@ -49,6 +49,12 @@ interface DashboardActivityRow {
 
 interface DashboardData {
   clients: number;
+  activeProjects?: number;
+  ops?: {
+    utilizationPct: number;
+    openTimers: number;
+    hoursLoggedThisWeek: number;
+  };
   invoices: {
     total: number;
     overdueCount: number;
@@ -107,11 +113,16 @@ interface DashboardData {
     frequency: string;
     amountCents: number;
     nextDate: string;
+    billed?: boolean;
   }>;
 }
 
 function fmtMoney(currency: string, cents: number) {
-  return `${currency} ${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD" }).format(cents / 100);
+  } catch {
+    return `${currency} ${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+  }
 }
 
 function formatFeedTime(iso: string) {
@@ -638,10 +649,11 @@ function UpcomingRenewalsList({
             <Typography variant="caption" sx={{ color: flowPage.textSoft }}>
               {r.type.replace("_", " ").toLowerCase()} ·{" "}
               {new Date(r.nextDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              {r.billed ? " · billed" : " · not yet billed"}
             </Typography>
           </Box>
           <Typography variant="body2" sx={{ fontWeight: 700, color: flowPage.text, flexShrink: 0 }}>
-            {fmtMoney(currency, r.amountCents)}
+            {r.amountCents > 0 ? fmtMoney(currency, r.amountCents) : "—"}
           </Typography>
         </Stack>
       ))}
@@ -773,30 +785,30 @@ export default function Dashboard() {
         }}
       >
         <KpiCard
-          label="Active projects count"
+          label="Active clients"
           value={String(data.clients)}
-          sub="Clients / projects in workspace"
+          sub="Clients in workspace"
           icon={<FolderOpen />}
           accent="#6366f1"
         />
         <KpiCard
-          label="At-risk / over-budget flags"
-          value="—"
-          sub="Connect project budgets to enable"
+          label="Active projects"
+          value={String(data.activeProjects ?? 0)}
+          sub="Status = ACTIVE"
           icon={<WarningAmber />}
           accent="#f59e0b"
         />
         <KpiCard
-          label="Team utilization rate"
-          value="—"
-          sub="Timesheet data required"
+          label="Team utilization"
+          value={`${data.ops?.utilizationPct ?? 0}%`}
+          sub={`${data.ops?.hoursLoggedThisWeek ?? 0}h logged this week`}
           icon={<Groups />}
           accent="#14b8a6"
         />
         <KpiCard
-          label="Unsubmitted timesheets"
-          value="—"
-          sub="No pending submissions tracked"
+          label="Open timers"
+          value={String(data.ops?.openTimers ?? 0)}
+          sub="Running time entries"
           icon={<Schedule />}
           accent="#64748b"
         />

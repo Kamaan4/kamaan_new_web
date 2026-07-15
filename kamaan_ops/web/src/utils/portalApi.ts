@@ -72,6 +72,7 @@ export type PortalQuote = {
   totalCents: number;
   currency: string;
   issueDate: string;
+  dueDate?: string | null;
 };
 
 export type PortalInvoice = {
@@ -93,6 +94,35 @@ export type PortalMessage = {
   senderName: string;
   body: string;
   createdAt: string | null;
+};
+
+export type PortalMonthlyReport = {
+  client: { id: string; name: string };
+  period: { month: string; label: string };
+  projects: Array<{ name: string; status: string; progress: number; dueAt: string | null }>;
+  work: {
+    tasksCompleted: number;
+    completedTasks: Array<{ title: string; project: string; completedAt: string }>;
+    deliverablesShipped: number;
+    deliverables: Array<{ title: string; project: string; approved: boolean }>;
+    hoursLogged: number;
+    billableHours: number;
+    clientMessages: number;
+  };
+  billing: {
+    currency: string;
+    invoiceCount: number;
+    invoicedTotal: number;
+    paidTotal: number;
+    invoices: Array<{
+      number: string;
+      status: string;
+      total: number;
+      paid: number;
+      issuedOn: string;
+    }>;
+  };
+  marketing: null;
 };
 
 export const portalApi = {
@@ -118,7 +148,27 @@ export const portalApi = {
       body: JSON.stringify(data),
     }),
   quotes: () => portalRequest<PortalQuote[]>('/portal/quotes'),
+  approveQuote: (id: string) =>
+    portalRequest<PortalQuote>(`/portal/quotes/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  declineQuote: (id: string) =>
+    portalRequest<PortalQuote>(`/portal/quotes/${encodeURIComponent(id)}/decline`, { method: 'POST' }),
   invoices: () => portalRequest<PortalInvoice[]>('/portal/invoices'),
+  report: (month?: string) => {
+    const q = month ? `?month=${encodeURIComponent(month)}` : '';
+    return portalRequest<PortalMonthlyReport>(`/portal/report${q}`);
+  },
+  reportPdf: async (month?: string): Promise<Blob> => {
+    const token = getPortalToken();
+    const q = month ? `?month=${encodeURIComponent(month)}` : '';
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`${getApiBase()}/portal/report/pdf${q}`, { headers });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Failed to download PDF' }));
+      throw new ApiError(error.message || 'Failed to download PDF', error.code);
+    }
+    return response.blob();
+  },
   messages: (projectId: string) =>
     portalRequest<PortalMessage[]>(`/portal/projects/${encodeURIComponent(projectId)}/messages`),
   sendMessage: (projectId: string, body: string) =>

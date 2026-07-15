@@ -298,13 +298,6 @@ export type EmsOverviewStats = {
   shiftsThisWeek: number;
   openRequisitions: number;
   candidateStageCounts: Record<string, number>;
-  trackedDevicesOnline?: number;
-  /** Focus-time seconds per local hour (server day boundary), length 24 */
-  activityTodayByHour?: number[];
-  topAppsToday?: { key: string; seconds: number }[];
-  /** YYYY-MM-DD for which activity fields were computed */
-  activityDateYmd?: string;
-  organizationTotalFocusSecondsToday?: number;
   shiftsActiveNow?: number;
   primaryOwner?: { name: string | null; email: string } | null;
 };
@@ -421,61 +414,7 @@ export const emsApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
-  agentDevices: (userId: string) =>
-    apiRequest<
-      {
-        id: string;
-        label: string | null;
-        machineName: string | null;
-        platform: string | null;
-        appVersion: string | null;
-        externalDeviceId: string | null;
-        lastSeenAt: string | null;
-        createdAt: string;
-      }[]
-    >(`/ems/users/${encodeURIComponent(userId)}/agent-devices`),
-  agentActivity: (userId: string, from?: string, to?: string) => {
-    const q = new URLSearchParams();
-    if (from) q.set('from', from);
-    if (to) q.set('to', to);
-    const qs = q.toString();
-    return apiRequest<
-      {
-        id: string;
-        deviceId: string;
-        type: string;
-        startedAt: string | null;
-        endedAt: string | null;
-        payload: unknown;
-        createdAt: string;
-      }[]
-    >(`/ems/users/${encodeURIComponent(userId)}/agent-activity${qs ? `?${qs}` : ''}`);
-  },
-  agentScreenshots: (userId: string, from?: string, to?: string) => {
-    const q = new URLSearchParams();
-    if (from) q.set('from', from);
-    if (to) q.set('to', to);
-    const qs = q.toString();
-    return apiRequest<
-      {
-        id: string;
-        deviceId: string;
-        capturedAt: string;
-        width: number | null;
-        height: number | null;
-        createdAt: string;
-      }[]
-    >(`/ems/users/${encodeURIComponent(userId)}/agent-screenshots${qs ? `?${qs}` : ''}`);
-  },
 };
-
-/** Authenticated screenshot image URL (use in <img src={...} />). */
-export async function emsAgentScreenshotUrl(screenshotId: string): Promise<string> {
-  const token = await getDownloadToken();
-  const base = getApiBase();
-  const q = token ? `?token=${encodeURIComponent(token)}` : '';
-  return `${base}/ems/agent-screenshots/${encodeURIComponent(screenshotId)}/file${q}`;
-}
 
 export const quotesApi = {
   list: (clientId?: string) =>
@@ -496,6 +435,11 @@ export const quotesApi = {
       method: 'POST',
       body: JSON.stringify({}),
     }),
+  pdfUrl: async (id: string): Promise<string | null> => {
+    const token = await getDownloadToken();
+    if (!token) return null;
+    return `${getApiBase()}/quotes/${encodeURIComponent(id)}/pdf?token=${encodeURIComponent(token)}`;
+  },
 };
 
 export const teamsApi = {
@@ -1039,26 +983,5 @@ export const portalUsersApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
-};
-
-export const agentApi = {
-  createPairingCode: (expiresInMinutes = 10) =>
-    apiRequest<{ id: string; code: string; expiresAt: string }>('/agent/pairing-codes', {
-      method: 'POST',
-      body: JSON.stringify({ expiresInMinutes }),
-    }),
-  listDevices: () =>
-    apiRequest<Array<{
-      id: string;
-      userId?: string | null;
-      label?: string | null;
-      machineName?: string | null;
-      platform?: string | null;
-      appVersion?: string | null;
-      externalDeviceId?: string | null;
-      lastSeenAt?: string | null;
-      createdAt: string;
-      lastActivity?: { type: string; createdAt: string } | null;
-    }>>('/agent/devices'),
 };
 

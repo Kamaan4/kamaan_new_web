@@ -30,11 +30,9 @@ import CrmOverview from "./pages/CrmOverview";
 import CrmContacts from "./pages/CrmContacts";
 import CrmPipeline from "./pages/CrmPipeline";
 import EmsOverview from "./pages/EmsOverview";
-import EmsSupervise from "./pages/EmsSupervise";
 import EmsShifts from "./pages/EmsShifts";
 import EmsCalendar from "./pages/EmsCalendar";
 import EmsHiring from "./pages/EmsHiring";
-import EmsEmployeeAgent from "./pages/EmsEmployeeAgent";
 import MarketingOverview from "./pages/MarketingOverview";
 import MarketingSeo from "./pages/MarketingSeo";
 import MarketingMeta from "./pages/MarketingMeta";
@@ -48,10 +46,10 @@ import PortalOverview from "./pages/portal/PortalOverview";
 import PortalProject from "./pages/portal/PortalProject";
 import PortalQuotes from "./pages/portal/PortalQuotes";
 import PortalInvoices from "./pages/portal/PortalInvoices";
+import PortalReport from "./pages/portal/PortalReport";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppIndexRedirect from "./components/AppIndexRedirect";
-import AdminEmsSuperviseRoute from "./components/AdminEmsSuperviseRoute";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID || "";
@@ -127,22 +125,6 @@ function App() {
               <Route path="crm/clients" element={<Clients />} />
               <Route path="crm" element={<CrmOverview />} />
               <Route path="ems" element={<EmsOverview />} />
-              <Route
-                path="ems/supervise"
-                element={
-                  <AdminEmsSuperviseRoute>
-                    <EmsSupervise />
-                  </AdminEmsSuperviseRoute>
-                }
-              />
-              <Route
-                path="ems/supervise/:userId/agent"
-                element={
-                  <AdminEmsSuperviseRoute>
-                    <EmsEmployeeAgent />
-                  </AdminEmsSuperviseRoute>
-                }
-              />
               <Route path="ems/shifts" element={<EmsShifts />} />
               <Route path="ems/calendar" element={<EmsCalendar />} />
               <Route path="ems/hiring" element={<EmsHiring />} />
@@ -161,6 +143,7 @@ function App() {
               <Route path="projects/:projectId" element={<PortalProject />} />
               <Route path="quotes" element={<PortalQuotes />} />
               <Route path="invoices" element={<PortalInvoices />} />
+              <Route path="report" element={<PortalReport />} />
             </Route>
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>

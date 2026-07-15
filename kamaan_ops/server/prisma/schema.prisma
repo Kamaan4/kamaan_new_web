@@ -38,9 +38,6 @@ model Company {
   teams             Team[]
   groupMessages     GroupMessage[]
   directMessages    DirectMessage[]
-  trackedDevices    TrackedDevice[]
-  pairingCodes      PairingCode[]
-  employeeActivities EmployeeActivity[]
   contacts         Contact[]
   deals            Deal[]
   tasks            Task[]
@@ -52,7 +49,6 @@ model Company {
   emsCalendarReminders EmsCalendarReminder[]
   emsJobRequisitions  EmsJobRequisition[]
   emsCandidates       EmsCandidate[]
-  agentScreenshots    AgentScreenshot[]
   workspaceNotifications WorkspaceNotification[]
   companyCustomRoles CompanyCustomRole[]
   homeSpaces         HomeSpace[]
@@ -107,12 +103,10 @@ model User {
   groupMessages GroupMessage[]
   directMessagesSent     DirectMessage[] @relation("DirectMessageSender")
   directMessagesReceived DirectMessage[] @relation("DirectMessageRecipient")
-  createdPairingCodes PairingCode[] @relation("PairingCodeCreatedBy")
   emsProfile            EmsEmployeeProfile? @relation("EmsEmployeeSubject")
   emsShiftAssignments   EmsShiftAssignment[]
   emsCalendarRemindersCreated EmsCalendarReminder[] @relation("EmsCalendarReminderCreatedBy")
   managedEmsProfiles    EmsEmployeeProfile[] @relation("EmsProfileManager")
-  trackedDevices        TrackedDevice[]
   workspaceNotificationsReceived WorkspaceNotification[] @relation("WorkspaceNotificationRecipient")
   workspaceNotificationsSent     WorkspaceNotification[] @relation("WorkspaceNotificationActor")
   ownedHomeSpaces                HomeSpace[]             @relation("HomeSpaceOwner")
@@ -277,82 +271,6 @@ model TaskComment {
 
   @@index([taskId, createdAt])
   @@index([companyId])
-}
-
-model PairingCode {
-  id         String   @id @default(cuid())
-  code       String   @unique
-  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId  String
-  createdBy  User?    @relation("PairingCodeCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  createdByUserId String?
-  expiresAt  DateTime
-  usedAt     DateTime?
-  usedByDeviceId String?
-  usedByDevice TrackedDevice? @relation(fields: [usedByDeviceId], references: [id], onDelete: SetNull)
-  createdAt  DateTime @default(now())
-
-  @@index([companyId, expiresAt])
-}
-
-model TrackedDevice {
-  id          String   @id @default(cuid())
-  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId   String
-  /// Employee this device is registered to (after Google + pairing).
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  userId      String?
-  label       String?
-  machineName String?
-  platform    String?
-  appVersion  String?
-  externalDeviceId String?
-  authTokenHash String
-  lastSeenAt  DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  employeeActivities EmployeeActivity[]
-  pairingCodesUsed PairingCode[]
-  agentScreenshots   AgentScreenshot[]
-
-  @@index([companyId, lastSeenAt])
-  @@index([externalDeviceId])
-  @@index([companyId, userId])
-}
-
-/// Screenshot captured by the desktop agent (binary on disk under server/uploads).
-model AgentScreenshot {
-  id         String   @id @default(cuid())
-  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId  String
-  device     TrackedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  deviceId   String
-  capturedAt DateTime
-  /// Path relative to uploads dir, e.g. `agent-screenshots/{id}.jpg`
-  filePath   String
-  width      Int?
-  height     Int?
-  createdAt  DateTime @default(now())
-
-  @@index([companyId, createdAt])
-  @@index([deviceId, createdAt])
-}
-
-model EmployeeActivity {
-  id         String   @id @default(cuid())
-  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId  String
-  device     TrackedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  deviceId   String
-  type       String
-  startedAt  DateTime?
-  endedAt    DateTime?
-  payload    Json?
-  createdAt  DateTime @default(now())
-
-  @@index([companyId, createdAt])
-  @@index([deviceId, createdAt])
 }
 
 enum UserRole {
@@ -736,6 +654,9 @@ model ClientBillingPlan {
   frequency  BillingFrequency // monthly, one‑time, etc.
   scopeText  String?
   overageRules String? // free‑text description for now
+
+  /// When a draft/issued invoice was last auto-created (or manually marked) from this plan.
+  lastBilledAt DateTime?
 
   isActive Boolean  @default(true)
 

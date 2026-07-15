@@ -1,4 +1,7 @@
-"""Generate EMS_SYSTEM_FLOW_REPORT.pdf from EMS_SYSTEM_FLOW_REPORT.md (simple layout)."""
+"""SUPERSEDED (2026-07-15) — do not use. See docs/OPS-CLEANUP-PLAN.md at repo root.
+
+Generate EMS_SYSTEM_FLOW_REPORT.pdf from EMS_SYSTEM_FLOW_REPORT.md (simple layout).
+"""
 from __future__ import annotations
 
 import re

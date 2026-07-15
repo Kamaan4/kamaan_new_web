@@ -6,6 +6,7 @@ import {
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import ReceiptOutlined from "@mui/icons-material/ReceiptOutlined";
+import AssessmentOutlined from "@mui/icons-material/AssessmentOutlined";
 import Logout from "@mui/icons-material/Logout";
 import { portalApi, getPortalToken, clearPortalToken, PortalProfile } from "../../utils/portalApi";
 
@@ -13,6 +14,7 @@ const navItems = [
   { to: "/portal", label: "Overview", icon: <HomeOutlined fontSize="small" />, end: true },
   { to: "/portal/quotes", label: "Quotes", icon: <DescriptionOutlined fontSize="small" /> },
   { to: "/portal/invoices", label: "Invoices", icon: <ReceiptOutlined fontSize="small" /> },
+  { to: "/portal/report", label: "Monthly report", icon: <AssessmentOutlined fontSize="small" /> },
 ];
 
 export default function PortalLayout() {

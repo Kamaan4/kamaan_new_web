@@ -14,12 +14,9 @@ import {
   Link as LinkIcon,
   Add,
   Palette,
-  Bolt,
-  Apps,
   Checklist,
   Circle,
   MoreHoriz,
-  FileUpload,
   AutoAwesome,
   VisibilityOff,
   ContentCopy,
@@ -33,12 +30,8 @@ import {
   Gesture,
   CreateNewFolder,
   Settings,
-  Badge,
   AttachMoney,
   SortByAlpha,
-  UploadFile,
-  CloudUpload,
-  Description,
   Security,
 } from "@mui/icons-material";
 import { useTheme } from "@mui/material/styles";
@@ -58,23 +51,18 @@ export type CreateNewItem =
   | "dashboard"
   | "whiteboard"
   | "folder"
-  | "from-template"
-  | "import";
+  | "from-template";
 
-export type ImportItem = "csv" | "clickup" | "notion" | "asana";
+export type TemplateItem = "browse";
 
-export type TemplateItem = "browse" | "save-current";
-
-export type MoreMenuItem = "space-settings" | "task-ids" | "billable-tracking" | "billable-settings" | "sort-a-z";
+export type MoreMenuItem = "space-settings" | "billable-tracking" | "sort-a-z";
 
 export type SpaceMenuAction =
   | { type: "rename" }
   | { type: "copy-link" }
   | { type: "create-new"; item: CreateNewItem }
-  | { type: "import"; item: ImportItem }
   | { type: "template"; item: TemplateItem }
   | { type: "color-icon" }
-  | { type: "automations" }
   | { type: "custom-fields" }
   | { type: "task-statuses" }
   | { type: "more"; item: MoreMenuItem }
@@ -165,18 +153,12 @@ export default function SpaceContextMenu({ anchorPosition, target, onClose, onAc
 
   const [createAnchor, setCreateAnchor] = React.useState<HTMLElement | null>(null);
   const [moreAnchor, setMoreAnchor] = React.useState<HTMLElement | null>(null);
-  const [importsAnchor, setImportsAnchor] = React.useState<HTMLElement | null>(null);
   const [templatesAnchor, setTemplatesAnchor] = React.useState<HTMLElement | null>(null);
-  const [importSubAnchor, setImportSubAnchor] = React.useState<HTMLElement | null>(null);
-  const [billableAnchor, setBillableAnchor] = React.useState<HTMLElement | null>(null);
 
   const clearSubAnchors = () => {
     setCreateAnchor(null);
     setMoreAnchor(null);
-    setImportsAnchor(null);
     setTemplatesAnchor(null);
-    setImportSubAnchor(null);
-    setBillableAnchor(null);
   };
 
   const closeAll = () => {
@@ -191,16 +173,10 @@ export default function SpaceContextMenu({ anchorPosition, target, onClose, onAc
     onClose();
   };
 
-  const openSub = (
-    key: "create" | "more" | "imports" | "templates" | "importSub" | "billable",
-    el: HTMLElement
-  ) => {
+  const openSub = (key: "create" | "more" | "templates", el: HTMLElement) => {
     setCreateAnchor(key === "create" ? el : null);
     setMoreAnchor(key === "more" ? el : null);
-    setImportsAnchor(key === "imports" ? el : null);
     setTemplatesAnchor(key === "templates" ? el : null);
-    setImportSubAnchor(key === "importSub" ? el : null);
-    setBillableAnchor(key === "billable" ? el : null);
   };
 
   const subPaper = submenuPaperSx(theme.palette.mode);
@@ -242,21 +218,12 @@ export default function SpaceContextMenu({ anchorPosition, target, onClose, onAc
           onClick={() => run({ type: "color-icon" })}
           disabled={builtin}
         />
-        <MenuRow icon={<Bolt sx={{ fontSize: 20 }} />} label="Automations" onClick={() => run({ type: "automations" })} disabled={builtin} />
-        <MenuRow icon={<Apps sx={{ fontSize: 20 }} />} label="ClickApps" disabled />
         <MenuRow icon={<Checklist sx={{ fontSize: 20 }} />} label="Custom Fields" onClick={() => run({ type: "custom-fields" })} />
         <MenuRow icon={<Circle sx={{ fontSize: 20 }} />} label="Task statuses" onClick={() => run({ type: "task-statuses" })} />
         <MenuRow icon={<MoreHoriz sx={{ fontSize: 20 }} />} label="More" hasSubmenu onMouseEnter={(e) => openSub("more", e.currentTarget)} />
 
         <Divider sx={{ my: 0.5 }} />
 
-        <MenuRow
-          icon={<FileUpload sx={{ fontSize: 20 }} />}
-          label="Imports"
-          hasSubmenu
-          disabled={builtin}
-          onMouseEnter={(e) => openSub("imports", e.currentTarget)}
-        />
         <MenuRow
           icon={<AutoAwesome sx={{ fontSize: 20 }} />}
           label="Templates"
@@ -329,28 +296,6 @@ export default function SpaceContextMenu({ anchorPosition, target, onClose, onAc
         <SubMenuItem icon={<CreateNewFolder fontSize="small" />} label="Folder" onClick={() => run({ type: "create-new", item: "folder" })} />
         <Divider />
         <SubMenuItem icon={<AutoAwesome fontSize="small" />} label="From template" onClick={() => run({ type: "create-new", item: "from-template" })} />
-        <SubMenuItem
-          icon={<FileUpload fontSize="small" />}
-          label="Import"
-          hasSubmenu
-          onMouseEnter={(e) => openSub("importSub", e.currentTarget)}
-        />
-      </Menu>
-
-      {/* Import (under Create new) */}
-      <Menu
-        anchorEl={importSubAnchor}
-        open={Boolean(importSubAnchor)}
-        onClose={() => setImportSubAnchor(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
-        slotProps={{ paper: { sx: subPaper } }}
-        MenuListProps={{ onMouseLeave: () => setImportSubAnchor(null) }}
-      >
-        <SubMenuItem icon={<UploadFile fontSize="small" />} label="CSV" onClick={() => run({ type: "import", item: "csv" })} />
-        <SubMenuItem icon={<CloudUpload fontSize="small" />} label="ClickUp" onClick={() => run({ type: "import", item: "clickup" })} />
-        <SubMenuItem icon={<CloudUpload fontSize="small" />} label="Notion" onClick={() => run({ type: "import", item: "notion" })} />
-        <SubMenuItem icon={<CloudUpload fontSize="small" />} label="Asana" onClick={() => run({ type: "import", item: "asana" })} />
       </Menu>
 
       {/* More */}
@@ -365,45 +310,13 @@ export default function SpaceContextMenu({ anchorPosition, target, onClose, onAc
       >
         <SubMenuItem icon={<Settings fontSize="small" />} label="All Space settings" onClick={() => run({ type: "more", item: "space-settings" })} disabled={builtin} />
         <Divider />
-        <SubMenuItem icon={<Badge fontSize="small" />} label="Customize Task IDs" onClick={() => run({ type: "more", item: "task-ids" })} disabled={builtin} />
         <SubMenuItem
           icon={<AttachMoney fontSize="small" />}
-          label="Billable Time Tracking"
-          hasSubmenu
+          label="Enable billable tracking"
+          onClick={() => run({ type: "more", item: "billable-tracking" })}
           disabled={builtin}
-          onMouseEnter={(e) => openSub("billable", e.currentTarget)}
         />
         <SubMenuItem icon={<SortByAlpha fontSize="small" />} label="Sort items A to Z" onClick={() => run({ type: "more", item: "sort-a-z" })} disabled={builtin} />
-      </Menu>
-
-      {/* Billable Time Tracking */}
-      <Menu
-        anchorEl={billableAnchor}
-        open={Boolean(billableAnchor)}
-        onClose={() => setBillableAnchor(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
-        slotProps={{ paper: { sx: subPaper } }}
-        MenuListProps={{ onMouseLeave: () => setBillableAnchor(null) }}
-      >
-        <SubMenuItem icon={<AttachMoney fontSize="small" />} label="Enable tracking" onClick={() => run({ type: "more", item: "billable-tracking" })} />
-        <SubMenuItem icon={<Settings fontSize="small" />} label="Tracking settings" onClick={() => run({ type: "more", item: "billable-settings" })} />
-      </Menu>
-
-      {/* Imports (top-level) */}
-      <Menu
-        anchorEl={importsAnchor}
-        open={Boolean(importsAnchor)}
-        onClose={() => setImportsAnchor(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
-        slotProps={{ paper: { sx: subPaper } }}
-        MenuListProps={{ onMouseLeave: () => setImportsAnchor(null) }}
-      >
-        <SubMenuItem icon={<UploadFile fontSize="small" />} label="CSV" onClick={() => run({ type: "import", item: "csv" })} />
-        <SubMenuItem icon={<CloudUpload fontSize="small" />} label="ClickUp" onClick={() => run({ type: "import", item: "clickup" })} />
-        <SubMenuItem icon={<CloudUpload fontSize="small" />} label="Notion" onClick={() => run({ type: "import", item: "notion" })} />
-        <SubMenuItem icon={<CloudUpload fontSize="small" />} label="Asana" onClick={() => run({ type: "import", item: "asana" })} />
       </Menu>
 
       {/* Templates */}
@@ -417,7 +330,6 @@ export default function SpaceContextMenu({ anchorPosition, target, onClose, onAc
         MenuListProps={{ onMouseLeave: () => setTemplatesAnchor(null) }}
       >
         <SubMenuItem icon={<AutoAwesome fontSize="small" />} label="Browse templates" onClick={() => run({ type: "template", item: "browse" })} />
-        <SubMenuItem icon={<Description fontSize="small" />} label="Save as template" onClick={() => run({ type: "template", item: "save-current" })} />
       </Menu>
     </>
   );

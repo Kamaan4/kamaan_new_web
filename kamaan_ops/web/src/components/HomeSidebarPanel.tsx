@@ -742,8 +742,8 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
         setToast("Space settings saved");
         return;
       }
-      if (action.type === "import" || action.type === "template" || action.type === "create-new") {
-        setToast("Create and import options apply to custom spaces only");
+      if (action.type === "template" || action.type === "create-new") {
+        setToast("Create and template options apply to custom spaces only");
         return;
       }
       if (action.type === "more") {
@@ -797,20 +797,10 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
           case "from-template":
             applySpaceFromTemplate(t.spaceId);
             break;
-          case "import":
-            setToast("Import — CSV and integrations coming soon");
-            break;
         }
-        break;
-      case "import":
-        setToast(`Import from ${action.item} — coming soon`);
         break;
       case "template":
-        if (action.item === "browse") {
-          applySpaceFromTemplate(t.spaceId);
-        } else {
-          setToast("Save as template — coming soon");
-        }
+        applySpaceFromTemplate(t.spaceId);
         break;
       case "more":
         switch (action.item) {
@@ -822,14 +812,8 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
             setSpaceColorDialog({ spaceId: t.spaceId });
             break;
           }
-          case "task-ids":
-            setToast("Customize Task IDs — coming soon");
-            break;
           case "billable-tracking":
             setToast("Billable time tracking enabled for this space");
-            break;
-          case "billable-settings":
-            setToast("Billable tracking settings — coming soon");
             break;
           case "sort-a-z":
             sortSpaceItemsAz(t.spaceId);
@@ -840,9 +824,6 @@ export default function HomeSidebarPanel({ paths, mutedColor, activeBg, activeCo
         setSpaceColorPick(space.color || colorForKey(space.id));
         setSpaceIconPick((space.icon || space.name.slice(0, 1)).toUpperCase());
         setSpaceColorDialog({ spaceId: t.spaceId });
-        break;
-      case "automations":
-        setToast("Automations — connect triggers in a future update");
         break;
       case "custom-fields":
         navigate({ pathname: paths.allTasks, search: "?panel=fields" });

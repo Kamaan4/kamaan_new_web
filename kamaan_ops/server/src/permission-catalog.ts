@@ -25,7 +25,6 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { group: "CRM", key: "crm.view", label: "Open CRM workspace" },
   { group: "CRM", key: "crm.manage", label: "Edit CRM pipeline & contacts" },
   { group: "EMS", key: "ems.view", label: "Open EMS workspace" },
-  { group: "EMS", key: "ems.supervise", label: "EMS supervise / agent activity" },
   { group: "EMS", key: "ems.manage", label: "Manage shifts, calendar, hiring" },
   { group: "Tasks", key: "tasks.view", label: "Tasks / home overview" },
   { group: "Tasks", key: "tasks.kanban", label: "Kanban boards" },
@@ -44,13 +43,27 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
 
 export const ALL_PERMISSION_KEYS: string[] = PERMISSION_CATALOG.map((p) => p.key);
 
-/** Keys granted to legacy `USER` rows with no custom role (backward compatible).
- * Manager/admin-only sections (departments, marketing, supervise, admin) are opt-in
- * via roles, so they're excluded here. */
+/** Keys granted to legacy `USER` rows with no custom role.
+ * Slim employee baseline: work + chat + HR view — not Money, CRM manage,
+ * departments, marketing, or admin. Use a custom role to grant more. */
 export const LEGACY_USER_DEFAULT_PERMISSION_KEYS: string[] = ALL_PERMISSION_KEYS.filter(
   (k) =>
     !k.startsWith("admin.") &&
     !k.startsWith("marketing.") &&
-    k !== "ems.supervise" &&
-    k !== "departments.view"
+    !k.startsWith("invoices.") &&
+    !k.startsWith("quotes.") &&
+    !k.startsWith("products.") &&
+    !k.startsWith("bank_accounts.") &&
+    !k.startsWith("crm.") &&
+    k !== "clients.create" &&
+    k !== "clients.edit" &&
+    k !== "clients.delete" &&
+    k !== "clients.billing_plans" &&
+    k !== "clients.billable_items" &&
+    k !== "clients.internal_notes" &&
+    k !== "departments.view" &&
+    k !== "settings.company" &&
+    k !== "requests.triage" &&
+    k !== "projects.manage" &&
+    k !== "ems.manage"
 );

@@ -41,7 +41,6 @@ import {
   GridView,
   Contacts,
   AccountTree,
-  SupervisedUserCircle,
   Schedule,
   CalendarMonth,
   PersonSearch,
@@ -93,8 +92,6 @@ export default function Layout() {
     logout();
     navigate("/login");
   };
-
-  const canEmsSupervise = user?.role === "OWNER" || user?.role === "ADMIN";
 
   // Plain employees (a USER with no allocation/management powers) get a slim,
   // personal sidebar — no workspace switcher. Admins/managers keep the switcher.
@@ -174,9 +171,6 @@ export default function Layout() {
         { key: "users", text: "User accounts", path: "/app/team/users", icon: <GroupAdd fontSize="small" />, perm: "admin.users" },
         { key: "roles", text: "Roles & access", path: "/app/team/roles", icon: <Security fontSize="small" />, perm: "admin.roles" },
       ] },
-      { key: "monitoring", label: "Monitoring", icon: <SupervisedUserCircle />, items: [
-        { key: "monitoring", text: "Supervise", path: "/app/ems/supervise", icon: <SupervisedUserCircle fontSize="small" />, perm: "ems.supervise" },
-      ] },
       { key: "settings", label: "Settings", icon: <Settings />, items: [
         { key: "settings", text: "Company settings", path: "/app/settings", icon: <Settings fontSize="small" />, perm: "settings.company" },
       ] },
@@ -206,7 +200,6 @@ export default function Layout() {
     if (p.startsWith("/app/tasks")) persistWorkspace("task");
     else if (p.startsWith("/app/marketing")) persistWorkspace("marketing");
     else if (p.startsWith("/app/crm")) persistWorkspace("crm");
-    else if (p.startsWith("/app/ems/supervise")) persistWorkspace("monitoring");
     else if (p.startsWith("/app/ems")) persistWorkspace("hr");
     else if (p.startsWith("/app/team")) persistWorkspace("hr");
     else if (p.startsWith("/app/settings")) {
@@ -232,8 +225,6 @@ export default function Layout() {
         return <Business fontSize="small" />;
       case "hr":
         return <People fontSize="small" />;
-      case "monitoring":
-        return <SupervisedUserCircle fontSize="small" />;
       case "billing":
         return <AttachMoney fontSize="small" />;
       case "marketing":
@@ -444,7 +435,7 @@ export default function Layout() {
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pt: 1.5, pb: 0.5, letterSpacing: "0.08em" }}>
               SWITCH PRODUCT
             </Typography>
-            {WORKSPACE_MENU_ORDER.filter((id) => id !== "monitoring" || canEmsSupervise).map((id) => (
+            {WORKSPACE_MENU_ORDER.map((id) => (
               <MenuItem
                 key={id}
                 selected={workspace === id}

@@ -43,7 +43,7 @@ import InvoiceDraftCreateOrder from './InvoiceDraftCreateOrder';
 import { StatusPill, type StatusPillTone } from '../components/StatusPill';
 
 const INVOICE_STATUS_LABEL: Record<string, string> = {
-  SENT: 'Unpaid',
+  SENT: 'Issued',
   PAID: 'Paid',
   OVERDUE: 'Overdue',
   CANCELLED: 'Cancelled',
@@ -501,15 +501,21 @@ export default function InvoiceEdit() {
     if (!invoice) return;
     // Open the tab synchronously (on the click) so the browser doesn't block it,
     // then point it at the URL once the short-lived download token resolves.
-    const win = window.open('', '_blank', 'noopener,noreferrer');
-    const url = await invoicePdfUrl(invoice.id);
-    if (!url) {
+    // Do NOT use noopener — that nulls window.opener and blocks location assignment.
+    const win = window.open('about:blank', '_blank');
+    try {
+      const url = await invoicePdfUrl(invoice.id);
+      if (!url) {
+        win?.close();
+        setError('Please log in to generate PDF');
+        return;
+      }
+      if (win) win.location.href = url;
+      else window.open(url, '_blank');
+    } catch (e: any) {
       win?.close();
-      setError('Please log in to generate PDF');
-      return;
+      setError(e?.message || 'Failed to generate PDF');
     }
-    if (win) win.location.href = url;
-    else window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const balanceCents = invoice ? Math.max(0, invoice.totalCents - (invoice.amountPaidCents || 0)) : 0;
@@ -562,7 +568,8 @@ export default function InvoiceEdit() {
       loadInvoice();
       loadClients();
     } catch (e: any) {
-      setError(e.message || 'Failed to generate invoice');
+      setFinalizeOpen(false);
+      setError(e.message || 'Could not issue invoice — fix the error above and try again.');
     } finally {
       setSaving(false);
     }
@@ -807,6 +814,29 @@ export default function InvoiceEdit() {
                 <Button variant="outlined" startIcon={<PictureAsPdf />} onClick={openPdf}>
                   View PDF
                 </Button>
+                <Button
+                  variant="contained"
+                  onClick={async () => {
+                    try {
+                      setSaving(true);
+                      setError(null);
+                      const r = await apiRequest<{ to: string }>(`/invoices/${invoice!.id}/send`, {
+                        method: 'POST',
+                        body: JSON.stringify({}),
+                      });
+                      setSaveSuccess(true);
+                      setError(null);
+                      alert(`Invoice emailed to ${r.to}`);
+                    } catch (e: any) {
+                      setError(e.message || 'Failed to send invoice');
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  disabled={saving}
+                >
+                  Send to client
+                </Button>
                 <Button variant="contained" color="success" startIcon={<CheckCircle />} onClick={openPaymentDialog}>
                   Record payment
                 </Button>
@@ -954,19 +984,19 @@ export default function InvoiceEdit() {
       />
 
       <Dialog open={finalizeOpen} onClose={() => setFinalizeOpen(false)}>
-        <DialogTitle>Generate invoice?</DialogTitle>
+        <DialogTitle>Issue invoice?</DialogTitle>
         <DialogContent>
           <Typography>
-            This will save your draft and assign a final invoice number (KS-YY-NNNN, e.g. KS-26-0001). The invoice will be marked as <strong>Sent</strong> and can no longer be edited.
+            This will save your draft and assign a final invoice number (KS-YY-NNNN, e.g. KS-26-0001). The invoice will be marked as <strong>Issued</strong> and can no longer be edited.
           </Typography>
           <Typography sx={{ mt: 1 }} color="text.secondary" variant="body2">
-            You can mark it as paid once you receive payment.
+            It still won&apos;t email the client until you use Send to client. You can record payments once money arrives.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setFinalizeOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={handleFinalize} disabled={saving}>
-            Generate Invoice
+            {saving ? 'Issuing…' : 'Issue invoice'}
           </Button>
         </DialogActions>
       </Dialog>

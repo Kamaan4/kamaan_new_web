@@ -26,7 +26,7 @@ function createToken(user: { id: string; companyId: string; role: string; email:
 }
 
 /** Issue a short-lived (90s) download-scoped token so full session JWTs never appear in URLs. */
-function createDownloadToken(userId: string, companyId: string): string {
+export function createDownloadToken(userId: string, companyId: string): string {
   return jwt.sign(
     { sub: userId, companyId, kind: "download" },
     JWT_SECRET!,

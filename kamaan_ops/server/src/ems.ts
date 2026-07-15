@@ -1,60 +1,13 @@
 import { Router, Request, Response } from "express";
-import path from "path";
-import fs from "fs";
 import prisma from "./prisma";
-import { requireAuth, authQueryToken, type AuthRequest } from "./auth";
+import { requireAuth } from "./auth";
 
 const router = Router();
-
-async function canViewAgentDataForUser(
-  authUser: { id: string; companyId: string; role: string },
-  _targetUserId: string
-): Promise<boolean> {
-  return authUser.role === "OWNER" || authUser.role === "ADMIN";
-}
 
 function parseIsoDate(s: unknown): Date | null {
   if (typeof s !== "string" || !s.trim()) return null;
   const d = new Date(s.trim());
   return Number.isNaN(d.getTime()) ? null : d;
-}
-
-/** Match web `normalizeAppKey` for company-wide app rollups. */
-function normAppKeyForRollup(key: string): string {
-  const raw = key.trim();
-  if (!raw) return "unknown";
-  const slash = raw.replace(/\\/g, "/");
-  const lower = slash.toLowerCase();
-  const exeMatch = lower.match(/([^/]+)\.exe$/);
-  if (exeMatch?.[1]) return exeMatch[1];
-  const parenMatch = lower.match(/^(.+?)\s*\(\d+\)\s*$/);
-  if (parenMatch?.[1]) return parenMatch[1].trim();
-  const split = lower.split(/\s[-–|:]\s/)[0];
-  return (split ?? lower).trim() || lower;
-}
-
-function overviewDayBounds(req: Request): { dayStart: Date; dayEnd: Date; dateYmd: string } {
-  const raw0 = req.query?.date;
-  const raw = Array.isArray(raw0) ? raw0[0] : raw0;
-  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
-    const parts = raw.trim().split("-");
-    const y = Number(parts[0]);
-    const mo = Number(parts[1]);
-    const d = Number(parts[2]);
-    if (Number.isFinite(y) && Number.isFinite(mo) && Number.isFinite(d)) {
-      const dayStart = new Date(y, mo - 1, d, 0, 0, 0, 0);
-      const dayEnd = new Date(y, mo - 1, d, 23, 59, 59, 999);
-      return { dayStart, dayEnd, dateYmd: raw.trim() };
-    }
-  }
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const d = now.getDate();
-  const dayStart = new Date(y, m, d, 0, 0, 0, 0);
-  const dayEnd = new Date(y, m, d, 23, 59, 59, 999);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return { dayStart, dayEnd, dateYmd: `${y}-${pad(m + 1)}-${pad(d)}` };
 }
 
 /** GET /ems/overview */
@@ -67,11 +20,7 @@ router.get("/ems/overview", requireAuth, async (req: Request, res: Response) => 
     const weekEnd = new Date(now);
     weekEnd.setDate(weekEnd.getDate() + 7);
 
-    const staleBefore = new Date(now.getTime() - 15 * 60 * 1000);
-
-    const { dayStart, dayEnd, dateYmd } = overviewDayBounds(req);
-
-    const [userCount, activeProfiles, shiftsThisWeek, openRequisitions, candidatesByStage, trackedDevicesOnline, todayStatsRows, shiftsActiveNow, primaryOwner] =
+    const [userCount, activeProfiles, shiftsThisWeek, openRequisitions, candidatesByStage, shiftsActiveNow, primaryOwner] =
       await Promise.all([
         prisma.user.count({ where: { companyId } }),
         prisma.emsEmployeeProfile.count({
@@ -91,17 +40,6 @@ router.get("/ems/overview", requireAuth, async (req: Request, res: Response) => 
           by: ["stage"],
           where: { companyId },
           _count: { _all: true },
-        }),
-        prisma.trackedDevice.count({
-          where: { companyId, lastSeenAt: { gte: staleBefore } },
-        }),
-        prisma.employeeActivity.findMany({
-          where: {
-            companyId,
-            type: "stats_window",
-            OR: [{ endedAt: { gte: dayStart, lte: dayEnd } }, { createdAt: { gte: dayStart, lte: dayEnd } }],
-          },
-          select: { payload: true, endedAt: true, startedAt: true, createdAt: true },
         }),
         prisma.emsShiftAssignment.count({
           where: {
@@ -123,46 +61,12 @@ router.get("/ems/overview", requireAuth, async (req: Request, res: Response) => 
       stageCounts[row.stage] = row._count._all;
     }
 
-    const activityTodayByHour = new Array<number>(24).fill(0);
-    const appSeconds = new Map<string, number>();
-    for (const row of todayStatsRows) {
-      const t = row.endedAt ?? row.startedAt ?? row.createdAt;
-      if (!t) continue;
-      if (t < dayStart || t > dayEnd) continue;
-      const hour = t.getHours();
-      const pl = row.payload;
-      if (!pl || typeof pl !== "object" || Array.isArray(pl)) continue;
-      const focusRaw = (pl as Record<string, unknown>).focus_time_seconds;
-      if (!focusRaw || typeof focusRaw !== "object" || Array.isArray(focusRaw)) continue;
-      let windowSum = 0;
-      for (const [k, v] of Object.entries(focusRaw as Record<string, unknown>)) {
-        const sec = typeof v === "number" ? v : Number(v);
-        if (!Number.isFinite(sec) || sec <= 0) continue;
-        windowSum += sec;
-        const nk = normAppKeyForRollup(k);
-        appSeconds.set(nk, (appSeconds.get(nk) ?? 0) + sec);
-      }
-      activityTodayByHour[hour] = (activityTodayByHour[hour] ?? 0) + windowSum;
-    }
-
-    const topAppsToday = Array.from(appSeconds.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([key, seconds]) => ({ key, seconds }));
-
-    const organizationTotalFocusSecondsToday = activityTodayByHour.reduce((a, b) => a + b, 0);
-
     res.json({
       userCount,
       activeProfiles,
       shiftsThisWeek,
       openRequisitions,
       candidateStageCounts: stageCounts,
-      trackedDevicesOnline,
-      activityTodayByHour,
-      topAppsToday,
-      activityDateYmd: dateYmd,
-      organizationTotalFocusSecondsToday,
       shiftsActiveNow,
       primaryOwner: primaryOwner
         ? { name: primaryOwner.name, email: primaryOwner.email }
@@ -720,172 +624,5 @@ router.patch("/ems/candidates/:id", requireAuth, async (req: Request, res: Respo
     res.status(500).json({ message: "Failed to update candidate" });
   }
 });
-
-/** GET /ems/users/:userId/agent-devices */
-router.get("/ems/users/:userId/agent-devices", requireAuth, async (req: AuthRequest, res: Response) => {
-  try {
-    const authUser = req.user;
-    if (!authUser) return res.status(401).json({ message: "Unauthorized" });
-    const targetUserId = req.params.userId;
-    if (!targetUserId) return res.status(400).json({ message: "userId required" });
-
-    const ok = await canViewAgentDataForUser(authUser, targetUserId);
-    if (!ok) return res.status(403).json({ message: "Forbidden" });
-
-    const devices = await prisma.trackedDevice.findMany({
-      where: { companyId: authUser.companyId, userId: targetUserId },
-      orderBy: [{ lastSeenAt: "desc" }, { createdAt: "desc" }],
-      select: {
-        id: true,
-        label: true,
-        machineName: true,
-        platform: true,
-        appVersion: true,
-        externalDeviceId: true,
-        lastSeenAt: true,
-        createdAt: true,
-      },
-    });
-    res.json(devices);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to list devices" });
-  }
-});
-
-/** GET /ems/users/:userId/agent-activity?from=&to= ISO dates */
-router.get("/ems/users/:userId/agent-activity", requireAuth, async (req: AuthRequest, res: Response) => {
-  try {
-    const authUser = req.user;
-    if (!authUser) return res.status(401).json({ message: "Unauthorized" });
-    const targetUserId = req.params.userId;
-    if (!targetUserId) return res.status(400).json({ message: "userId required" });
-
-    const ok = await canViewAgentDataForUser(authUser, targetUserId);
-    if (!ok) return res.status(403).json({ message: "Forbidden" });
-
-    const from = parseIsoDate(req.query.from) ?? new Date(Date.now() - 7 * 86400000);
-    const to = parseIsoDate(req.query.to) ?? new Date();
-    const rangeMs = to.getTime() - from.getTime();
-    const take = rangeMs <= 36 * 60 * 60 * 1000 ? 2000 : 500;
-
-    const deviceIds = (
-      await prisma.trackedDevice.findMany({
-        where: { companyId: authUser.companyId, userId: targetUserId },
-        select: { id: true },
-      })
-    ).map((d) => d.id);
-
-    if (deviceIds.length === 0) {
-      return res.json([]);
-    }
-
-    const rows = await prisma.employeeActivity.findMany({
-      where: {
-        companyId: authUser.companyId,
-        deviceId: { in: deviceIds },
-        createdAt: { gte: from, lte: to },
-      },
-      orderBy: { createdAt: "desc" },
-      take,
-      select: {
-        id: true,
-        deviceId: true,
-        type: true,
-        startedAt: true,
-        endedAt: true,
-        payload: true,
-        createdAt: true,
-      },
-    });
-    res.json(rows);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to list activity" });
-  }
-});
-
-/** GET /ems/users/:userId/agent-screenshots?from=&to= */
-router.get("/ems/users/:userId/agent-screenshots", requireAuth, async (req: AuthRequest, res: Response) => {
-  try {
-    const authUser = req.user;
-    if (!authUser) return res.status(401).json({ message: "Unauthorized" });
-    const targetUserId = req.params.userId;
-    if (!targetUserId) return res.status(400).json({ message: "userId required" });
-
-    const ok = await canViewAgentDataForUser(authUser, targetUserId);
-    if (!ok) return res.status(403).json({ message: "Forbidden" });
-
-    const from = parseIsoDate(req.query.from) ?? new Date(Date.now() - 7 * 86400000);
-    const to = parseIsoDate(req.query.to) ?? new Date();
-
-    const deviceIds = (
-      await prisma.trackedDevice.findMany({
-        where: { companyId: authUser.companyId, userId: targetUserId },
-        select: { id: true },
-      })
-    ).map((d) => d.id);
-
-    if (deviceIds.length === 0) {
-      return res.json([]);
-    }
-
-    const rows = await prisma.agentScreenshot.findMany({
-      where: {
-        companyId: authUser.companyId,
-        deviceId: { in: deviceIds },
-        capturedAt: { gte: from, lte: to },
-      },
-      orderBy: { capturedAt: "desc" },
-      take: 200,
-      select: {
-        id: true,
-        deviceId: true,
-        capturedAt: true,
-        width: true,
-        height: true,
-        createdAt: true,
-      },
-    });
-    res.json(rows);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to list screenshots" });
-  }
-});
-
-/** GET /ems/agent-screenshots/:id/file — authenticated image download (?token= supported) */
-router.get(
-  "/ems/agent-screenshots/:id/file",
-  authQueryToken,
-  requireAuth,
-  async (req: AuthRequest, res: Response) => {
-    try {
-      const authUser = req.user;
-      if (!authUser) return res.status(401).json({ message: "Unauthorized" });
-      const id = req.params.id;
-      if (!id) return res.status(400).json({ message: "id required" });
-
-      const shot = await prisma.agentScreenshot.findFirst({
-        where: { id, companyId: authUser.companyId },
-        include: { device: { select: { userId: true } } },
-      });
-      if (!shot || !shot.device.userId) return res.status(404).json({ message: "Not found" });
-
-      const ok = await canViewAgentDataForUser(authUser, shot.device.userId);
-      if (!ok) return res.status(403).json({ message: "Forbidden" });
-
-      const abs = path.join(__dirname, "..", "uploads", shot.filePath);
-      if (!fs.existsSync(abs)) return res.status(404).json({ message: "File missing" });
-
-      res.setHeader("Content-Type", "image/jpeg");
-      res.setHeader("Cache-Control", "private, max-age=3600");
-      fs.createReadStream(abs).pipe(res);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ message: "Failed to load screenshot" });
-    }
-  }
-);
 
 export default router;

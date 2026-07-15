@@ -1,11 +1,16 @@
 import { Router, Request, Response } from "express";
+import puppeteer from "puppeteer-core";
 import prisma from "./prisma";
-import { requireAuth } from "./auth";
+import { requireAuth, authQueryToken } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData } from "./client-activity";
 import { nextDraftInvoiceNumber } from "./invoices";
+import { getPuppeteerLaunchOptions } from "./pdfChromium";
 import type { QuoteStatus } from "@prisma/client";
 
 const router = Router();
+const viewQuotes = [requireAuth, attachPermissions, requirePermission("quotes.view")] as const;
+const manageQuotes = [requireAuth, attachPermissions, requirePermission("quotes.manage")] as const;
 
 /** Recompute money from a list of line items + order-level discount/shipping. */
 function computeQuoteTotals(
@@ -71,7 +76,7 @@ async function nextQuoteNumber(companyId: string): Promise<string> {
   return `${prefix}${String(seq).padStart(4, "0")}`;
 }
 
-router.get("/quotes", requireAuth, async (req: Request, res: Response) => {
+router.get("/quotes", ...viewQuotes, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const clientId = req.query.clientId;
@@ -93,7 +98,7 @@ router.get("/quotes", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.get("/quotes/:id", requireAuth, async (req: Request, res: Response) => {
+router.get("/quotes/:id", ...viewQuotes, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -115,7 +120,7 @@ router.get("/quotes/:id", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.post("/quotes", requireAuth, async (req: Request, res: Response) => {
+router.post("/quotes", ...manageQuotes, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const body = req.body || {};
@@ -179,7 +184,7 @@ router.post("/quotes", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.patch("/quotes/:id", requireAuth, async (req: Request, res: Response) => {
+router.patch("/quotes/:id", ...manageQuotes, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -305,7 +310,7 @@ router.patch("/quotes/:id", requireAuth, async (req: Request, res: Response) => 
 });
 
 // Convert a quote into a new draft invoice (copies client, currency, line items, discount/shipping/tax).
-router.post("/quotes/:id/convert-to-invoice", requireAuth, async (req: Request, res: Response) => {
+router.post("/quotes/:id/convert-to-invoice", ...manageQuotes, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -420,6 +425,83 @@ router.post("/quotes/:id/convert-to-invoice", requireAuth, async (req: Request, 
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to convert quote to invoice" });
+  }
+});
+
+/** GET /quotes/:id/pdf — quote PDF (reuses Chromium helper). */
+router.get("/quotes/:id/pdf", authQueryToken, ...viewQuotes, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const id = req.params.id;
+    if (!id) return res.status(400).json({ message: "id is required" });
+
+    const quote = await prisma.quote.findFirst({
+      where: { id, companyId: user.companyId },
+      include: {
+        client: true,
+        company: true,
+        items: { orderBy: { sortOrder: "asc" } },
+      },
+    });
+    if (!quote) return res.status(404).json({ message: "Quote not found" });
+
+    const money = (cents: number) =>
+      (cents / 100).toLocaleString(undefined, { style: "currency", currency: quote.currency || "USD" });
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const rows = quote.items
+      .map(
+        (it) =>
+          `<tr><td>${esc(it.description)}</td><td style="text-align:right">${it.quantity}</td><td style="text-align:right">${esc(money(it.unitPriceCents))}</td><td style="text-align:right">${esc(money(it.lineTotalCents))}</td></tr>`
+      )
+      .join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+      body{font-family:system-ui,sans-serif;margin:40px;color:#0f172a;font-size:13px}
+      h1{margin:0 0 4px;font-size:22px} .muted{color:#64748b}
+      table{width:100%;border-collapse:collapse;margin-top:20px}
+      th,td{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left}
+      th{font-size:11px;color:#64748b;text-transform:uppercase}
+      .totals{margin-top:16px;width:280px;margin-left:auto}
+      .totals td{border:none;padding:4px 0}
+    </style></head><body>
+      <h1>Quote ${esc(quote.quoteNumber)}</h1>
+      <p class="muted">${esc(quote.company?.name || "")} · ${esc(quote.client?.displayName || "")}</p>
+      ${quote.title ? `<p><strong>${esc(quote.title)}</strong></p>` : ""}
+      <p class="muted">Status: ${esc(quote.status)}${quote.dueDate ? ` · Valid until ${quote.dueDate.toISOString().slice(0, 10)}` : ""}</p>
+      <table><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="4">No line items</td></tr>`}</tbody></table>
+      <table class="totals">
+        <tr><td>Subtotal</td><td style="text-align:right">${esc(money(quote.subtotalCents))}</td></tr>
+        <tr><td>Discount</td><td style="text-align:right">${esc(money(quote.discountCents))}</td></tr>
+        <tr><td>Shipping</td><td style="text-align:right">${esc(money(quote.shippingCents))}</td></tr>
+        <tr><td>Tax</td><td style="text-align:right">${esc(money(quote.taxCents))}</td></tr>
+        <tr><td><strong>Total</strong></td><td style="text-align:right"><strong>${esc(money(quote.totalCents))}</strong></td></tr>
+      </table>
+    </body></html>`;
+
+    const launch = await getPuppeteerLaunchOptions();
+    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+    try {
+      browser = await puppeteer.launch({
+        headless: true,
+        executablePath: launch.executablePath,
+        args: launch.args,
+        defaultViewport: launch.defaultViewport,
+      });
+      const page = await browser.newPage();
+      await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 60_000 });
+      const pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: "12mm", right: "12mm", bottom: "12mm", left: "12mm" } });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="quote-${quote.quoteNumber}.pdf"`);
+      res.send(Buffer.from(pdf));
+    } finally {
+      if (browser) await browser.close().catch(() => undefined);
+    }
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to generate quote PDF" });
   }
 });
 

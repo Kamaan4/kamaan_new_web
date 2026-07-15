@@ -1,11 +1,14 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
 
 const router = Router();
+const viewProducts = [requireAuth, attachPermissions, requirePermission("products.view")] as const;
+const manageProducts = [requireAuth, attachPermissions, requirePermission("products.manage")] as const;
 
 // List all products for the company
-router.get("/products", requireAuth, async (req: Request, res: Response) => {
+router.get("/products", ...viewProducts, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { active } = req.query;
@@ -31,7 +34,7 @@ router.get("/products", requireAuth, async (req: Request, res: Response) => {
 });
 
 // Create product
-router.post("/products", requireAuth, async (req: Request, res: Response) => {
+router.post("/products", ...manageProducts, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { name, description, rateCents, category, isActive = true } = req.body;
@@ -59,7 +62,7 @@ router.post("/products", requireAuth, async (req: Request, res: Response) => {
 });
 
 // Update product
-router.put("/products/:productId", requireAuth, async (req: Request, res: Response) => {
+router.put("/products/:productId", ...manageProducts, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { productId } = req.params;
@@ -99,7 +102,7 @@ router.put("/products/:productId", requireAuth, async (req: Request, res: Respon
 });
 
 // Delete product
-router.delete("/products/:productId", requireAuth, async (req: Request, res: Response) => {
+router.delete("/products/:productId", ...manageProducts, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { productId } = req.params;

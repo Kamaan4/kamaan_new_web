@@ -1,8 +1,11 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
+import { nextBillingDate } from "./billing-jobs";
 
 const router = Router();
+const viewDashboard = [requireAuth, attachPermissions, requirePermission("invoices.view")] as const;
 
 function monthKey(d: Date): string {
   const y = d.getFullYear();
@@ -50,7 +53,7 @@ function nextOccurrenceOnOrAfter(startDate: Date, frequency: string, now: Date):
   return null;
 }
 
-router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
+router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const now = new Date();
@@ -68,6 +71,10 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
       clientRevenues,
       quoteStatusCounts,
       activeBillingPlans,
+      companyRow,
+      activeProjectCount,
+      recentTimeEntries,
+      openTimersCount,
     ] = await Promise.all([
       prisma.client.count({ where: { companyId: user.companyId } }),
       prisma.invoice.groupBy({
@@ -165,9 +172,30 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
           type: true,
           frequency: true,
           startDate: true,
+          lastBilledAt: true,
           amountCents: true,
           rateCents: true,
           client: { select: { id: true, displayName: true } },
+        },
+      }),
+      prisma.company.findFirst({
+        where: { id: user.companyId },
+        select: { currency: true },
+      }),
+      prisma.project.count({
+        where: { companyId: user.companyId, status: "ACTIVE" },
+      }),
+      prisma.taskTimeEntry.findMany({
+        where: {
+          companyId: user.companyId,
+          endedAt: { gte: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6) },
+        },
+        select: { durationSeconds: true, userId: true },
+      }),
+      prisma.taskTimeEntry.count({
+        where: {
+          companyId: user.companyId,
+          endedAt: { equals: null },
         },
       }),
     ]);
@@ -276,22 +304,33 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
       quoteStatusMap[row.status] = { count: row._count._all, totalCents: row._sum.totalCents || 0 };
     });
 
-    // --- Upcoming retainer/recurring renewals within the next 30 days (approximate —
-    // projected from startDate + frequency; see nextOccurrenceOnOrAfter above) ---
+    // --- Upcoming retainer/recurring renewals within the next 30 days ---
     const upcomingRenewals = activeBillingPlans
+      .filter((plan) => plan.type !== "HOURLY")
       .map((plan) => {
-        const next = nextOccurrenceOnOrAfter(new Date(plan.startDate), plan.frequency, now);
-        return next
-          ? {
-              id: plan.id,
-              clientId: plan.client.id,
-              clientName: plan.client.displayName,
-              type: plan.type,
-              frequency: plan.frequency,
-              amountCents: plan.amountCents ?? plan.rateCents ?? 0,
-              nextDate: next,
-            }
-          : null;
+        const next = nextBillingDate(
+          {
+            startDate: new Date(plan.startDate),
+            frequency: plan.frequency,
+            lastBilledAt: plan.lastBilledAt ? new Date(plan.lastBilledAt) : null,
+          },
+          now
+        );
+        if (!next) return null;
+        const billedThisCycle =
+          !!plan.lastBilledAt &&
+          plan.lastBilledAt.getTime() >= next.getTime() - 1; // last bill covers up to this due
+        return {
+          id: plan.id,
+          clientId: plan.client.id,
+          clientName: plan.client.displayName,
+          type: plan.type,
+          frequency: plan.frequency,
+          amountCents: plan.amountCents ?? 0,
+          nextDate: next,
+          lastBilledAt: plan.lastBilledAt,
+          billed: billedThisCycle || (!!plan.lastBilledAt && plan.lastBilledAt >= new Date(now.getFullYear(), now.getMonth(), 1)),
+        };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .filter((x) => {
@@ -301,15 +340,27 @@ router.get("/dashboard", requireAuth, async (req: Request, res: Response) => {
       .sort((a, b) => a.nextDate.getTime() - b.nextDate.getTime())
       .slice(0, 8);
 
+    const weekSeconds = recentTimeEntries.reduce((s, e) => s + (e.durationSeconds || 0), 0);
+    const activeTimeUsers = new Set(recentTimeEntries.map((e) => e.userId)).size;
+    // Rough utilization: hours logged this week / (active timers people * 40h), capped at 100%.
+    const utilDenom = Math.max(activeTimeUsers, 1) * 40 * 3600;
+    const utilizationPct = Math.min(100, Math.round((weekSeconds / utilDenom) * 100));
+
     res.json({
       clients: clientCount,
+      activeProjects: activeProjectCount,
+      ops: {
+        utilizationPct,
+        openTimers: openTimersCount,
+        hoursLoggedThisWeek: Math.round((weekSeconds / 3600) * 10) / 10,
+      },
       invoices: {
         total: invoiceStats.reduce((sum, row) => sum + row._count._all, 0),
         byStatus: statusMap,
         overdueCount,
       },
       amounts: {
-        currency: "USD",
+        currency: companyRow?.currency || "USD",
         totalBilledCents,
         unpaidCents,
         collectedCents: collectedTotal._sum.amountPaidCents || 0,

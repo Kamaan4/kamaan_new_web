@@ -19,7 +19,6 @@ import quotesRouter from "./quotes";
 import teamsRouter from "./teams";
 import usersRouter from "./users";
 import groupChatRouter from "./group-chat";
-import employeeAgentRouter from "./employee-agent";
 import crmContactsRouter from "./crm-contacts";
 import crmIntakeRouter from "./crm-intake";
 import dealsRouter from "./deals";
@@ -37,6 +36,7 @@ import clientReportRouter from "./client-report";
 import timeTrackingRouter from "./time-tracking";
 import departmentsRouter from "./departments";
 import { runMigrationsOnStartup } from "./ensure-migrations";
+import { startBillingJobScheduler } from "./billing-jobs";
 
 const app = express();
 
@@ -102,7 +102,6 @@ app.use("/api", companyRouter);
 app.use("/api", teamsRouter);
 app.use("/api", usersRouter);
 app.use("/api", groupChatRouter);
-app.use("/api", employeeAgentRouter);
 app.use("/api", crmContactsRouter);
 app.use("/api", crmIntakeRouter);
 app.use("/api", dealsRouter);
@@ -178,6 +177,8 @@ async function startServer() {
     console.error("[billing] prisma migrate deploy failed:", err);
     process.exit(1);
   }
+
+  startBillingJobScheduler();
 }
 
 startServer().catch((err) => {

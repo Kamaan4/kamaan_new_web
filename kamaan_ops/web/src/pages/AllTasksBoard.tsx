@@ -30,14 +30,12 @@ import {
   useTheme,
 } from "@mui/material";
 import {
-  AutoAwesome,
   CalendarMonth,
   ChatBubbleOutline,
   FilterList,
   Flag,
   LabelOutlined,
   Search,
-  Settings,
   ViewKanban,
   AccountTreeOutlined,
   AttachFile,
@@ -788,15 +786,6 @@ export default function AllTasksBoard() {
           </Tabs>
 
           <Stack direction="row" alignItems="center" spacing={0.5}>
-            <Button
-              size="small"
-              disabled
-              title="Coming soon"
-              startIcon={<AutoAwesome sx={{ fontSize: 18, color: cTextMuted }} />}
-              sx={{ textTransform: "none", fontWeight: 600, color: cTextMuted, border: "1px solid", borderColor: "divider", bgcolor: cSurface, px: 1.5 }}
-            >
-              Ask AI
-            </Button>
             <IconButton size="small" sx={{ color: cTextMuted }} aria-label="Search tasks" onClick={scrollToFiltersAndSearch}>
               <Search fontSize="small" />
             </IconButton>
@@ -807,9 +796,6 @@ export default function AllTasksBoard() {
               onClick={() => filtersStripRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
             >
               <FilterList fontSize="small" />
-            </IconButton>
-            <IconButton size="small" disabled title="Board settings — coming soon" aria-label="Board settings (coming soon)" sx={{ color: cTextMuted }}>
-              <Settings fontSize="small" />
             </IconButton>
             <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem", bgcolor: theme.palette.primary.main }}>{userInitial}</Avatar>
           </Stack>

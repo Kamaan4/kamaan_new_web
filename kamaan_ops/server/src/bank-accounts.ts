@@ -1,11 +1,14 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
 
 const router = Router();
+const viewBanks = [requireAuth, attachPermissions, requirePermission("bank_accounts.view")] as const;
+const manageBanks = [requireAuth, attachPermissions, requirePermission("bank_accounts.manage")] as const;
 
 // List bank accounts for the company
-router.get("/bank-accounts", requireAuth, async (req: Request, res: Response) => {
+router.get("/bank-accounts", ...viewBanks, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const accounts = await prisma.bankAccount.findMany({
@@ -20,7 +23,7 @@ router.get("/bank-accounts", requireAuth, async (req: Request, res: Response) =>
 });
 
 // Create bank account
-router.post("/bank-accounts", requireAuth, async (req: Request, res: Response) => {
+router.post("/bank-accounts", ...manageBanks, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const { name, bankName, accountNumber, sortCode, iban, isDefault } = req.body;
@@ -56,7 +59,7 @@ router.post("/bank-accounts", requireAuth, async (req: Request, res: Response) =
 });
 
 // Update bank account
-router.put("/bank-accounts/:id", requireAuth, async (req: Request, res: Response) => {
+router.put("/bank-accounts/:id", ...manageBanks, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;
@@ -97,7 +100,7 @@ router.put("/bank-accounts/:id", requireAuth, async (req: Request, res: Response
 });
 
 // Delete bank account
-router.delete("/bank-accounts/:id", requireAuth, async (req: Request, res: Response) => {
+router.delete("/bank-accounts/:id", ...manageBanks, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const id = req.params.id;

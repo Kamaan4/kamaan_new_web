@@ -237,15 +237,21 @@ export default function Invoices() {
   const openPdf = async (id: string) => {
     // Open the tab synchronously (on the click) so it isn't popup-blocked,
     // then redirect it once the short-lived download token resolves.
-    const win = window.open("", "_blank", "noopener,noreferrer");
-    const url = await invoicePdfUrl(id);
-    if (!url) {
+    // Do NOT use noopener — that nulls window.opener and blocks location assignment.
+    const win = window.open("about:blank", "_blank");
+    try {
+      const url = await invoicePdfUrl(id);
+      if (!url) {
+        win?.close();
+        setError("Please log in to download PDF");
+        return;
+      }
+      if (win) win.location.href = url;
+      else window.open(url, "_blank");
+    } catch (e: any) {
       win?.close();
-      setError("Please log in to download PDF");
-      return;
+      setError(e?.message || "Failed to generate PDF");
     }
-    if (win) win.location.href = url;
-    else window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const fmt = (cents: number, currency: string) =>
@@ -263,8 +269,10 @@ export default function Invoices() {
     });
   };
 
+  const canDeleteInvoice = (inv: Invoice) => inv.status === "DRAFT" || inv.status === "CANCELLED";
+
   const toggleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? new Set(sorted.map((r) => r.id)) : new Set());
+    setSelectedIds(checked ? new Set(sorted.filter(canDeleteInvoice).map((r) => r.id)) : new Set());
   };
 
   const allChecked = sorted.length > 0 && sorted.every((r) => selectedIds.has(r.id));
@@ -574,6 +582,7 @@ export default function Invoices() {
                       <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           size="small"
+                          disabled={!canDeleteInvoice(inv)}
                           checked={selectedIds.has(inv.id)}
                           onChange={(e) => toggleSelectOne(inv.id, e.target.checked)}
                           inputProps={{ "aria-label": `Select invoice ${inv.invoiceNumber}` }}
@@ -649,8 +658,9 @@ export default function Invoices() {
         <DialogTitle>Delete invoices?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            This will permanently delete {selectedIds.size} invoice
-            {selectedIds.size === 1 ? "" : "s"} (including line items and payment records). This cannot be undone.
+            This will permanently delete {selectedIds.size} draft or cancelled invoice
+            {selectedIds.size === 1 ? "" : "s"}. Issued and paid invoices cannot be deleted — cancel them
+            instead.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

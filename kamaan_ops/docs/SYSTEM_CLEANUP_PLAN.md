@@ -1,3 +1,7 @@
+> **SUPERSEDED (2026-07-15).** Do not follow this document for new work.
+> Active cleanup track: [docs/OPS-CLEANUP-PLAN.md](../../docs/OPS-CLEANUP-PLAN.md)
+> (repo root). Overall business plan: [docs/MASTER-PLAN.md](../../docs/MASTER-PLAN.md).
+
 # System cleanup plan — untangling the overlaps
 
 *Plain-language plan. Written 2026-06-10. Nothing has been changed yet — this is the
