@@ -1,4 +1,4 @@
-﻿-- Drop employee desktop-agent tracking tables (Monitoring removed 2026-07-15).
+-- Drop employee desktop-agent tracking tables (Monitoring removed 2026-07-15).
 -- Order: dependents first, then devices, then pairing codes.
 
 DROP TABLE IF EXISTS "EmployeeActivity";
