@@ -1,7 +1,6 @@
 import { Router, Request, Response } from "express";
-import puppeteer from "puppeteer-core";
 import prisma from "./prisma";
-import { getPuppeteerLaunchOptions } from "./pdfChromium";
+import { getSharedBrowser } from "./pdfChromium";
 import { requireAuth, authQueryToken, createDownloadToken } from "./auth";
 import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData } from "./client-activity";
@@ -1212,16 +1211,9 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
 </body>
 </html>
 `;
-    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+    const browser = await getSharedBrowser();
+    const page = await browser.newPage();
     try {
-      const launchOpts = await getPuppeteerLaunchOptions();
-      browser = await puppeteer.launch({
-        headless: true,
-        executablePath: launchOpts.executablePath,
-        args: launchOpts.args,
-        defaultViewport: launchOpts.defaultViewport,
-      });
-      const page = await browser.newPage();
       await page.setContent(html, {
         waitUntil: "domcontentloaded",
         timeout: 60_000,
@@ -1241,7 +1233,7 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
       res.setHeader("Content-Disposition", `attachment; filename="invoice-${safeName}.pdf"`);
       res.send(Buffer.from(pdfBuffer));
     } finally {
-      if (browser) await browser.close().catch(() => {});
+      await page.close().catch(() => {});
     }
   } catch (err) {
     console.error(err);

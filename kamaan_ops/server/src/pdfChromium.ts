@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import chromium from "@sparticuz/chromium";
+import puppeteer, { type Browser } from "puppeteer-core";
 
 function findLocalChrome(): string | null {
   if (process.platform === "win32") {
@@ -61,4 +62,38 @@ export async function getPuppeteerLaunchOptions(): Promise<{
     args: [...chromium.args, "--no-sandbox", "--disable-setuid-sandbox"],
     defaultViewport: viewport,
   };
+}
+
+let browserPromise: Promise<Browser> | null = null;
+
+async function launchBrowser(): Promise<Browser> {
+  const launchOpts = await getPuppeteerLaunchOptions();
+  const browser = await puppeteer.launch({
+    headless: true,
+    executablePath: launchOpts.executablePath,
+    args: launchOpts.args,
+    defaultViewport: launchOpts.defaultViewport,
+  });
+  browser.on("disconnected", () => {
+    browserPromise = null;
+  });
+  return browser;
+}
+
+/**
+ * One Chromium process shared across all PDF requests (invoices/quotes/client reports).
+ * Launching a fresh browser per request was the cause of the Render OOM restarts —
+ * each cold launch spikes memory well beyond the instance limit. Callers should open/close
+ * a page per request but never close the browser itself.
+ */
+export async function getSharedBrowser(): Promise<Browser> {
+  if (!browserPromise) {
+    browserPromise = launchBrowser();
+  }
+  try {
+    return await browserPromise;
+  } catch (err) {
+    browserPromise = null;
+    throw err;
+  }
 }

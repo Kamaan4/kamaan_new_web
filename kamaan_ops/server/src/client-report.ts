@@ -1,10 +1,9 @@
 import { Router, Request, Response } from "express";
-import puppeteer from "puppeteer-core";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
 import { attachPermissions, requirePermission } from "./permission-middleware";
 import { TaskStatus, TaskType, computeProgress } from "./task-workflow";
-import { getPuppeteerLaunchOptions } from "./pdfChromium";
+import { getSharedBrowser } from "./pdfChromium";
 
 /**
  * Phase 4 — client-facing monthly report.
@@ -313,21 +312,14 @@ export function renderClientReportHtml(report: ClientMonthlyReport, companyName:
 }
 
 export async function renderClientReportPdf(html: string): Promise<Buffer> {
-  const launch = await getPuppeteerLaunchOptions();
-  let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+  const browser = await getSharedBrowser();
+  const page = await browser.newPage();
   try {
-    browser = await puppeteer.launch({
-      executablePath: launch.executablePath,
-      args: launch.args,
-      defaultViewport: launch.defaultViewport,
-      headless: true,
-    });
-    const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: "16mm", bottom: "16mm", left: "12mm", right: "12mm" } });
     return Buffer.from(pdf);
   } finally {
-    if (browser) await browser.close().catch(() => undefined);
+    await page.close().catch(() => undefined);
   }
 }
 

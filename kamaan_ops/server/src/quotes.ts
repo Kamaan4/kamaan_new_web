@@ -1,11 +1,10 @@
 import { Router, Request, Response } from "express";
-import puppeteer from "puppeteer-core";
 import prisma from "./prisma";
 import { requireAuth, authQueryToken } from "./auth";
 import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData } from "./client-activity";
 import { nextDraftInvoiceNumber } from "./invoices";
-import { getPuppeteerLaunchOptions } from "./pdfChromium";
+import { getSharedBrowser } from "./pdfChromium";
 import type { QuoteStatus } from "@prisma/client";
 
 const router = Router();
@@ -481,23 +480,16 @@ router.get("/quotes/:id/pdf", authQueryToken, ...viewQuotes, async (req: Request
       </table>
     </body></html>`;
 
-    const launch = await getPuppeteerLaunchOptions();
-    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+    const browser = await getSharedBrowser();
+    const page = await browser.newPage();
     try {
-      browser = await puppeteer.launch({
-        headless: true,
-        executablePath: launch.executablePath,
-        args: launch.args,
-        defaultViewport: launch.defaultViewport,
-      });
-      const page = await browser.newPage();
       await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 60_000 });
       const pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: "12mm", right: "12mm", bottom: "12mm", left: "12mm" } });
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="quote-${quote.quoteNumber}.pdf"`);
       res.send(Buffer.from(pdf));
     } finally {
-      if (browser) await browser.close().catch(() => undefined);
+      await page.close().catch(() => undefined);
     }
   } catch (err) {
     console.error(err);
