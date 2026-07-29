@@ -979,6 +979,7 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
       ${phone ? `<p class="client-line">${escapeHtml(phone)}</p>` : ""}
       ${emailLine && emailLine !== "—" ? `<p class="client-line">${escapeHtml(emailLine)}</p>` : ""}
       ${addr ? `<p class="client-line">${escapeHtml(addr)}</p>` : ""}
+      <p class="client-line client-id">Client ID: ${escapeHtml(client.id)}</p>
       `;
     };
 
@@ -1010,46 +1011,50 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
   <style>
     * { box-sizing: border-box; }
     :root {
-      --blue: #4A90E2;
-      --blue-dark: #3a7bc8;
-      --grey-bg: #e8ecef;
+      --accent: #0a2a6d;
+      --accent-deep: #082153;
+      --bg: #ffffff;
       --row-a: #ffffff;
-      --row-b: #e8f4fc;
+      --row-b: #eef1f8;
       --text: #1a1a1a;
       --muted: #5c6b7a;
+      --border: #dfe3ea;
+      --font-heading: Georgia, 'Times New Roman', serif;
     }
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       font-size: 11px;
       line-height: 1.35;
       margin: 0;
-      padding: 14px 16px 40px;
+      padding: 34px 16px 40px;
       color: var(--text);
-      background: var(--grey-bg);
+      background: var(--bg);
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     .sheet { max-width: 210mm; margin: 0 auto; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: flex-start; gap: 10px; }
     .brand .logo { max-height: 48px; max-width: 120px; object-fit: contain; }
-    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; color: var(--blue); letter-spacing: 0.04em; }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; }
+    .brand .co-details { margin: 3px 0 0; font-size: 9.5px; color: var(--muted); line-height: 1.4; }
     .title-block { text-align: right; }
-    .title-block .inv-word { font-size: 22px; font-weight: 800; color: var(--blue); margin: 0; line-height: 1.1; }
+    .title-block .inv-word { font-family: var(--font-heading); font-size: 24px; font-weight: 700; font-style: italic; color: var(--accent); margin: 0; line-height: 1.1; }
     .title-block .co-sub { margin: 4px 0 0; font-size: 11px; color: var(--text); font-weight: 600; }
-    .rule { height: 1px; background: #cfd8dc; margin: 12px 0 14px; }
+    .rule { height: 1px; background: var(--border); margin: 12px 0 14px; }
     .two-col { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
     .invoice-to-side { flex: 1; }
-    .invoice-to-side .label { font-weight: 700; color: var(--text); margin-bottom: 6px; font-size: 11px; }
+    .invoice-to-side .label { font-family: var(--font-heading); font-weight: 700; color: var(--accent); margin-bottom: 6px; font-size: 12px; }
     .client-name { font-weight: 700; font-size: 12px; margin: 0 0 6px; }
     .client-line { margin: 2px 0; font-size: 10px; color: var(--text); }
+    .client-line.client-id { color: var(--muted); font-size: 9px; margin-top: 6px; }
     .muted { color: var(--muted); }
     .meta-side { text-align: right; min-width: 160px; }
     .meta-side p { margin: 4px 0; font-size: 11px; }
     .meta-side strong { color: var(--text); }
     table.items { width: 100%; border-collapse: collapse; margin: 12px 0; table-layout: fixed; font-size: 10px; }
     table.items th {
-      background: var(--blue) !important;
+      background: var(--accent) !important;
       color: #fff !important;
       padding: 8px 6px;
       font-weight: 700;
@@ -1064,23 +1069,27 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
     table.items tr.row-b { background: var(--row-b); }
     table.items tr.row-empty td { color: transparent; }
     table.items td.num { font-variant-numeric: tabular-nums; }
-    .totals-wrap { display: flex; justify-content: flex-end; margin: 10px 0 16px; }
-    table.totals { border-collapse: collapse; font-size: 11px; min-width: 220px; }
-    table.totals td { padding: 4px 8px; }
-    table.totals td:first-child { text-align: left; color: var(--text); }
-    table.totals td:last-child { text-align: right; font-weight: 600; }
-    table.totals tr.grand td { background: var(--blue) !important; color: #fff !important; font-weight: 800; font-size: 12px; padding: 10px 12px; }
+    .totals-wrap { display: flex; justify-content: flex-end; margin: 14px 0 18px; }
+    .totals-card { width: 260px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fbfcfe; }
+    .totals-card table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .totals-card td { padding: 7px 14px; font-variant-numeric: tabular-nums; }
+    .totals-card tr + tr td { border-top: 1px solid var(--border); }
+    .totals-card td:first-child { text-align: left; color: var(--text); }
+    .totals-card td:last-child { text-align: right; font-weight: 600; }
+    .totals-card tr.grand td { background: var(--accent) !important; color: #fff !important; font-weight: 800; font-size: 13px; letter-spacing: 0.02em; padding: 12px 14px; border-top: none; }
+    .totals-card tr.grand td:first-child { text-transform: uppercase; font-size: 11px; }
     .pdf-footer { margin-top: 12px; padding-top: 4px; }
-    .pay-head { background: var(--blue); color: #fff; font-weight: 700; font-size: 10px; padding: 6px 10px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
-    .bank-badge { display: inline-block; background: var(--blue); color: #fff; font-size: 9px; font-weight: 700; padding: 4px 10px; border-radius: 3px; margin-bottom: 8px; }
-    .pay-details p { margin: 3px 0; font-size: 10px; color: var(--text); }
-    .bank-key-lines { margin: 10px 0 8px; font-size: 10px; }
-    .bank-key-lines p { margin: 4px 0; }
-    .bank-key-lines strong { font-weight: 700; }
-    .footer-sep-thin { height: 1px; background: #cfd8dc; margin: 10px 0 14px; width: 100%; }
+    .section-head { font-family: var(--font-heading); margin: 0 0 8px; font-size: 11px; color: var(--accent); font-weight: 700; }
+    .payment-card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fbfcfe; margin-bottom: 14px; }
+    .payment-card table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .payment-card td { padding: 8px 14px; }
+    .payment-card tr + tr td { border-top: 1px solid var(--border); }
+    .payment-card td:first-child { color: var(--muted); font-weight: 600; }
+    .payment-card td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .footer-sep-thin { height: 1px; background: var(--border); margin: 10px 0 14px; width: 100%; }
     .footer-mid { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 16px; }
     .terms { flex: 1; min-width: 0; font-size: 9px; color: var(--muted); }
-    .terms h4 { margin: 0 0 6px; font-size: 10px; color: var(--text); font-weight: 700; }
+    .terms h4 { font-family: var(--font-heading); margin: 0 0 6px; font-size: 11px; color: var(--accent); font-weight: 700; }
     .terms ul { margin: 0; padding-left: 16px; }
     .terms li { margin: 2px 0; }
     .sig-col { text-align: right; width: 200px; flex-shrink: 0; min-height: 110px; }
@@ -1090,13 +1099,10 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
     .sig-col .name { font-weight: 700; font-size: 11px; margin: 0; color: var(--text); }
     .sig-col .role { font-size: 10px; font-weight: 700; margin: 4px 0 0; color: var(--text); }
     .contact-bar { margin-top: 4px; }
-    .contact-line-row { display: flex; align-items: center; width: 100%; margin-bottom: 10px; }
-    .contact-line-row .cap { width: 28px; height: 3px; background: var(--blue); flex-shrink: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .contact-line-row .mid-line { flex: 1; height: 1px; background: #b0bec5; margin: 0 0; }
-    .contact-details { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 600; color: var(--blue); padding: 0 2px; }
+    .contact-details { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 600; color: var(--accent); padding: 0 2px; }
     .contact-details .ci { display: flex; align-items: center; gap: 6px; }
-    .contact-details .ic { width: 14px; height: 14px; flex-shrink: 0; color: var(--blue); }
-    .draft-watermark { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg); font-size: 72px; color: rgba(74, 144, 226, 0.12); font-weight: 800; pointer-events: none; z-index: 0; }
+    .contact-details .ic { width: 14px; height: 14px; flex-shrink: 0; color: var(--accent); }
+    .draft-watermark { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg); font-family: var(--font-heading); font-size: 72px; color: rgba(10, 42, 109, 0.1); font-weight: 700; pointer-events: none; z-index: 0; }
   </style>
 </head>
 <body>
@@ -1105,7 +1111,11 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
   <div class="header">
     <div class="brand">
       ${logoSrc ? `<img class="logo" src="${logoSrc.replace(/"/g, "&quot;")}" alt="" />` : ""}
-      <h1>${escapeHtml(company.name.toUpperCase())}</h1>
+      <div>
+        <h1>${escapeHtml(company.name.toUpperCase())}</h1>
+        ${company.address ? `<p class="co-details">${escapeHtml(company.address)}</p>` : ""}
+        ${company.taxId ? `<p class="co-details">NTN: ${escapeHtml(company.taxId)}</p>` : ""}
+      </div>
     </div>
     <div class="title-block">
       <p class="inv-word">INVOICE</p>
@@ -1138,29 +1148,29 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
     </tbody>
   </table>
   <div class="totals-wrap">
-    <table class="totals">
-      <tr><td>Sub Total:</td><td>${fmt(invoice.subtotalCents)}</td></tr>
-      ${invoice.discountCents > 0 ? `<tr><td>Discount:</td><td>-${fmt(invoice.discountCents)}</td></tr>` : ""}
-      ${invoice.shippingCents > 0 ? `<tr><td>Shipping:</td><td>${fmt(invoice.shippingCents)}</td></tr>` : ""}
-      <tr><td>Tax:</td><td>${fmt(invoice.taxCents)}</td></tr>
-      <tr class="grand"><td>GRAND TOTAL :</td><td>${fmt(invoice.totalCents)}</td></tr>
-    </table>
+    <div class="totals-card">
+      <table>
+        <tr><td>Sub Total:</td><td>${fmt(invoice.subtotalCents)}</td></tr>
+        ${invoice.discountCents > 0 ? `<tr><td>Discount:</td><td>-${fmt(invoice.discountCents)}</td></tr>` : ""}
+        ${invoice.shippingCents > 0 ? `<tr><td>Shipping:</td><td>${fmt(invoice.shippingCents)}</td></tr>` : ""}
+        <tr><td>Tax:</td><td>${fmt(invoice.taxCents)}</td></tr>
+        <tr class="grand"><td>Grand total</td><td>${fmt(invoice.totalCents)}</td></tr>
+      </table>
+    </div>
   </div>
   <footer class="pdf-footer">
     ${
       bank
         ? `
-    <div class="pay-head">Payment method :</div>
-    <span class="bank-badge">${escapeHtml(bank.name || "BANK")}</span>
-    <div class="pay-details">
-      ${bank.bankName ? `<p><strong>Bank name:</strong> ${escapeHtml(bank.bankName)}</p>` : ""}
-      ${bank.iban || bank.accountNumber ? `<p><strong>Payment:</strong> Bank transfer</p>` : ""}
-      ${bank.sortCode ? `<p><strong>Sort code:</strong> ${escapeHtml(bank.sortCode)}</p>` : ""}
-    </div>
-    <div class="bank-key-lines">
-      ${bank.accountNumber ? `<p><strong>Account number:</strong> ${escapeHtml(bank.accountNumber)}</p>` : ""}
-      ${company.contactPersonName ? `<p><strong>Beneficiary name:</strong> ${escapeHtml(company.contactPersonName)}</p>` : ""}
-      ${bank.iban ? `<p><strong>IBAN:</strong> ${escapeHtml(bank.iban)}</p>` : ""}
+    <div class="section-head">Payment details</div>
+    <div class="payment-card">
+      <table>
+        ${bank.bankName ? `<tr><td>Bank name</td><td>${escapeHtml(bank.bankName)}</td></tr>` : ""}
+        <tr><td>Account title</td><td>${escapeHtml(company.name)}</td></tr>
+        ${bank.accountNumber ? `<tr><td>Account number</td><td>${escapeHtml(bank.accountNumber)}</td></tr>` : ""}
+        ${bank.iban ? `<tr><td>IBAN</td><td>${escapeHtml(bank.iban)}</td></tr>` : ""}
+        ${bank.sortCode ? `<tr><td>Sort code</td><td>${escapeHtml(bank.sortCode)}</td></tr>` : ""}
+      </table>
     </div>
     <div class="footer-sep-thin"></div>
     `
@@ -1186,10 +1196,8 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
     ${
       company.phone || company.email
         ? `
+    <div class="rule"></div>
     <div class="contact-bar">
-      <div class="contact-line-row">
-        <span class="cap"></span><div class="mid-line"></div><span class="cap"></span>
-      </div>
       <div class="contact-details">
         ${
           company.phone
