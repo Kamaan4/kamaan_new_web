@@ -186,7 +186,17 @@ function KpiCard({ label, value, sub, icon, accent, trend }: KpiCardProps) {
       <Typography variant="body2" sx={{ color: flowPage.textMuted, mt: 2, fontWeight: 600 }}>
         {label}
       </Typography>
-      <Typography variant="h5" sx={{ color: flowPage.text, fontWeight: 800, mt: 0.5, letterSpacing: "-0.02em" }}>
+      <Typography
+        variant="h5"
+        sx={{
+          color: flowPage.text,
+          fontFamily: '"DM Sans", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+          fontVariantNumeric: "tabular-nums",
+          fontWeight: 800,
+          mt: 0.5,
+          letterSpacing: "-0.01em",
+        }}
+      >
         {value}
       </Typography>
       {sub ? (

@@ -7,6 +7,18 @@ import { nextBillingDate } from "./billing-jobs";
 const router = Router();
 const viewDashboard = [requireAuth, attachPermissions, requirePermission("invoices.view")] as const;
 
+/**
+ * Fixed, display-only conversion rates to the dashboard's reference currency (USD).
+ * Real invoice amounts/currencies are untouched — this only affects how the
+ * dashboard's cross-currency aggregate totals (billed/collected/aging/charts) are summed,
+ * so a PKR invoice doesn't get added to a USD total as if it were the same magnitude.
+ */
+const DASHBOARD_USD_RATE: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27, PKR: 1 / 278 };
+function toDashboardUsdCents(cents: number, currency: string): number {
+  const rate = DASHBOARD_USD_RATE[currency] ?? 1;
+  return Math.round(cents * rate);
+}
+
 function monthKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -61,27 +73,25 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
 
     const [
       clientCount,
-      invoiceStats,
+      invoiceRows,
       openInvoicesDetailed,
-      unpaidTotal,
-      collectedTotal,
+      collectedRows,
       activity,
       recentInvoices,
       expenseItems,
       clientRevenues,
       quoteStatusCounts,
       activeBillingPlans,
-      companyRow,
       activeProjectCount,
       recentTimeEntries,
       openTimersCount,
     ] = await Promise.all([
       prisma.client.count({ where: { companyId: user.companyId } }),
-      prisma.invoice.groupBy({
-        by: ["status"],
+      // Per-invoice status/currency/total — summed in JS below so cross-currency invoices
+      // (e.g. a PKR invoice) don't get added into a USD total at face value.
+      prisma.invoice.findMany({
         where: { companyId: user.companyId },
-        _sum: { totalCents: true },
-        _count: { _all: true },
+        select: { status: true, totalCents: true, currency: true },
       }),
       // Open invoices with enough detail to drive the overdue table + aging buckets below.
       prisma.invoice.findMany({
@@ -95,26 +105,17 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
           dueDate: true,
           totalCents: true,
           amountPaidCents: true,
+          currency: true,
           client: { select: { id: true, displayName: true } },
         },
       }),
-      prisma.invoice.aggregate({
-        where: {
-          companyId: user.companyId,
-          status: { in: ["SENT", "OVERDUE"] },
-        },
-        _sum: {
-          totalCents: true,
-          amountPaidCents: true,
-        },
-      }),
       // Total cash actually collected (includes partial payments on still-open invoices).
-      prisma.invoice.aggregate({
+      prisma.invoice.findMany({
         where: {
           companyId: user.companyId,
           status: { in: ["SENT", "OVERDUE", "PAID"] },
         },
-        _sum: { amountPaidCents: true },
+        select: { amountPaidCents: true, currency: true },
       }),
       prisma.clientActivityLog.findMany({
         where: { companyId: user.companyId },
@@ -133,6 +134,7 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
         select: {
           issueDate: true,
           totalCents: true,
+          currency: true,
         },
       }),
       prisma.billableItem.findMany({
@@ -155,7 +157,7 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
           displayName: true,
           invoices: {
             where: { status: { in: ["SENT", "PAID", "OVERDUE"] } },
-            select: { totalCents: true },
+            select: { totalCents: true, currency: true },
           },
         },
       }),
@@ -178,10 +180,6 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
           client: { select: { id: true, displayName: true } },
         },
       }),
-      prisma.company.findFirst({
-        where: { id: user.companyId },
-        select: { currency: true },
-      }),
       prisma.project.count({
         where: { companyId: user.companyId, status: "ACTIVE" },
       }),
@@ -203,11 +201,15 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
     // --- Overdue table + aging buckets (computed from the same open-invoice set the
     // rest of the app treats as source of truth — see client-financials.ts) ---
     const openWithBalance = openInvoicesDetailed
-      .map((inv) => ({
-        ...inv,
-        balanceCents: inv.totalCents - (inv.amountPaidCents || 0),
-        dueDateObj: inv.dueDate ? new Date(inv.dueDate) : null,
-      }))
+      .map((inv) => {
+        const balanceCents = inv.totalCents - (inv.amountPaidCents || 0);
+        return {
+          ...inv,
+          balanceCents,
+          balanceUsdCents: toDashboardUsdCents(balanceCents, inv.currency),
+          dueDateObj: inv.dueDate ? new Date(inv.dueDate) : null,
+        };
+      })
       .filter((inv) => inv.balanceCents > 0);
 
     const overdueList = openWithBalance
@@ -227,20 +229,24 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
     const aging = { current: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0 };
     for (const inv of openWithBalance) {
       const daysOverdue = inv.dueDateObj ? Math.floor((now.getTime() - inv.dueDateObj.getTime()) / 86_400_000) : -1;
-      if (daysOverdue <= 0) aging.current += inv.balanceCents;
-      else if (daysOverdue <= 30) aging.d1_30 += inv.balanceCents;
-      else if (daysOverdue <= 60) aging.d31_60 += inv.balanceCents;
-      else if (daysOverdue <= 90) aging.d61_90 += inv.balanceCents;
-      else aging.d90_plus += inv.balanceCents;
+      if (daysOverdue <= 0) aging.current += inv.balanceUsdCents;
+      else if (daysOverdue <= 30) aging.d1_30 += inv.balanceUsdCents;
+      else if (daysOverdue <= 60) aging.d31_60 += inv.balanceUsdCents;
+      else if (daysOverdue <= 90) aging.d61_90 += inv.balanceUsdCents;
+      else aging.d90_plus += inv.balanceUsdCents;
     }
 
     const overdueCount = openWithBalance.filter((i) => i.dueDateObj && i.dueDateObj < now).length;
 
+    // Cross-currency totals below are all summed in the dashboard's reference currency (USD)
+    // via toDashboardUsdCents — see DASHBOARD_USD_RATE. Real per-invoice amounts/currencies
+    // are unaffected; this only shapes the aggregate KPI numbers and charts.
     const statusMap: Record<string, { count: number; totalCents: number }> = {};
-    invoiceStats.forEach((row) => {
+    invoiceRows.forEach((row) => {
+      const prev = statusMap[row.status] || { count: 0, totalCents: 0 };
       statusMap[row.status] = {
-        count: row._count._all,
-        totalCents: row._sum.totalCents || 0,
+        count: prev.count + 1,
+        totalCents: prev.totalCents + toDashboardUsdCents(row.totalCents, row.currency),
       };
     });
 
@@ -249,8 +255,12 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
       (statusMap["SENT"]?.totalCents || 0) +
       (statusMap["OVERDUE"]?.totalCents || 0);
 
-    const unpaidCents =
-      (unpaidTotal._sum.totalCents || 0) - (unpaidTotal._sum.amountPaidCents || 0);
+    const unpaidCents = openWithBalance.reduce((sum, inv) => sum + inv.balanceUsdCents, 0);
+
+    const collectedCents = collectedRows.reduce(
+      (sum, row) => sum + toDashboardUsdCents(row.amountPaidCents || 0, row.currency),
+      0
+    );
 
     const monthBuckets = Array.from({ length: 6 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
@@ -261,7 +271,7 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
     for (const inv of recentInvoices) {
       const key = monthKey(inv.issueDate);
       const bucket = byKey.get(key);
-      if (bucket) bucket.revenueCents += inv.totalCents || 0;
+      if (bucket) bucket.revenueCents += toDashboardUsdCents(inv.totalCents || 0, inv.currency);
     }
     for (const exp of expenseItems) {
       const key = monthKey(exp.date);
@@ -269,11 +279,14 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
       if (bucket) bucket.costCents += Math.round((exp.quantity || 0) * (exp.rateCents || 0));
     }
 
+    const clientRevenueCents = (c: (typeof clientRevenues)[number]) =>
+      c.invoices.reduce((sum, inv) => sum + toDashboardUsdCents(inv.totalCents || 0, inv.currency), 0);
+
     const topClients = clientRevenues
       .map((c) => ({
         clientId: c.id,
         clientName: c.displayName,
-        revenueCents: c.invoices.reduce((sum, inv) => sum + (inv.totalCents || 0), 0),
+        revenueCents: clientRevenueCents(c),
       }))
       .filter((c) => c.revenueCents > 0)
       .sort((a, b) => b.revenueCents - a.revenueCents)
@@ -287,7 +300,7 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
     }
     const projectMargin = clientRevenues
       .map((c) => {
-        const revenueCents = c.invoices.reduce((sum, inv) => sum + (inv.totalCents || 0), 0);
+        const revenueCents = clientRevenueCents(c);
         const costCents = expenseByClient.get(c.id) || 0;
         const marginPct = revenueCents > 0 ? Math.round(((revenueCents - costCents) / revenueCents) * 100) : null;
         const rag =
@@ -355,15 +368,17 @@ router.get("/dashboard", ...viewDashboard, async (req: Request, res: Response) =
         hoursLoggedThisWeek: Math.round((weekSeconds / 3600) * 10) / 10,
       },
       invoices: {
-        total: invoiceStats.reduce((sum, row) => sum + row._count._all, 0),
+        total: invoiceRows.length,
         byStatus: statusMap,
         overdueCount,
       },
       amounts: {
-        currency: companyRow?.currency || "USD",
+        // All three are cross-currency dashboard aggregates normalized to USD (see
+        // DASHBOARD_USD_RATE) — not the company's configured currency.
+        currency: "USD",
         totalBilledCents,
         unpaidCents,
-        collectedCents: collectedTotal._sum.amountPaidCents || 0,
+        collectedCents,
       },
       activity: activity.map((row) => ({
         id: row.id,
