@@ -65,6 +65,11 @@ export async function getPuppeteerLaunchOptions(): Promise<{
 }
 
 let browserPromise: Promise<Browser> | null = null;
+let idleCloseTimer: NodeJS.Timeout | null = null;
+
+/** Close Chromium after this long with no PDF requests, so its ~150-300MB isn't held
+ *  permanently on a memory-constrained instance (Render starter = 512MB total). */
+const IDLE_CLOSE_MS = 2 * 60 * 1000;
 
 async function launchBrowser(): Promise<Browser> {
   const launchOpts = await getPuppeteerLaunchOptions();
@@ -80,20 +85,48 @@ async function launchBrowser(): Promise<Browser> {
   return browser;
 }
 
+function scheduleIdleClose() {
+  if (idleCloseTimer) clearTimeout(idleCloseTimer);
+  idleCloseTimer = setTimeout(async () => {
+    idleCloseTimer = null;
+    const current = browserPromise;
+    browserPromise = null;
+    if (!current) return;
+    try {
+      const browser = await current;
+      await browser.close();
+    } catch {
+      /* already gone */
+    }
+  }, IDLE_CLOSE_MS);
+  // Don't let this timer keep the process alive on its own.
+  idleCloseTimer.unref?.();
+}
+
 /**
- * One Chromium process shared across all PDF requests (invoices/quotes/client reports).
- * Launching a fresh browser per request was the cause of the Render OOM restarts —
- * each cold launch spikes memory well beyond the instance limit. Callers should open/close
- * a page per request but never close the browser itself.
+ * A Chromium instance shared across PDF requests within a short burst window
+ * (invoices/quotes/client reports) — launching a fresh browser per request was the
+ * cause of the original Render OOM restarts, since each cold launch spikes memory well
+ * beyond the instance limit. But holding it open forever trades that spike for a permanent
+ * baseline increase, which is its own problem on a 512MB instance — so it auto-closes after
+ * IDLE_CLOSE_MS with no activity and relaunches on the next request. Callers should
+ * open/close a page per request but never close the browser itself.
  */
 export async function getSharedBrowser(): Promise<Browser> {
+  if (idleCloseTimer) {
+    clearTimeout(idleCloseTimer);
+    idleCloseTimer = null;
+  }
   if (!browserPromise) {
     browserPromise = launchBrowser();
   }
+  let browser: Browser;
   try {
-    return await browserPromise;
+    browser = await browserPromise;
   } catch (err) {
     browserPromise = null;
     throw err;
   }
+  scheduleIdleClose();
+  return browser;
 }
