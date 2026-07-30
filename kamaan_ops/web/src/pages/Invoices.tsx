@@ -132,7 +132,7 @@ export default function Invoices() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<InvoiceGroupId | "cancelled" | null>(null);
-  const [sort, setSort] = useState<SortState>({ key: "dueDate", dir: "asc" });
+  const [sort, setSort] = useState<SortState>({ key: "invoiceNumber", dir: "desc" });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
