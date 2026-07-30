@@ -749,9 +749,15 @@ model BankAccount {
 
   name          String  // e.g. "Business Checking"
   bankName      String?
+  bankAddress   String?
   accountNumber String?
+  accountType   String? // e.g. "CHECKING"
   sortCode      String?
   iban          String?
+  routingNumber String? // US ABA routing number
+  swiftCode     String?
+  transferType  String? // e.g. "Local transfer", "International wire"
+  beneficiaryName String?
   isDefault     Boolean @default(false)
 
   invoices Invoice[]

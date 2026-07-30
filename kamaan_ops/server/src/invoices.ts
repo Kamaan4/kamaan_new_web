@@ -932,7 +932,19 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
     const inv = invoice as typeof invoice & {
       company: { name: string; logoUrl?: string | null; address?: string | null; email?: string | null; phone?: string | null; taxId?: string | null; contactPersonName?: string | null; contactPersonPosition?: string | null; signatureUrl?: string | null };
       client: any;
-      bankAccount: { name: string; bankName?: string | null; accountNumber?: string | null; sortCode?: string | null; iban?: string | null } | null;
+      bankAccount: {
+        name: string;
+        bankName?: string | null;
+        bankAddress?: string | null;
+        accountNumber?: string | null;
+        accountType?: string | null;
+        sortCode?: string | null;
+        iban?: string | null;
+        routingNumber?: string | null;
+        swiftCode?: string | null;
+        transferType?: string | null;
+        beneficiaryName?: string | null;
+      } | null;
       items: Array<{ description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
     };
     const company = inv.company;
@@ -1166,10 +1178,15 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
     <div class="payment-card">
       <table>
         ${bank.bankName ? `<tr><td>Bank name</td><td>${escapeHtml(bank.bankName)}</td></tr>` : ""}
-        <tr><td>Account title</td><td>${escapeHtml(company.name)}</td></tr>
+        ${bank.bankAddress ? `<tr><td>Bank address</td><td>${escapeHtml(bank.bankAddress)}</td></tr>` : ""}
+        ${bank.transferType ? `<tr><td>Transfer type</td><td>${escapeHtml(bank.transferType)}</td></tr>` : ""}
+        <tr><td>Account title</td><td>${escapeHtml(bank.beneficiaryName || company.name)}</td></tr>
         ${bank.accountNumber ? `<tr><td>Account number</td><td>${escapeHtml(bank.accountNumber)}</td></tr>` : ""}
-        ${bank.iban ? `<tr><td>IBAN</td><td>${escapeHtml(bank.iban)}</td></tr>` : ""}
+        ${bank.accountType ? `<tr><td>Account type</td><td>${escapeHtml(bank.accountType)}</td></tr>` : ""}
         ${bank.sortCode ? `<tr><td>Sort code</td><td>${escapeHtml(bank.sortCode)}</td></tr>` : ""}
+        ${bank.iban ? `<tr><td>IBAN</td><td>${escapeHtml(bank.iban)}</td></tr>` : ""}
+        ${bank.routingNumber ? `<tr><td>Routing (ABA)</td><td>${escapeHtml(bank.routingNumber)}</td></tr>` : ""}
+        ${bank.swiftCode ? `<tr><td>SWIFT code</td><td>${escapeHtml(bank.swiftCode)}</td></tr>` : ""}
       </table>
     </div>
     <div class="footer-sep-thin"></div>

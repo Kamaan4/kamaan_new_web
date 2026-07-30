@@ -26,7 +26,10 @@ router.get("/bank-accounts", ...viewBanks, async (req: Request, res: Response) =
 router.post("/bank-accounts", ...manageBanks, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
-    const { name, bankName, accountNumber, sortCode, iban, isDefault } = req.body;
+    const {
+      name, bankName, bankAddress, accountNumber, accountType, sortCode, iban,
+      routingNumber, swiftCode, transferType, beneficiaryName, isDefault,
+    } = req.body;
 
     if (!name) {
       return res.status(400).json({ message: "name is required" });
@@ -43,9 +46,15 @@ router.post("/bank-accounts", ...manageBanks, async (req: Request, res: Response
       data: {
         name,
         bankName: bankName || null,
+        bankAddress: bankAddress || null,
         accountNumber: accountNumber || null,
+        accountType: accountType || null,
         sortCode: sortCode || null,
         iban: iban || null,
+        routingNumber: routingNumber || null,
+        swiftCode: swiftCode || null,
+        transferType: transferType || null,
+        beneficiaryName: beneficiaryName || null,
         isDefault: !!isDefault,
         companyId: user.companyId,
       },
@@ -64,7 +73,10 @@ router.put("/bank-accounts/:id", ...manageBanks, async (req: Request, res: Respo
     const user: any = (req as any).user;
     const id = req.params.id;
     if (!id) return res.status(400).json({ message: "id is required" });
-    const { name, bankName, accountNumber, sortCode, iban, isDefault } = req.body;
+    const {
+      name, bankName, bankAddress, accountNumber, accountType, sortCode, iban,
+      routingNumber, swiftCode, transferType, beneficiaryName, isDefault,
+    } = req.body;
 
     const existing = await prisma.bankAccount.findFirst({
       where: { id, companyId: user.companyId },
@@ -85,9 +97,15 @@ router.put("/bank-accounts/:id", ...manageBanks, async (req: Request, res: Respo
       data: {
         ...(name !== undefined && { name }),
         ...(bankName !== undefined && { bankName }),
+        ...(bankAddress !== undefined && { bankAddress }),
         ...(accountNumber !== undefined && { accountNumber }),
+        ...(accountType !== undefined && { accountType }),
         ...(sortCode !== undefined && { sortCode }),
         ...(iban !== undefined && { iban }),
+        ...(routingNumber !== undefined && { routingNumber }),
+        ...(swiftCode !== undefined && { swiftCode }),
+        ...(transferType !== undefined && { transferType }),
+        ...(beneficiaryName !== undefined && { beneficiaryName }),
         ...(isDefault !== undefined && { isDefault }),
       },
     });

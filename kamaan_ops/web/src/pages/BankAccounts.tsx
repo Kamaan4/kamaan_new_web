@@ -23,11 +23,32 @@ interface BankAccount {
   id: string;
   name: string;
   bankName: string | null;
+  bankAddress: string | null;
   accountNumber: string | null;
+  accountType: string | null;
   sortCode: string | null;
   iban: string | null;
+  routingNumber: string | null;
+  swiftCode: string | null;
+  transferType: string | null;
+  beneficiaryName: string | null;
   isDefault: boolean;
 }
+
+const emptyForm = {
+  name: '',
+  bankName: '',
+  bankAddress: '',
+  accountNumber: '',
+  accountType: '',
+  sortCode: '',
+  iban: '',
+  routingNumber: '',
+  swiftCode: '',
+  transferType: '',
+  beneficiaryName: '',
+  isDefault: false,
+};
 
 export default function BankAccounts() {
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
@@ -35,14 +56,7 @@ export default function BankAccounts() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<BankAccount | null>(null);
-  const [form, setForm] = useState({
-    name: '',
-    bankName: '',
-    accountNumber: '',
-    sortCode: '',
-    iban: '',
-    isDefault: false,
-  });
+  const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
     load();
@@ -66,14 +80,20 @@ export default function BankAccounts() {
       setForm({
         name: account.name,
         bankName: account.bankName || '',
+        bankAddress: account.bankAddress || '',
         accountNumber: account.accountNumber || '',
+        accountType: account.accountType || '',
         sortCode: account.sortCode || '',
         iban: account.iban || '',
+        routingNumber: account.routingNumber || '',
+        swiftCode: account.swiftCode || '',
+        transferType: account.transferType || '',
+        beneficiaryName: account.beneficiaryName || '',
         isDefault: account.isDefault,
       });
     } else {
       setEditing(null);
-      setForm({ name: '', bankName: '', accountNumber: '', sortCode: '', iban: '', isDefault: false });
+      setForm(emptyForm);
     }
     setOpen(true);
   };
@@ -84,9 +104,15 @@ export default function BankAccounts() {
       const payload = {
         name: form.name,
         bankName: form.bankName || null,
+        bankAddress: form.bankAddress || null,
         accountNumber: form.accountNumber || null,
+        accountType: form.accountType || null,
         sortCode: form.sortCode || null,
         iban: form.iban || null,
+        routingNumber: form.routingNumber || null,
+        swiftCode: form.swiftCode || null,
+        transferType: form.transferType || null,
+        beneficiaryName: form.beneficiaryName || null,
         isDefault: form.isDefault,
       };
       if (editing) {
@@ -178,11 +204,17 @@ export default function BankAccounts() {
         <DialogTitle>{editing ? 'Edit bank account' : 'Add bank account'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField fullWidth label="Account name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <TextField fullWidth label="Account name" placeholder="e.g. Business Checking (GBP)" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <TextField fullWidth label="Beneficiary name" value={form.beneficiaryName} onChange={(e) => setForm({ ...form, beneficiaryName: e.target.value })} />
             <TextField fullWidth label="Bank name" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
+            <TextField fullWidth label="Bank address" value={form.bankAddress} onChange={(e) => setForm({ ...form, bankAddress: e.target.value })} />
+            <TextField fullWidth label="Transfer type" placeholder="e.g. Local transfer, International wire" value={form.transferType} onChange={(e) => setForm({ ...form, transferType: e.target.value })} />
             <TextField fullWidth label="Account number" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+            <TextField fullWidth label="Account type" placeholder="e.g. Checking, Savings" value={form.accountType} onChange={(e) => setForm({ ...form, accountType: e.target.value })} />
             <TextField fullWidth label="Sort code" value={form.sortCode} onChange={(e) => setForm({ ...form, sortCode: e.target.value })} />
             <TextField fullWidth label="IBAN" value={form.iban} onChange={(e) => setForm({ ...form, iban: e.target.value })} />
+            <TextField fullWidth label="Routing number (ABA)" value={form.routingNumber} onChange={(e) => setForm({ ...form, routingNumber: e.target.value })} />
+            <TextField fullWidth label="SWIFT / BIC code" value={form.swiftCode} onChange={(e) => setForm({ ...form, swiftCode: e.target.value })} />
             <Button
               variant={form.isDefault ? 'contained' : 'outlined'}
               size="small"
