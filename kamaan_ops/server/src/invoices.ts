@@ -959,7 +959,8 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
       if (!u) return "";
       const s = String(u).trim();
       if (!s) return "";
-      if (/^https?:\/\//i.test(s)) return s;
+      // Self-contained (e.g. "data:image/svg+xml;base64,...") — used as-is, never rewritten.
+      if (/^https?:\/\//i.test(s) || /^data:/i.test(s)) return s;
       const path = s.startsWith("/") ? s : `/${s}`;
       return `${req.protocol}//${host}${path}`;
     };
