@@ -236,9 +236,16 @@ export default function ClientDetail() {
           gap: 2,
         }}
       >
-        <Typography variant="h4" fontWeight={700} sx={{ flex: '1 1 200px', minWidth: 0 }}>
-          {client?.displayName ?? '—'}
-        </Typography>
+        <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
+          <Typography variant="h4" fontWeight={700}>
+            {client?.displayName ?? '—'}
+          </Typography>
+          {client?.clientNumber && (
+            <Typography variant="body2" color="text.secondary">
+              {client.clientNumber}
+            </Typography>
+          )}
+        </Box>
         {statusStyle && <StatusPill label={statusStyle.label} tone={statusStyle.tone} />}
         <Stack direction="row" spacing={1} sx={{ ml: { sm: 'auto' } }}>
           <Tooltip title={actionsDisabled ? 'Reactivate client to create quotes' : ''}>

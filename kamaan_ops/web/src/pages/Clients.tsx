@@ -61,6 +61,7 @@ export interface Contact {
 
 export interface Client {
   id: string;
+  clientNumber: string | null;
   displayName: string;
   clientType: 'COMPANY' | 'INDIVIDUAL';
   status: 'PROSPECT' | 'ACTIVE' | 'INACTIVE';
@@ -144,6 +145,7 @@ function contactsToPayload(rows: ContactForm[]) {
 
 export type ClientTableRow = {
   id: string;
+  clientNumber: string | null;
   displayName: string;
   status: 'PROSPECT' | 'ACTIVE' | 'INACTIVE';
   primaryContactName: string;
@@ -512,6 +514,11 @@ export default function Clients() {
                               >
                                 {row.displayName}
                               </Link>
+                              {row.clientNumber ? (
+                                <Typography variant="caption" color="text.secondary" display="block">
+                                  {row.clientNumber}
+                                </Typography>
+                              ) : null}
                               {row.primaryContactName ? (
                                 <Typography variant="caption" color="text.secondary" display="block">
                                   {row.primaryContactName}

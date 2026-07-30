@@ -8,6 +8,23 @@ import type { ClientType, ClientStatus, InvoiceStatus, PaymentTerms, Prisma } fr
 
 const router = Router();
 
+type DbClient = Prisma.TransactionClient | typeof prisma;
+
+/** Sequential, human-readable client reference: "CL-0001", scoped per company. */
+async function nextClientNumber(companyId: string, db: DbClient = prisma): Promise<string> {
+  const prefix = "CL-";
+  const last = await db.client.findFirst({
+    where: { companyId, clientNumber: { startsWith: prefix } },
+    orderBy: { clientNumber: "desc" },
+  });
+  let seq = 1;
+  if (last?.clientNumber) {
+    const match = last.clientNumber.match(/^CL-(\d+)$/);
+    if (match?.[1]) seq = parseInt(match[1], 10) + 1;
+  }
+  return `${prefix}${String(seq).padStart(4, "0")}`;
+}
+
 type ContactInput = {
   firstName: string;
   lastName: string;
@@ -346,6 +363,7 @@ router.get("/clients", requireAuth, attachPermissions, requirePermission("client
 
     type Row = {
       id: string;
+      clientNumber: string | null;
       displayName: string;
       status: ClientStatus;
       createdAt: string;
@@ -378,6 +396,7 @@ router.get("/clients", requireAuth, attachPermissions, requirePermission("client
 
       return {
         id: c.id,
+        clientNumber: c.clientNumber,
         displayName: c.displayName,
         status: c.status,
         createdAt: c.createdAt.toISOString(),
@@ -569,6 +588,7 @@ router.post("/clients", requireAuth, attachPermissions, requirePermission("clien
     data.displayName = displayName;
 
     const client = await prisma.$transaction(async (tx) => {
+      data.clientNumber = await nextClientNumber(user.companyId, tx);
       const created = await tx.client.create({ data });
       if (cv.list.length > 0) {
         await tx.contact.createMany({

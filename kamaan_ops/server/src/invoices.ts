@@ -992,7 +992,7 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
       ${phone ? `<p class="client-line">${escapeHtml(phone)}</p>` : ""}
       ${emailLine && emailLine !== "—" ? `<p class="client-line">${escapeHtml(emailLine)}</p>` : ""}
       ${addr ? `<p class="client-line">${escapeHtml(addr)}</p>` : ""}
-      <p class="client-line client-id">Client ID: ${escapeHtml(client.id)}</p>
+      ${client.clientNumber ? `<p class="client-line client-id">Client ID: ${escapeHtml(client.clientNumber)}</p>` : ""}
       `;
     };
 

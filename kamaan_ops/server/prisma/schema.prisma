@@ -454,6 +454,8 @@ model Client {
 
   /// Display name on invoices and quotes (company name or individual name)
   displayName   String
+  /// Human-readable reference shown on invoices/UI, e.g. "CL-0001". Unique per company.
+  clientNumber  String?
   clientType    ClientType   @default(COMPANY)
   status        ClientStatus @default(ACTIVE)
 
@@ -494,6 +496,8 @@ model Client {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([companyId, clientNumber])
 }
 
 /// Audit trail: status changes, notes, invoices, quotes (who / when; links for timeline)
