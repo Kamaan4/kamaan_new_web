@@ -209,16 +209,27 @@ async function createLead(req: Request, res: Response): Promise<void> {
     },
   });
 
-  // free_audit doesn't collect a real email (delivery is via WhatsApp), so the
-  // email-only side effects below would just bounce against a synthetic address.
+  // free_audit doesn't collect a real email (delivery is via WhatsApp), so a
+  // reply-style auto-reply to the lead would just bounce against a synthetic address.
   if (source !== 'free_audit') {
     void sendLeadAutoReply({ to: email, name }).catch((e) =>
       console.error('[leads:auto-reply]', e instanceof Error ? e.message : e),
     );
+  }
 
-    // Heads-up email is best-effort — the lead is already saved.
-    if (isEmailConfigured()) {
-      try {
+  // Heads-up email to the team's inbox — best-effort, the lead is already saved.
+  // Unlike the auto-reply above, this doesn't depend on a real lead email, so it
+  // fires for free_audit too (that's the only notification you get for that source).
+  if (isEmailConfigured()) {
+    try {
+      if (source === 'free_audit') {
+        await sendSiteFormEmail({
+          subject: `[Free Audit] ${name || whatsapp}`,
+          sourceLabel: 'Free Website Audit (billboard campaign)',
+          gmailLabel: 'Contact Forms/Free Audit Lead',
+          fields: { Name: name, WhatsApp: whatsapp, Website: websiteUrl },
+        });
+      } else {
         await sendSiteFormEmail({
           subject: `[Checklist Lead] ${name || email}`,
           sourceLabel: 'Website Launch Checklist download',
@@ -226,9 +237,9 @@ async function createLead(req: Request, res: Response): Promise<void> {
           fields: { Name: name, Email: email },
           replyTo: email,
         });
-      } catch (e) {
-        console.error('[leads:notify]', e);
       }
+    } catch (e) {
+      console.error('[leads:notify]', e);
     }
   }
 
