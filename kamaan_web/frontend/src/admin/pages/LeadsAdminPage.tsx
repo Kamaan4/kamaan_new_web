@@ -7,6 +7,8 @@ type Lead = {
   email: string;
   name: string;
   source: string;
+  whatsapp: string;
+  website_url: string;
   page_path: string;
   utm_source: string;
   utm_medium: string;
@@ -16,6 +18,7 @@ type Lead = {
 
 const SOURCE_LABELS: Record<string, string> = {
   launch_checklist: 'Launch checklist',
+  free_audit: 'Free audit (billboard)',
 };
 
 function csvCell(value: string): string {
@@ -23,11 +26,24 @@ function csvCell(value: string): string {
 }
 
 function downloadCsv(leads: Lead[]): void {
-  const header = ['Email', 'Name', 'Source', 'Signed up', 'Page', 'UTM source', 'UTM medium', 'UTM campaign'];
+  const header = [
+    'Email',
+    'Name',
+    'Source',
+    'WhatsApp',
+    'Website',
+    'Signed up',
+    'Page',
+    'UTM source',
+    'UTM medium',
+    'UTM campaign',
+  ];
   const rows = leads.map((l) => [
     l.email,
     l.name,
     SOURCE_LABELS[l.source] ?? l.source,
+    l.whatsapp,
+    l.website_url,
     new Date(l.created_at).toLocaleString(),
     l.page_path,
     l.utm_source,
@@ -80,7 +96,7 @@ export function LeadsAdminPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <thead>
                   <tr>
-                    {['Email', 'Name', 'Source', 'Signed up', 'Came from'].map((h) => (
+                    {['Email', 'Name', 'Source', 'WhatsApp', 'Website', 'Signed up', 'Came from'].map((h) => (
                       <th
                         key={h}
                         style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '2px solid rgba(0,0,0,0.15)' }}
@@ -97,6 +113,18 @@ export function LeadsAdminPage() {
                       <td style={{ padding: '8px 10px', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>{l.name || '—'}</td>
                       <td style={{ padding: '8px 10px', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
                         {SOURCE_LABELS[l.source] ?? l.source}
+                      </td>
+                      <td style={{ padding: '8px 10px', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
+                        {l.whatsapp || '—'}
+                      </td>
+                      <td style={{ padding: '8px 10px', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
+                        {l.website_url ? (
+                          <a href={l.website_url} target="_blank" rel="noreferrer">
+                            {l.website_url.replace(/^https?:\/\//i, '')}
+                          </a>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td style={{ padding: '8px 10px', borderBottom: '1px solid rgba(0,0,0,0.08)' }}>
                         {new Date(l.created_at).toLocaleDateString()}

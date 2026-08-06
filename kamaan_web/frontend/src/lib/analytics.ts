@@ -65,6 +65,7 @@ const META_LEAD_EVENT_BY_SOURCE: Record<string, string> = {
   contact: 'Lead',
   footer: 'Lead',
   launch_checklist: 'Lead',
+  free_audit: 'Lead',
   partner: 'SubmitApplication',
 };
 

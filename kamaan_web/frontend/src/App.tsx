@@ -23,6 +23,7 @@ const LegacyCaseStudySlugRedirect = lazy(() => named(import('@/pages/LegacyCaseS
 const LegacyBlogPostRedirect = lazy(() => named(import('@/pages/LegacyBlogPostRedirect'), 'LegacyBlogPostRedirect'));
 const TeamPage = lazy(() => named(import('@/pages/TeamPage'), 'TeamPage'));
 const ChecklistPage = lazy(() => named(import('@/pages/ChecklistPage'), 'ChecklistPage'));
+const AuditPage = lazy(() => named(import('@/pages/AuditPage'), 'AuditPage'));
 const TeamMarketingPage = lazy(() => named(import('@/pages/team-marketing/TeamMarketingPage'), 'TeamMarketingPage'));
 const NotFoundPage = lazy(() => named(import('@/pages/NotFoundPage'), 'NotFoundPage'));
 
@@ -51,6 +52,7 @@ export default function App() {
         {/* Everything else shares the site header + footer (including 404). */}
         <Route path="/" element={<RootLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="free-audit" element={<AuditPage />} />
           <Route path="works" element={<WorksPage />} />
           <Route path="works/:slug" element={<CaseStudyPage />} />
           <Route path="services" element={<ServicesPage />} />

@@ -13,7 +13,7 @@ import { forwardLeadToCrm } from './crmIntake.js';
  * Leads live in our own Postgres — no third-party email tool required.
  */
 
-const LEAD_SOURCES = ['launch_checklist'] as const;
+const LEAD_SOURCES = ['launch_checklist', 'free_audit'] as const;
 type LeadSource = (typeof LEAD_SOURCES)[number];
 
 /** Idempotent — safe to run on every request that touches the table. */
@@ -34,6 +34,10 @@ async function ensureLeadsSchema(): Promise<void> {
       UNIQUE (email, source)
     )
   `);
+  // Added for the free-audit landing page, which collects a WhatsApp number
+  // and a website link instead of an email — additive, so existing rows are unaffected.
+  await pool.query(`ALTER TABLE site_leads ADD COLUMN IF NOT EXISTS whatsapp VARCHAR(40) NOT NULL DEFAULT ''`);
+  await pool.query(`ALTER TABLE site_leads ADD COLUMN IF NOT EXISTS website_url VARCHAR(512) NOT NULL DEFAULT ''`);
   schemaReady = true;
 }
 
@@ -45,6 +49,20 @@ function str(body: Record<string, unknown>, key: string, max = 512): string {
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function isValidPhone(phone: string): boolean {
+  const digits = phone.replace(/[^\d]/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+}
+
+function isValidWebsite(url: string): boolean {
+  return /^[^\s.]+\.[^\s]{2,}$/.test(url.replace(/^https?:\/\//i, ''));
+}
+
+/** No email is collected for `free_audit` — derive a stable, unique key from the WhatsApp number instead. */
+function syntheticEmail(whatsapp: string): string {
+  return `${whatsapp.replace(/[^\d]/g, '')}@whatsapp.kamaan.lead`;
 }
 
 export function installLeadRoutes(app: Express): void {
@@ -68,7 +86,7 @@ async function leadsHandler(req: Request, res: Response): Promise<void> {
     try {
       await ensureLeadsSchema();
       const { rows } = await pool.query(
-        `SELECT id, email, name, source, page_path, utm_source, utm_medium, utm_campaign, created_at
+        `SELECT id, email, name, source, whatsapp, website_url, page_path, utm_source, utm_medium, utm_campaign, created_at
          FROM site_leads ORDER BY created_at DESC LIMIT 2000`
       );
       res.json({ leads: rows });
@@ -85,13 +103,14 @@ async function leadsHandler(req: Request, res: Response): Promise<void> {
 async function createLead(req: Request, res: Response): Promise<void> {
   const body = (req.body ?? {}) as Record<string, unknown>;
 
-  // Honeypot — bots fill every field; humans never see this one.
-  if (str(body, 'website')) {
+  // Honeypot — bots fill every field; humans never see this one. `website` is the
+  // legacy field name (checklist/contact forms); `hp_field` is used by forms — like
+  // the free-audit page — that have a real, user-facing `website_url` field instead.
+  if (str(body, 'website') || str(body, 'hp_field')) {
     res.json({ ok: true });
     return;
   }
 
-  const email = str(body, 'email', 320).toLowerCase();
   const name = str(body, 'name', 160);
   const source = str(body, 'source', 40) as LeadSource;
 
@@ -99,24 +118,48 @@ async function createLead(req: Request, res: Response): Promise<void> {
     res.status(400).json({ error: 'Invalid lead source.' });
     return;
   }
-  if (!email || !isValidEmail(email)) {
-    res.status(400).json({ error: 'A valid email is required.' });
-    return;
+
+  let email: string;
+  let whatsapp = '';
+  let websiteUrl = '';
+
+  if (source === 'free_audit') {
+    whatsapp = str(body, 'whatsapp', 40);
+    websiteUrl = str(body, 'website_url', 512);
+    if (!whatsapp || !isValidPhone(whatsapp)) {
+      res.status(400).json({ error: 'A valid WhatsApp number is required.' });
+      return;
+    }
+    if (!websiteUrl || !isValidWebsite(websiteUrl)) {
+      res.status(400).json({ error: 'A valid website address is required.' });
+      return;
+    }
+    email = syntheticEmail(whatsapp);
+  } else {
+    email = str(body, 'email', 320).toLowerCase();
+    if (!email || !isValidEmail(email)) {
+      res.status(400).json({ error: 'A valid email is required.' });
+      return;
+    }
   }
 
   let leadId: number | undefined;
   try {
     await ensureLeadsSchema();
     const { rows } = await pool.query<{ id: number }>(
-      `INSERT INTO site_leads (email, name, source, page_path, utm_source, utm_medium, utm_campaign)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO site_leads (email, name, source, whatsapp, website_url, page_path, utm_source, utm_medium, utm_campaign)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (email, source) DO UPDATE
-         SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE site_leads.name END
+         SET name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE site_leads.name END,
+             whatsapp = EXCLUDED.whatsapp,
+             website_url = EXCLUDED.website_url
        RETURNING id`,
       [
         email,
         name,
         source,
+        whatsapp,
+        websiteUrl,
         str(body, 'page_path'),
         str(body, 'utm_source', 120),
         str(body, 'utm_medium', 120),
@@ -126,7 +169,7 @@ async function createLead(req: Request, res: Response): Promise<void> {
     leadId = rows[0]?.id;
   } catch (e) {
     console.error('[leads:create]', e);
-    res.status(500).json({ error: 'Could not save your email. Please try again.' });
+    res.status(500).json({ error: 'Could not save your submission. Please try again.' });
     return;
   }
 
@@ -150,12 +193,14 @@ async function createLead(req: Request, res: Response): Promise<void> {
     });
   }
 
-  // Forward into the CRM (Contact + Sales-board Deal) and auto-reply to the
-  // lead. Both best-effort — the lead is already saved in site_leads above.
+  // Forward into the CRM (Contact + Sales-board Deal) — best-effort, the lead
+  // is already saved in site_leads above.
   void forwardLeadToCrm({
     source,
     email,
     name,
+    phone: whatsapp || undefined,
+    company: websiteUrl || undefined,
     pagePath: str(body, 'page_path'),
     utm: {
       source: str(body, 'utm_source', 120),
@@ -163,22 +208,27 @@ async function createLead(req: Request, res: Response): Promise<void> {
       campaign: str(body, 'utm_campaign', 120),
     },
   });
-  void sendLeadAutoReply({ to: email, name }).catch((e) =>
-    console.error('[leads:auto-reply]', e instanceof Error ? e.message : e),
-  );
 
-  // Heads-up email is best-effort — the lead is already saved.
-  if (isEmailConfigured()) {
-    try {
-      await sendSiteFormEmail({
-        subject: `[Checklist Lead] ${name || email}`,
-        sourceLabel: 'Website Launch Checklist download',
-        gmailLabel: 'Contact Forms/Checklist Lead',
-        fields: { Name: name, Email: email },
-        replyTo: email,
-      });
-    } catch (e) {
-      console.error('[leads:notify]', e);
+  // free_audit doesn't collect a real email (delivery is via WhatsApp), so the
+  // email-only side effects below would just bounce against a synthetic address.
+  if (source !== 'free_audit') {
+    void sendLeadAutoReply({ to: email, name }).catch((e) =>
+      console.error('[leads:auto-reply]', e instanceof Error ? e.message : e),
+    );
+
+    // Heads-up email is best-effort — the lead is already saved.
+    if (isEmailConfigured()) {
+      try {
+        await sendSiteFormEmail({
+          subject: `[Checklist Lead] ${name || email}`,
+          sourceLabel: 'Website Launch Checklist download',
+          gmailLabel: 'Contact Forms/Checklist Lead',
+          fields: { Name: name, Email: email },
+          replyTo: email,
+        });
+      } catch (e) {
+        console.error('[leads:notify]', e);
+      }
     }
   }
 
