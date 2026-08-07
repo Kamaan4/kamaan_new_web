@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { useFooterTheme } from '@/hooks/useFooterTheme';
+import { trackPageView } from '@/lib/analytics';
 import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
 import { SITE_URL } from '@/lib/siteUrl';
 import { DEFAULT_SITE_SETTINGS } from '@/lib/siteSettings';
@@ -43,8 +44,16 @@ export function RootLayout() {
   const { pathname } = useLocation();
   useFooterTheme();
   const disposeMainRef = useRef<(() => void) | null>(null);
+  const isFirstRouteRef = useRef(true);
 
   useLayoutEffect(() => {
+    // index.html's inline snippets already fired GA4/Meta's page-load PageView
+    // for whichever route the browser hard-loaded — skip re-firing for that one.
+    if (isFirstRouteRef.current) {
+      isFirstRouteRef.current = false;
+    } else {
+      trackPageView(pathname);
+    }
     document.documentElement.setAttribute('data-kamaan-route', pathname);
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;

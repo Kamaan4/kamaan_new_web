@@ -27,6 +27,27 @@ export function trackEvent(name: string, params: EventParams = {}): void {
   }
 }
 
+/**
+ * SPA route change → GA4 page_view + Meta PageView. The inline snippets in
+ * index.html fire both once, on the very first hard page load, but never again —
+ * React Router then swaps pages client-side without a real navigation, so every
+ * page after the first went untracked (no page_view, no PageView, for any route
+ * a visitor reached by clicking through the site). Call this on every route
+ * change EXCEPT the first, which index.html already covers.
+ */
+export function trackPageView(pathname: string): void {
+  try {
+    window.gtag?.('event', 'page_view', { page_path: pathname });
+  } catch {
+    /* never let analytics break the page */
+  }
+  try {
+    window.fbq?.('track', 'PageView');
+  } catch {
+    /* never let analytics break the page */
+  }
+}
+
 export function newEventId(): string {
   try {
     return crypto.randomUUID();
