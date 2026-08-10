@@ -3,6 +3,7 @@ import { Suspense, useLayoutEffect, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
+import { WhatsAppPopup } from '@/components/WhatsAppPopup';
 import { useFooterTheme } from '@/hooks/useFooterTheme';
 import { trackPageView } from '@/lib/analytics';
 import { purgeSpaScrollSurface } from '@/motion/spaScrollReset';
@@ -104,6 +105,7 @@ export function RootLayout() {
         <Outlet />
       </Suspense>
       <SiteFooter />
+      <WhatsAppPopup />
     </>
   );
 }
