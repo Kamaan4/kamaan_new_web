@@ -41,9 +41,9 @@ function findLocalChrome(): string | null {
 }
 
 function configureSparticuzChromium(): void {
-  const mod = chromium as typeof chromium & { setGraphicsMode?: (mode: string) => void };
-  if (typeof mod.setGraphicsMode === "function") {
-    mod.setGraphicsMode("false");
+  const maybeSet = (chromium as unknown as Record<string, unknown>).setGraphicsMode;
+  if (typeof maybeSet === "function") {
+    (maybeSet as (mode: string) => void)("false");
   }
 }
 
