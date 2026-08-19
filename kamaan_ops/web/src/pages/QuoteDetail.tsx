@@ -29,7 +29,7 @@ import {
   DialogActions,
 } from '@mui/material';
 import { ArrowBack, Search, Add as AddIcon, Delete, Save, CheckCircle, PictureAsPdf } from '@mui/icons-material';
-import { apiRequest, quotesApi } from '../utils/api';
+import { apiRequest, openQuotePdf, quotesApi } from '../utils/api';
 import { CURRENCY_DETAILS, formatMoney } from '../utils/invoiceCurrency';
 import { StatusPill, type StatusPillTone } from '../components/StatusPill';
 import ClientPicker from '../components/ClientPicker';
@@ -626,18 +626,9 @@ export default function QuoteDetail() {
             disabled={isNew || creating || !quoteId}
             onClick={async () => {
               if (!quoteId) return;
-              const win = window.open('about:blank', '_blank');
               try {
-                const url = await quotesApi.pdfUrl(quoteId);
-                if (!url) {
-                  win?.close();
-                  setError('Please log in to download PDF');
-                  return;
-                }
-                if (win) win.location.href = url;
-                else window.open(url, '_blank');
+                await openQuotePdf(quoteId);
               } catch (e: unknown) {
-                win?.close();
                 setError(e instanceof Error ? e.message : 'Failed to generate quote PDF');
               }
             }}

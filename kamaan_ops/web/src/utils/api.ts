@@ -29,6 +29,40 @@ export async function invoicePdfUrl(invoiceId: string): Promise<string | null> {
   return `${getApiBase()}/invoices/${encodeURIComponent(invoiceId)}/pdf?token=${encodeURIComponent(token)}`;
 }
 
+function openPdfBlob(blob: Blob): void {
+  const blobUrl = URL.createObjectURL(blob);
+  const win = window.open(blobUrl, '_blank');
+  if (!win) {
+    URL.revokeObjectURL(blobUrl);
+    throw new ApiError('Pop-up blocked — allow pop-ups for this site.');
+  }
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+}
+
+async function fetchAuthenticatedPdf(path: string): Promise<Blob> {
+  const token = await getDownloadToken();
+  if (!token) throw new ApiError('Please log in to generate PDF');
+  const url = `${getApiBase()}${path}?token=${encodeURIComponent(token)}`;
+  const res = await fetch(url);
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok || contentType.includes('application/json')) {
+    const err = await res.json().catch(() => ({ message: 'Failed to generate PDF' }));
+    const detail = typeof err.detail === 'string' && err.detail ? ` ${err.detail}` : '';
+    throw new ApiError(`${err.message || 'Failed to generate PDF'}${detail}`);
+  }
+  return res.blob();
+}
+
+export async function openInvoicePdf(invoiceId: string): Promise<void> {
+  const blob = await fetchAuthenticatedPdf(`/invoices/${encodeURIComponent(invoiceId)}/pdf`);
+  openPdfBlob(blob);
+}
+
+export async function openQuotePdf(quoteId: string): Promise<void> {
+  const blob = await fetchAuthenticatedPdf(`/quotes/${encodeURIComponent(quoteId)}/pdf`);
+  openPdfBlob(blob);
+}
+
 export function getApiBase(): string {
   if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
   const pub = (process.env.PUBLIC_URL || '').replace(/\/$/, '');

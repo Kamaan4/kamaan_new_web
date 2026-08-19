@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { getSharedBrowser } from "./pdfChromium";
+import { pdfFailureResponse } from "./pdfErrors";
 import { requireAuth, authQueryToken, createDownloadToken } from "./auth";
 import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData } from "./client-activity";
@@ -1262,8 +1263,8 @@ router.get("/invoices/:id/pdf", authQueryToken, ...viewInvoices, async (req: Req
       await page.close().catch(() => {});
     }
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to generate PDF" });
+    const body = pdfFailureResponse(err);
+    res.status(500).json(body);
   }
 });
 

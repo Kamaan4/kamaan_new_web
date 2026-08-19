@@ -22,7 +22,7 @@ services:
     runtime: node
     plan: starter # gateway + 2 APIs in one service; "standard" if memory is tight
     healthCheckPath: /healthz
-    buildCommand: npm run render:build
+    buildCommand: bash scripts/render-install-chromium.sh && npm run render:build
     startCommand: npm run render:start
     autoDeploy: true
 
@@ -58,6 +58,10 @@ services:
         value: "1"
       - key: SESSION_COOKIE_SECURE
         value: "1"
+
+      # Ops billing PDFs — system Chromium installed in buildCommand (scripts/render-install-chromium.sh).
+      - key: PUPPETEER_EXECUTABLE_PATH
+        value: /usr/bin/chromium
 
       # Used by billing Google auth redirects. Not needed for CORS (single-origin).
       # Public URL: https://www.kamaansolutions.com (Render service: kamaan-new-web.onrender.com).

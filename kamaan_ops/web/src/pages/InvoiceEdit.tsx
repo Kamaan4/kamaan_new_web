@@ -36,7 +36,7 @@ import {
   Person,
   Note,
 } from '@mui/icons-material';
-import { apiRequest, invoicePdfUrl } from '../utils/api';
+import { apiRequest, openInvoicePdf } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { fmt } from '../utils/invoiceCurrency';
 import InvoiceDraftCreateOrder from './InvoiceDraftCreateOrder';
@@ -499,21 +499,9 @@ export default function InvoiceEdit() {
 
   const openPdf = async () => {
     if (!invoice) return;
-    // Open the tab synchronously (on the click) so the browser doesn't block it,
-    // then point it at the URL once the short-lived download token resolves.
-    // Do NOT use noopener — that nulls window.opener and blocks location assignment.
-    const win = window.open('about:blank', '_blank');
     try {
-      const url = await invoicePdfUrl(invoice.id);
-      if (!url) {
-        win?.close();
-        setError('Please log in to generate PDF');
-        return;
-      }
-      if (win) win.location.href = url;
-      else window.open(url, '_blank');
+      await openInvoicePdf(invoice.id);
     } catch (e: any) {
-      win?.close();
       setError(e?.message || 'Failed to generate PDF');
     }
   };

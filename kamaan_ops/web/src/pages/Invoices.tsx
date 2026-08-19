@@ -41,7 +41,7 @@ import {
   AccountBalanceWallet,
   PieChart,
 } from "@mui/icons-material";
-import { apiRequest, invoicePdfUrl } from "../utils/api";
+import { apiRequest, openInvoicePdf } from "../utils/api";
 import { StatusPill, type StatusPillTone } from "../components/StatusPill";
 import {
   classifyInvoice,
@@ -235,21 +235,9 @@ export default function Invoices() {
   };
 
   const openPdf = async (id: string) => {
-    // Open the tab synchronously (on the click) so it isn't popup-blocked,
-    // then redirect it once the short-lived download token resolves.
-    // Do NOT use noopener — that nulls window.opener and blocks location assignment.
-    const win = window.open("about:blank", "_blank");
     try {
-      const url = await invoicePdfUrl(id);
-      if (!url) {
-        win?.close();
-        setError("Please log in to download PDF");
-        return;
-      }
-      if (win) win.location.href = url;
-      else window.open(url, "_blank");
+      await openInvoicePdf(id);
     } catch (e: any) {
-      win?.close();
       setError(e?.message || "Failed to generate PDF");
     }
   };

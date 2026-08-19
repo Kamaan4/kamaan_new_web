@@ -3,6 +3,16 @@ import path from "path";
 import chromium from "@sparticuz/chromium";
 import puppeteer, { type Browser } from "puppeteer-core";
 
+const LOW_MEMORY_ARGS = [
+  "--no-sandbox",
+  "--disable-setuid-sandbox",
+  "--disable-dev-shm-usage",
+  "--disable-gpu",
+  "--disable-software-rasterizer",
+  "--no-first-run",
+  "--no-zygote",
+];
+
 function findLocalChrome(): string | null {
   if (process.platform === "win32") {
     const candidates = [
@@ -24,11 +34,17 @@ function findLocalChrome(): string | null {
     const mac = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
     if (fs.existsSync(mac)) return mac;
   }
-  const linuxChrome = "/usr/bin/google-chrome-stable";
-  if (process.platform === "linux" && fs.existsSync(linuxChrome)) return linuxChrome;
-  const linuxChromium = "/usr/bin/chromium";
-  if (process.platform === "linux" && fs.existsSync(linuxChromium)) return linuxChromium;
+  for (const linuxPath of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome-stable"]) {
+    if (process.platform === "linux" && fs.existsSync(linuxPath)) return linuxPath;
+  }
   return null;
+}
+
+function configureSparticuzChromium(): void {
+  const mod = chromium as typeof chromium & { setGraphicsMode?: (mode: string) => void };
+  if (typeof mod.setGraphicsMode === "function") {
+    mod.setGraphicsMode("false");
+  }
 }
 
 export async function getPuppeteerLaunchOptions(): Promise<{
@@ -42,7 +58,7 @@ export async function getPuppeteerLaunchOptions(): Promise<{
   if (envPath && fs.existsSync(envPath)) {
     return {
       executablePath: envPath,
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+      args: LOW_MEMORY_ARGS,
       defaultViewport: viewport,
     };
   }
@@ -51,28 +67,39 @@ export async function getPuppeteerLaunchOptions(): Promise<{
   if (local) {
     return {
       executablePath: local,
-      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+      args: LOW_MEMORY_ARGS,
       defaultViewport: viewport,
     };
   }
 
+  configureSparticuzChromium();
   const execPath = await chromium.executablePath();
   return {
     executablePath: execPath,
-    args: [...chromium.args, "--no-sandbox", "--disable-setuid-sandbox"],
+    args: [...chromium.args, ...LOW_MEMORY_ARGS],
     defaultViewport: viewport,
   };
+}
+
+export function describePdfEngineError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/ENOENT|executable|Could not find Chrome|Failed to launch/i.test(msg)) {
+    return "PDF engine (Chromium) is not installed on this server. On Render, redeploy after the latest build (installs system Chromium).";
+  }
+  if (/ENOMEM|out of memory|Target closed/i.test(msg)) {
+    return "PDF engine ran out of memory. Try again, or upgrade the hosting plan.";
+  }
+  return msg || "Unknown PDF error";
 }
 
 let browserPromise: Promise<Browser> | null = null;
 let idleCloseTimer: NodeJS.Timeout | null = null;
 
-/** Close Chromium after this long with no PDF requests, so its ~150-300MB isn't held
- *  permanently on a memory-constrained instance (Render starter = 512MB total). */
 const IDLE_CLOSE_MS = 2 * 60 * 1000;
 
 async function launchBrowser(): Promise<Browser> {
   const launchOpts = await getPuppeteerLaunchOptions();
+  console.info(`[pdf] Launching Chromium at ${launchOpts.executablePath}`);
   const browser = await puppeteer.launch({
     headless: true,
     executablePath: launchOpts.executablePath,
@@ -99,19 +126,9 @@ function scheduleIdleClose() {
       /* already gone */
     }
   }, IDLE_CLOSE_MS);
-  // Don't let this timer keep the process alive on its own.
   idleCloseTimer.unref?.();
 }
 
-/**
- * A Chromium instance shared across PDF requests within a short burst window
- * (invoices/quotes/client reports) — launching a fresh browser per request was the
- * cause of the original Render OOM restarts, since each cold launch spikes memory well
- * beyond the instance limit. But holding it open forever trades that spike for a permanent
- * baseline increase, which is its own problem on a 512MB instance — so it auto-closes after
- * IDLE_CLOSE_MS with no activity and relaunches on the next request. Callers should
- * open/close a page per request but never close the browser itself.
- */
 export async function getSharedBrowser(): Promise<Browser> {
   if (idleCloseTimer) {
     clearTimeout(idleCloseTimer);

@@ -5,6 +5,7 @@ import { attachPermissions, requirePermission } from "./permission-middleware";
 import { activityLogData } from "./client-activity";
 import { nextDraftInvoiceNumber } from "./invoices";
 import { getSharedBrowser } from "./pdfChromium";
+import { pdfFailureResponse } from "./pdfErrors";
 import type { QuoteStatus } from "@prisma/client";
 
 const router = Router();
@@ -492,8 +493,8 @@ router.get("/quotes/:id/pdf", authQueryToken, ...viewQuotes, async (req: Request
       await page.close().catch(() => undefined);
     }
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to generate quote PDF" });
+    const body = pdfFailureResponse(err);
+    res.status(500).json(body);
   }
 });
 
