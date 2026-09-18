@@ -29,14 +29,48 @@ export async function invoicePdfUrl(invoiceId: string): Promise<string | null> {
   return `${getApiBase()}/invoices/${encodeURIComponent(invoiceId)}/pdf?token=${encodeURIComponent(token)}`;
 }
 
-function openPdfBlob(blob: Blob): void {
+/** Open the target tab synchronously, while the click's user-activation is still valid.
+ *  PDF generation can take 5–20s (cold Chromium start), and browsers block window.open
+ *  calls made that long after the click. Do NOT use noopener — it returns null. */
+function preopenPdfTab(): Window | null {
+  const win = window.open('', '_blank');
+  if (win) {
+    try {
+      win.document.title = 'Generating PDF…';
+      win.document.body.style.cssText = 'font-family:sans-serif;padding:2rem;color:#555';
+      win.document.body.textContent = 'Generating PDF…';
+    } catch {
+      /* cross-origin or closed — ignore */
+    }
+  }
+  return win;
+}
+
+function showPdfBlob(blob: Blob, win: Window | null, filename: string): void {
   const blobUrl = URL.createObjectURL(blob);
-  const win = window.open(blobUrl, '_blank');
-  if (!win) {
-    URL.revokeObjectURL(blobUrl);
-    throw new ApiError('Pop-up blocked — allow pop-ups for this site.');
+  if (win && !win.closed) {
+    win.location.href = blobUrl;
+  } else {
+    // Tab was blocked or closed: download the file instead (not subject to pop-up blocking).
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 120_000);
+}
+
+async function openAuthenticatedPdf(path: string, filename: string): Promise<void> {
+  const win = preopenPdfTab();
+  try {
+    const blob = await fetchAuthenticatedPdf(path);
+    showPdfBlob(blob, win, filename);
+  } catch (e) {
+    win?.close();
+    throw e;
+  }
 }
 
 async function fetchAuthenticatedPdf(path: string): Promise<Blob> {
@@ -53,14 +87,12 @@ async function fetchAuthenticatedPdf(path: string): Promise<Blob> {
   return res.blob();
 }
 
-export async function openInvoicePdf(invoiceId: string): Promise<void> {
-  const blob = await fetchAuthenticatedPdf(`/invoices/${encodeURIComponent(invoiceId)}/pdf`);
-  openPdfBlob(blob);
+export function openInvoicePdf(invoiceId: string): Promise<void> {
+  return openAuthenticatedPdf(`/invoices/${encodeURIComponent(invoiceId)}/pdf`, `invoice-${invoiceId}.pdf`);
 }
 
-export async function openQuotePdf(quoteId: string): Promise<void> {
-  const blob = await fetchAuthenticatedPdf(`/quotes/${encodeURIComponent(quoteId)}/pdf`);
-  openPdfBlob(blob);
+export function openQuotePdf(quoteId: string): Promise<void> {
+  return openAuthenticatedPdf(`/quotes/${encodeURIComponent(quoteId)}/pdf`, `quote-${quoteId}.pdf`);
 }
 
 export function getApiBase(): string {
