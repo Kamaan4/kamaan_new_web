@@ -23,6 +23,8 @@ export function initTickerMarquee(track: HTMLElement): () => void {
 
   const build = () => {
     if (cancelled) return;
+    // Carry the loop position across rebuilds so the strip never snaps back to the first name.
+    const progress = tween ? tween.progress() : 0;
     tween?.kill();
     tween = null;
     gsap.set(track, { x: 0 });
@@ -35,12 +37,18 @@ export function initTickerMarquee(track: HTMLElement): () => void {
       ease: 'none',
       repeat: -1,
     });
+    tween.progress(progress);
   };
 
   build();
 
   let resizeTimer = 0;
+  let lastWidth = window.innerWidth;
   const onResize = () => {
+    // iOS Safari fires `resize` every time its toolbar hides/shows while scrolling
+    // (height-only change). Rebuilding then restarted the strip on every scroll.
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(build, 200);
   };
