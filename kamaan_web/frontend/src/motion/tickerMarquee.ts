@@ -16,7 +16,9 @@ export function initTickerMarquee(track: HTMLElement): () => void {
   const prefersReduced =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReduced) return () => {};
+  // Reduce Motion (common on iPhones) used to stop the strip entirely, which read as
+  // broken. A gentle sideways drift is fine for that setting, so run it at half speed.
+  const pxPerSec = prefersReduced ? PX_PER_SEC / 2 : PX_PER_SEC;
 
   let tween: gsap.core.Tween | null = null;
   let cancelled = false;
@@ -33,7 +35,7 @@ export function initTickerMarquee(track: HTMLElement): () => void {
     if (!(setWidth > 0)) return;
     tween = gsap.to(track, {
       x: -setWidth,
-      duration: setWidth / PX_PER_SEC,
+      duration: setWidth / pxPerSec,
       ease: 'none',
       repeat: -1,
     });
