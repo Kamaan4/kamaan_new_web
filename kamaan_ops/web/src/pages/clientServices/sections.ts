@@ -9,7 +9,7 @@ export type CsSection = {
   /** URL segment after the client id; "" is the Overview. */
   key: string;
   label: string;
-  group: "" | "Marketing" | "Library" | "Record";
+  group: "" | "Marketing" | "Money" | "Library" | "Record";
   /** For live-data sections: one line on what the numbers are. */
   about?: string;
 };
@@ -22,6 +22,7 @@ export const CS_SECTIONS: CsSection[] = [
   { key: "meta-ads", label: "Meta Ads", group: "Marketing", about: "Spend, reach and leads by campaign, read through Business Manager." },
   { key: "social", label: "Social", group: "Marketing", about: "Facebook page and Instagram account followers." },
   { key: "website-health", label: "Website health", group: "Marketing", about: "Whether the site is up, how fast it is, and when its certificate and domain run out." },
+  { key: "money", label: "Invoices & quotes", group: "Money" },
   { key: "files", label: "Files", group: "Library" },
   { key: "brand-kit", label: "Brand kit", group: "Library" },
   { key: "vault", label: "Vault", group: "Library" },

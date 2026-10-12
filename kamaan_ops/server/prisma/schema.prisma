@@ -497,6 +497,7 @@ model Client {
   deals          Deal[]
   projects       Project[]
   portalUsers    ClientPortalUser[]
+  serviceClients ServiceClient[]
   googleAdsAccounts GoogleAdsAccount[]
 
   createdAt DateTime @default(now())
@@ -1289,6 +1290,11 @@ model ServiceClient {
   /// ACTIVE | ARCHIVED
   status   String  @default("ACTIVE")
 
+  /// The agency (billing) client this profile belongs to, if linked. Lets the client's
+  /// invoices and quotes be shown here read-only; the master stays in Agency mode.
+  linkedClient   Client? @relation(fields: [linkedClientId], references: [id], onDelete: SetNull)
+  linkedClientId String?
+
   /// { colors: [{ name, hex }], fonts: { heading, body } }
   brandKit        Json?
   /// The client's folder inside the "Kamaan Clients" Google Drive folder.
@@ -1310,6 +1316,7 @@ model ServiceClient {
   updatedAt DateTime @updatedAt
 
   @@index([companyId])
+  @@index([linkedClientId])
 }
 
 /// Which external account belongs to a service client. Platforms are connected
