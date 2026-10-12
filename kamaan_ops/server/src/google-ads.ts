@@ -158,10 +158,13 @@ function isPrivateHost(hostname: string): boolean {
 /**
  * The browser tells us where the API is publicly reachable (e.g.
  * "https://kamaansolutions.com/kamaan_ops/api") so Google can send the user back to
- * the same origin they started on. Only our own site (FRONTEND_URL, with or without
- * "www.") or localhost is accepted. Returns the normalised base, or null if not allowed.
+ * the same origin they started on. It must be the page's own origin (the browser-set
+ * Origin header, which page scripts can't forge) or our configured site (FRONTEND_URL,
+ * with or without "www."), and https unless it's localhost. Google additionally only
+ * honours redirect addresses registered on the OAuth client.
+ * Returns the normalised base, or null if not allowed.
  */
-function allowedApiBase(raw: unknown): string | null {
+export function allowedApiBase(raw: unknown, requestOrigin: string | undefined): string | null {
   if (typeof raw !== "string") return null;
   let url: URL;
   try {
@@ -169,17 +172,19 @@ function allowedApiBase(raw: unknown): string | null {
   } catch {
     return null;
   }
+  if (!isPrivateHost(url.hostname) && url.protocol !== "https:") return null;
+
   const bare = (h: string) => h.replace(/^www\./, "");
-  if (!isPrivateHost(url.hostname)) {
-    if (url.protocol !== "https:") return null;
-    let siteHost = "";
-    try {
-      siteHost = new URL(process.env.FRONTEND_URL || "").hostname;
-    } catch {
-      return null;
-    }
-    if (bare(url.hostname) !== bare(siteHost)) return null;
+  let siteHost = "";
+  try {
+    siteHost = new URL(process.env.FRONTEND_URL || "").hostname;
+  } catch {
+    // FRONTEND_URL unset or not a URL — fall back to the Origin check alone.
   }
+  const sameOrigin = Boolean(requestOrigin) && url.origin === requestOrigin;
+  const ourSite = Boolean(siteHost) && bare(url.hostname) === bare(siteHost);
+  if (!sameOrigin && !ourSite) return null;
+
   const path = url.pathname.replace(/\/+$/, "");
   if (!path.endsWith("/api")) return null;
   return `${url.origin}${path}`;
@@ -265,7 +270,7 @@ router.post("/google-ads/oauth/start", ...manageAds, async (req: Request, res: R
     const conn = await prisma.googleAdsConnection.findUnique({ where: { companyId: user.companyId } });
     if (!conn) return res.status(400).json({ message: "Save your Google Ads details first." });
 
-    const apiBase = allowedApiBase(req.body?.apiBaseUrl);
+    const apiBase = allowedApiBase(req.body?.apiBaseUrl, req.headers.origin);
     if (!apiBase) return res.status(400).json({ message: "Sign-in can only be started from the Ops site." });
 
     const state = jwt.sign(
