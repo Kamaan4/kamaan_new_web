@@ -132,14 +132,16 @@ or two — so start this one first if you can.
    - **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**
      (or reuse the one from Section 1).
    - 🔑 **Copy this** — **Client ID** and **Client secret** (if new).
-7. We then do a one-time sign-in to generate a **refresh token** (the thing that keeps the
-   dashboard connected). 🤖 *I'll give you a single link to click and approve — that produces
-   the refresh token automatically; you don't have to find it by hand.*
-   - 🔑 **Copy this** — the **refresh token** (from that step).
+7. Open **Ops → Marketing → Google Ads**. Type in the manager account ID, developer token,
+   Client ID and Client secret, then **Save details**. *(They are stored encrypted in Ops —
+   never paste them into a chat.)*
+8. The page shows a **redirect address**. In Google Cloud → **Credentials**, open your client
+   and add that exact address under **Authorised redirect URIs**, then save.
 
-### Part D — finish (🤖)
-8. Send me: Customer ID, Developer token, Client ID, Client secret, refresh token. I wire the
-   Google Ads tab to live data. *(my part)*
+### Part D — finish (🧑)
+9. Back in Ops, click **Sign in with Google** and approve with the Google account that can
+   open your manager account. Every client ad account under the manager then appears, with
+   its last-30-day spend and leads.
 
 ---
 
