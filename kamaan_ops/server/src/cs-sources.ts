@@ -200,7 +200,10 @@ export async function metaRequest<T>(
   const body: any = await res.json().catch(() => ({}));
   if (!res.ok || body?.error) {
     const e = body?.error;
-    if (e?.code === 190) throw new Error("Meta did not accept the access token. Paste a fresh one under Client services → Settings.");
+    if (e?.code === 190) {
+      // Keep Meta's own wording: it says whether the token is malformed, expired or revoked.
+      throw new Error(`Meta did not accept the access token (${e.message || "no reason given"}). Paste a fresh one under Client services → Settings.`);
+    }
     throw new Error(e?.message || `Meta request failed (${res.status}).`);
   }
   return body as T;

@@ -8,7 +8,7 @@ import { allowedApiBase } from "./google-ads";
 import { getSharedBrowser } from "./pdfChromium";
 import { computeClientFinancialSnapshot } from "./client-financials";
 import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, oauthClientConfig } from "./cs-google";
-import { money, type SectionSummary } from "./cs-sources";
+import { metaRequest, money, type SectionSummary } from "./cs-sources";
 import { uploadToNamedFolder } from "./cs-drive";
 import {
   attentionFor,
@@ -92,7 +92,16 @@ router.patch("/client-services/settings", ...manage, async (req: Request, res: R
       data.adChangesEnabled = Boolean(body.adChangesEnabled);
     }
     if ("metaToken" in body) {
-      const token = typeof body.metaToken === "string" ? body.metaToken.trim() : "";
+      // A pasted token can pick up line breaks, spaces or quotes; a real one has none.
+      const token = typeof body.metaToken === "string" ? body.metaToken.replace(/[\s"']/g, "") : "";
+      if (token) {
+        // Check it with Meta before saving, so a bad paste is caught here and not at the next refresh.
+        try {
+          await metaRequest(token, "me", { fields: "id" });
+        } catch (err: any) {
+          return res.status(400).json({ message: err?.message || "Meta did not accept that token." });
+        }
+      }
       data.metaTokenEnc = token ? encryptSecret(token) : null;
       data.metaLastError = null;
     }
