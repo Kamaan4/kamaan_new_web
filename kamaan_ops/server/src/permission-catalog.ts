@@ -36,6 +36,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { group: "Projects", key: "requests.triage", label: "Receive & triage incoming client requests" },
   { group: "Marketing", key: "marketing.view", label: "View marketing (SEO, Meta, Google Ads)" },
   { group: "Marketing", key: "marketing.manage", label: "Manage marketing campaigns & settings" },
+  { group: "Client services", key: "client_services.view", label: "Open Client services mode" },
+  { group: "Client services", key: "client_services.manage", label: "Add / edit service clients, connections & key info" },
   { group: "Admin", key: "admin.users", label: "Manage user accounts" },
   { group: "Admin", key: "admin.roles", label: "Manage roles & permissions" },
   { group: "Settings", key: "settings.company", label: "Company settings" },
@@ -50,6 +52,7 @@ export const LEGACY_USER_DEFAULT_PERMISSION_KEYS: string[] = ALL_PERMISSION_KEYS
   (k) =>
     !k.startsWith("admin.") &&
     !k.startsWith("marketing.") &&
+    !k.startsWith("client_services.") &&
     !k.startsWith("invoices.") &&
     !k.startsWith("quotes.") &&
     !k.startsWith("products.") &&

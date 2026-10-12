@@ -35,6 +35,7 @@ import clientPortalRouter from "./client-portal";
 import clientReportRouter from "./client-report";
 import timeTrackingRouter from "./time-tracking";
 import departmentsRouter from "./departments";
+import serviceClientsRouter from "./service-clients";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 import { startBillingJobScheduler } from "./billing-jobs";
 
@@ -118,6 +119,7 @@ app.use("/api", clientPortalRouter);
 app.use("/api", clientReportRouter);
 app.use("/api", timeTrackingRouter);
 app.use("/api", departmentsRouter);
+app.use("/api", serviceClientsRouter);
 
 app.get("/health", async (_req, res) => {
   try {
