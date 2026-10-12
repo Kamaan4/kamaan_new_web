@@ -1136,6 +1136,9 @@ export type ServiceClientRow = {
   notes: string | null;
   status: string;
   createdAt: string;
+  brandKit?: { colors?: { name: string; hex: string }[]; fonts?: { heading?: string; body?: string } } | null;
+  driveFolderId?: string | null;
+  adSpendCapCents?: number | null;
   connections: ServiceClientConnection[];
   infoItems?: ServiceClientInfoItem[];
 };
@@ -1173,4 +1176,125 @@ export const serviceClientsApi = {
     apiRequest<void>(`/service-clients/${encodeURIComponent(id)}/info-items/${encodeURIComponent(itemId)}`, {
       method: 'DELETE',
     }),
+};
+
+/** One data source's numbers, in the shape every Client services section shares. */
+export type CsSummary = {
+  kpis: { label: string; value: string; hint?: string }[];
+  tables: { title: string; columns: string[]; rows: string[][] }[];
+  numbers: Record<string, number>;
+  currency?: string;
+};
+export type CsAttention = { level: 'red' | 'amber'; message: string };
+export type CsBoardRow = {
+  id: string;
+  name: string;
+  website: string | null;
+  status: string;
+  createdAt: string;
+  linkedServices: number;
+  health: 'red' | 'amber' | 'green' | 'setup';
+  attention: CsAttention[];
+  spendMonth: number;
+  cap: number;
+  lastSyncedAt: string | null;
+};
+export type CsClientSummary = CsBoardRow & {
+  highlights: { label: string; value: string; hint?: string; service: string }[];
+  capIsDefault: boolean;
+  adChangesEnabled: boolean;
+};
+export type CsSectionData = {
+  linked: boolean;
+  emptyMessage: string;
+  items: {
+    id: string;
+    label: string;
+    service?: string;
+    status: string;
+    lastError: string | null;
+    lastSyncedAt: string | null;
+    summary: CsSummary | null;
+  }[];
+};
+export type CsSettings = {
+  defaultAdSpendCapCents: number;
+  adChangesEnabled: boolean;
+  google: { ready: boolean; connected: boolean; email: string | null; lastError: string | null };
+  meta: { connected: boolean; lastError: string | null };
+};
+export type CsDriveFile = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number | null;
+  modifiedTime: string | null;
+  webViewLink: string | null;
+  isFolder: boolean;
+};
+export type CsFiles =
+  | { ready: false }
+  | { ready: true; folders: CsDriveFile[]; currentFolderId: string | null; files: CsDriveFile[]; folderLink: string };
+export type CsVaultEntry = { id: string; name: string; username: string; url: string | null; notes: string | null; updatedAt: string };
+export type CsVaultLog = { id: string; entryName: string; action: string; userEmail: string; createdAt: string };
+export type CsVaultInput = { name: string; username: string; password: string; url: string; notes: string };
+export type CsActivityRow = { id: string; actor: string; summary: string; createdAt: string };
+export type CsReport = {
+  month: string;
+  clientName: string;
+  sections: { title: string; asOf: string; lines: { label: string; value: string }[] }[];
+  work: { date: string; summary: string }[];
+  note: string;
+};
+export type CsBrandKit = { colors: { name: string; hex: string }[]; fonts: { heading: string; body: string } };
+
+const sc = (id: string) => `/service-clients/${encodeURIComponent(id)}`;
+
+export const csApi = {
+  settings: () => apiRequest<CsSettings>('/client-services/settings'),
+  saveSettings: (data: { defaultAdSpendCapCents?: number; adChangesEnabled?: boolean; metaToken?: string }) =>
+    apiRequest<CsSettings>('/client-services/settings', { method: 'PATCH', body: JSON.stringify(data) }),
+  startGoogleSignIn: () =>
+    apiRequest<{ url: string }>('/client-services/google/start', {
+      method: 'POST',
+      body: JSON.stringify({ apiBaseUrl: getAbsoluteApiBase() }),
+    }),
+  disconnectGoogle: () => apiRequest<CsSettings>('/client-services/google/disconnect', { method: 'POST' }),
+  board: () => apiRequest<CsBoardRow[]>('/client-services/board'),
+  summary: (id: string) => apiRequest<CsClientSummary>(`${sc(id)}/summary`),
+  section: (id: string, section: string) => apiRequest<CsSectionData>(`${sc(id)}/sections/${encodeURIComponent(section)}`),
+  sync: (id: string) => apiRequest<{ ok: boolean }>(`${sc(id)}/sync`, { method: 'POST' }),
+  saveClient: (id: string, data: { adSpendCapCents?: number | null; brandKit?: CsBrandKit; website?: string }) =>
+    apiRequest<ServiceClientRow>(sc(id), { method: 'PATCH', body: JSON.stringify(data) }),
+  activity: (id: string) => apiRequest<CsActivityRow[]>(`${sc(id)}/activity`),
+  report: (id: string, month: string) => apiRequest<CsReport>(`${sc(id)}/report?month=${encodeURIComponent(month)}`),
+  saveReport: (id: string, month: string) =>
+    apiRequest<CsDriveFile>(`${sc(id)}/report/save`, { method: 'POST', body: JSON.stringify({ month }) }),
+  files: (id: string, folderId?: string) =>
+    apiRequest<CsFiles>(`${sc(id)}/files${folderId ? `?folderId=${encodeURIComponent(folderId)}` : ''}`),
+  setUpFiles: (id: string) => apiRequest<CsFiles>(`${sc(id)}/files/setup`, { method: 'POST' }),
+  uploadFile: (id: string, folderId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('folderId', folderId);
+    fd.append('file', file);
+    return apiRequestForm<CsDriveFile>(`${sc(id)}/files/upload`, fd);
+  },
+  /** Drive images need the session header, so they are fetched and handed back as a local object URL. */
+  imageUrl: async (id: string, fileId: string): Promise<string> => {
+    const token = getAuthToken();
+    const res = await fetch(`${getApiBase()}${sc(id)}/files/${encodeURIComponent(fileId)}/image`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Could not load the image');
+    return URL.createObjectURL(await res.blob());
+  },
+  vault: (id: string) => apiRequest<{ entries: CsVaultEntry[]; log: CsVaultLog[] }>(`${sc(id)}/vault`),
+  addVaultEntry: (id: string, data: CsVaultInput) =>
+    apiRequest<CsVaultEntry>(`${sc(id)}/vault`, { method: 'POST', body: JSON.stringify(data) }),
+  updateVaultEntry: (id: string, entryId: string, data: CsVaultInput) =>
+    apiRequest<CsVaultEntry>(`${sc(id)}/vault/${encodeURIComponent(entryId)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  revealVaultEntry: (id: string, entryId: string) =>
+    apiRequest<{ password: string }>(`${sc(id)}/vault/${encodeURIComponent(entryId)}/reveal`, { method: 'POST' }),
+  removeVaultEntry: (id: string, entryId: string) =>
+    apiRequest<void>(`${sc(id)}/vault/${encodeURIComponent(entryId)}`, { method: 'DELETE' }),
 };

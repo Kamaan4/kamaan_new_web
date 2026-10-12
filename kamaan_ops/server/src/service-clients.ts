@@ -2,6 +2,7 @@ import { Router, Response } from "express";
 import prisma from "./prisma";
 import { AuthRequest, requireAuth } from "./auth";
 import { attachPermissions, requirePermission } from "./permission-middleware";
+import { logActivity } from "./cs-sync";
 
 /**
  * Client services mode — the clients whose marketing accounts Kamaan manages.
@@ -27,6 +28,20 @@ function parseDay(v: unknown): Date | null | undefined {
 }
 function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002";
+}
+
+type BrandKit = { colors: { name: string; hex: string }[]; fonts: { heading: string; body: string } };
+
+/** Validates the Brand kit payload; null if a colour is not a hex code. */
+function parseBrandKit(raw: unknown): BrandKit | null {
+  const src = (raw && typeof raw === "object" ? raw : {}) as { colors?: unknown; fonts?: { heading?: unknown; body?: unknown } };
+  const colors: BrandKit["colors"] = [];
+  for (const c of Array.isArray(src.colors) ? src.colors.slice(0, 12) : []) {
+    const hex = text((c as any)?.hex, 9);
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+    colors.push({ name: text((c as any)?.name, 60), hex: hex.toUpperCase() });
+  }
+  return { colors, fonts: { heading: text(src.fonts?.heading, 100), body: text(src.fonts?.body, 100) } };
 }
 
 const DETAIL_INCLUDE = {
@@ -118,7 +133,15 @@ router.patch(
       const existing = await findOwned(req);
       if (!existing) return res.status(404).json({ message: "Client not found" });
       const body = req.body || {};
-      const data: { name?: string; website?: string | null; industry?: string | null; notes?: string | null; status?: string } = {};
+      const data: {
+        name?: string;
+        website?: string | null;
+        industry?: string | null;
+        notes?: string | null;
+        status?: string;
+        adSpendCapCents?: number | null;
+        brandKit?: BrandKit;
+      } = {};
       if ("name" in body) {
         const name = text(body.name, 200);
         if (!name) return res.status(400).json({ message: "Client name is required" });
@@ -127,6 +150,19 @@ router.patch(
       if ("website" in body) data.website = optText(body.website, 300);
       if ("industry" in body) data.industry = optText(body.industry, 200);
       if ("notes" in body) data.notes = optText(body.notes, 20000);
+      if ("adSpendCapCents" in body) {
+        // null = use the company default.
+        const cents = body.adSpendCapCents === null ? null : Math.round(Number(body.adSpendCapCents));
+        if (cents !== null && !(Number.isFinite(cents) && cents >= 0)) {
+          return res.status(400).json({ message: "The spending cap must be zero or more." });
+        }
+        data.adSpendCapCents = cents;
+      }
+      if ("brandKit" in body) {
+        const kit = parseBrandKit(body.brandKit);
+        if (!kit) return res.status(400).json({ message: "Colours must be codes like #1A2B3C." });
+        data.brandKit = kit;
+      }
       if ("status" in body) {
         if (!STATUSES.includes(body.status)) return res.status(400).json({ message: "Unknown status" });
         data.status = body.status;
@@ -163,6 +199,7 @@ router.post(
       const created = await prisma.serviceClientConnection.create({
         data: { serviceClientId: client.id, service, externalId, label: optText(body.label, 200) },
       });
+      await logActivity(client.id, req.user!.email, `Linked ${service} account ${externalId}`);
       res.status(201).json(created);
     } catch (err) {
       if (isUniqueViolation(err)) {

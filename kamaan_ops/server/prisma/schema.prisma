@@ -62,6 +62,7 @@ model Company {
   taskTimeEntries    TaskTimeEntry[]
   taskAssignees      TaskAssignee[]
   serviceClients     ServiceClient[]
+  clientServicesSettings ClientServicesSettings?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1288,8 +1289,22 @@ model ServiceClient {
   /// ACTIVE | ARCHIVED
   status   String  @default("ACTIVE")
 
-  connections ServiceClientConnection[]
-  infoItems   ServiceClientInfoItem[]
+  /// { colors: [{ name, hex }], fonts: { heading, body } }
+  brandKit        Json?
+  /// The client's folder inside the "Kamaan Clients" Google Drive folder.
+  driveFolderId   String?
+  /// Monthly ad-budget cap for changes made through Claude; null = company default.
+  adSpendCapCents Int?
+  /// Last website-health check (uptime, speed, certificate, domain).
+  healthJson      Json?
+  healthCheckedAt DateTime?
+
+  connections  ServiceClientConnection[]
+  infoItems    ServiceClientInfoItem[]
+  vaultEntries ServiceClientVaultEntry[]
+  vaultLogs    ServiceClientVaultLog[]
+  activity     ServiceClientActivity[]
+  metrics      ServiceClientMetric[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1313,6 +1328,8 @@ model ServiceClientConnection {
   status       String    @default("LINKED")
   lastSyncedAt DateTime?
   lastError    String?
+  /// Last synced summary for this account (kpis, tables, raw numbers).
+  cacheJson    Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1336,4 +1353,98 @@ model ServiceClientInfoItem {
   updatedAt DateTime @updatedAt
 
   @@index([serviceClientId])
+}
+
+/// Company-wide settings and master connections for Client services mode.
+/// Google uses the OAuth client saved on GoogleAdsConnection plus its own sign-in
+/// (Drive, Search Console, Analytics scopes). Meta uses one system-user token.
+model ClientServicesSettings {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String   @unique
+
+  defaultAdSpendCapCents Int     @default(100000)
+  /// Off until switched on: whether ad accounts may be changed (through Claude).
+  adChangesEnabled       Boolean @default(false)
+
+  googleRefreshTokenEnc String?
+  googleEmail           String?
+  googleLastError       String?
+  /// The "Kamaan Clients" folder in the signed-in account's Drive.
+  driveRootFolderId     String?
+
+  metaTokenEnc  String?
+  metaLastError String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A login kept in a client's Vault. `secretEnc` is AES-256-GCM ciphertext; the key
+/// lives in the server environment, never in the database. Owner-only, never exposed
+/// to the Claude tools.
+model ServiceClientVaultEntry {
+  id              String        @id @default(cuid())
+  serviceClient   ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Cascade)
+  serviceClientId String
+
+  name      String
+  username  String  @default("")
+  secretEnc String
+  url       String?
+  notes     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serviceClientId])
+}
+
+/// Who added, changed, revealed or removed a Vault entry, and when.
+model ServiceClientVaultLog {
+  id              String        @id @default(cuid())
+  serviceClient   ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Cascade)
+  serviceClientId String
+
+  entryName String
+  /// ADDED | EDITED | REVEALED | REMOVED
+  action    String
+  userEmail String
+
+  createdAt DateTime @default(now())
+
+  @@index([serviceClientId, createdAt])
+}
+
+/// Timeline of changes to a service client, including every change made through Claude.
+model ServiceClientActivity {
+  id              String        @id @default(cuid())
+  serviceClient   ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Cascade)
+  serviceClientId String
+
+  /// Who did it: a user's email, "Claude", or "System".
+  actor   String
+  summary String
+  detail  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([serviceClientId, createdAt])
+}
+
+/// One day's numbers for one linked account, kept so trends and monthly reports
+/// can look back. `day` is midnight UTC.
+model ServiceClientMetric {
+  id              String        @id @default(cuid())
+  serviceClient   ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Cascade)
+  serviceClientId String
+
+  service String
+  day     DateTime
+  data    Json
+
+  createdAt DateTime @default(now())
+
+  @@unique([serviceClientId, service, day])
+  @@index([serviceClientId, day])
 }

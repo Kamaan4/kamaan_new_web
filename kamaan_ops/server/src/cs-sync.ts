@@ -1,0 +1,194 @@
+import type { Prisma } from "@prisma/client";
+import prisma from "./prisma";
+import { decryptSecret, type GoogleAdsCredentials } from "./google-ads-api";
+import { getSettings, googleClient } from "./cs-google";
+import {
+  fetchAnalytics,
+  fetchFacebookPage,
+  fetchGoogleAds,
+  fetchInstagram,
+  fetchMetaAds,
+  fetchSearchConsole,
+  fetchWebsiteHealth,
+  type SectionSummary,
+} from "./cs-sources";
+
+/**
+ * Client services — pulls each linked account's numbers, caches them on the
+ * connection, keeps one snapshot per day for history, and works out what needs
+ * attention. Runs nightly and on demand ("Refresh").
+ */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type ClientWithData = Prisma.ServiceClientGetPayload<{ include: { connections: true; infoItems: true } }>;
+
+function today(): Date {
+  return new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+}
+
+export async function googleAdsCredentials(companyId: string): Promise<GoogleAdsCredentials> {
+  const conn = await prisma.googleAdsConnection.findUnique({ where: { companyId } });
+  if (!conn?.refreshTokenEnc) {
+    throw new Error("Google Ads is not connected. Connect the manager account under Agency → Marketing → Google Ads.");
+  }
+  return {
+    clientId: conn.oauthClientId,
+    clientSecret: decryptSecret(conn.oauthClientSecretEnc),
+    developerToken: decryptSecret(conn.developerTokenEnc),
+    refreshToken: decryptSecret(conn.refreshTokenEnc),
+    managerCustomerId: conn.managerCustomerId,
+  };
+}
+
+export async function metaToken(companyId: string): Promise<string> {
+  const settings = await getSettings(companyId);
+  if (!settings.metaTokenEnc) throw new Error("Meta is not connected. Paste the system-user token under Client services → Settings.");
+  return decryptSecret(settings.metaTokenEnc);
+}
+
+async function fetchFor(companyId: string, service: string, externalId: string): Promise<SectionSummary> {
+  switch (service) {
+    case "GSC":
+      return fetchSearchConsole(await googleClient(companyId), externalId);
+    case "GA4":
+      return fetchAnalytics(await googleClient(companyId), externalId);
+    case "GOOGLE_ADS":
+      return fetchGoogleAds(await googleAdsCredentials(companyId), externalId);
+    case "META_ADS":
+      return fetchMetaAds(await metaToken(companyId), externalId);
+    case "META_PAGE":
+      return fetchFacebookPage(await metaToken(companyId), externalId);
+    case "INSTAGRAM":
+      return fetchInstagram(await metaToken(companyId), externalId);
+    default:
+      throw new Error("Unknown service.");
+  }
+}
+
+async function saveSnapshot(serviceClientId: string, service: string, numbers: Record<string, number>) {
+  const day = today();
+  await prisma.serviceClientMetric.upsert({
+    where: { serviceClientId_service_day: { serviceClientId, service, day } },
+    update: { data: numbers },
+    create: { serviceClientId, service, day, data: numbers },
+  });
+}
+
+/** Refresh every linked account and the website check for one client. Never throws; errors are stored per account. */
+export async function syncClient(serviceClientId: string): Promise<void> {
+  const client = await prisma.serviceClient.findUnique({ where: { id: serviceClientId }, include: { connections: true } });
+  if (!client) return;
+
+  for (const conn of client.connections) {
+    try {
+      const summary = await fetchFor(client.companyId, conn.service, conn.externalId);
+      await prisma.serviceClientConnection.update({
+        where: { id: conn.id },
+        data: { status: "CONNECTED", lastError: null, lastSyncedAt: new Date(), cacheJson: summary },
+      });
+      await saveSnapshot(client.id, conn.service, summary.numbers);
+    } catch (err: any) {
+      await prisma.serviceClientConnection.update({
+        where: { id: conn.id },
+        data: { status: "ERROR", lastError: String(err?.message || err).slice(0, 500) },
+      });
+    }
+  }
+
+  if (client.website) {
+    try {
+      const health = await fetchWebsiteHealth(client.website);
+      await prisma.serviceClient.update({ where: { id: client.id }, data: { healthJson: health, healthCheckedAt: new Date() } });
+      await saveSnapshot(client.id, "WEBSITE", health.numbers);
+    } catch (err: any) {
+      const failed: SectionSummary = { kpis: [{ label: "Website", value: "Could not check", hint: String(err?.message || err) }], tables: [], numbers: {} };
+      await prisma.serviceClient.update({ where: { id: client.id }, data: { healthJson: failed, healthCheckedAt: new Date() } });
+    }
+  }
+}
+
+export async function syncAllClients(): Promise<void> {
+  const clients = await prisma.serviceClient.findMany({ where: { status: "ACTIVE" }, select: { id: true } });
+  for (const c of clients) {
+    try {
+      await syncClient(c.id);
+    } catch (err) {
+      console.error("[client-services] sync failed for", c.id, err);
+    }
+  }
+}
+
+/** Nightly refresh, in the same style as the billing job scheduler. */
+export function startClientServicesScheduler(): void {
+  setTimeout(() => {
+    void syncAllClients();
+    setInterval(() => void syncAllClients(), DAY_MS);
+  }, 90_000);
+}
+
+// --- Attention & health ---
+
+export type AttentionItem = { level: "red" | "amber"; message: string };
+
+function numbersOf(json: unknown): Record<string, number> {
+  const n = (json as SectionSummary | null)?.numbers;
+  return n && typeof n === "object" ? n : {};
+}
+
+/** This month's ad spend across the client's Google Ads and Meta accounts (from the last sync). */
+export function monthSpend(client: ClientWithData): number {
+  return client.connections
+    .filter((c) => c.service === "GOOGLE_ADS" || c.service === "META_ADS")
+    .reduce((sum, c) => sum + (numbersOf(c.cacheJson).spendMonth ?? 0), 0);
+}
+
+export function capFor(client: { adSpendCapCents: number | null }, defaultCapCents: number): number {
+  return (client.adSpendCapCents ?? defaultCapCents) / 100;
+}
+
+const SERVICE_NAMES: Record<string, string> = {
+  GSC: "Search Console",
+  GA4: "Analytics",
+  GOOGLE_ADS: "Google Ads",
+  META_ADS: "Meta Ads",
+  META_PAGE: "Facebook page",
+  INSTAGRAM: "Instagram",
+};
+
+export function attentionFor(client: ClientWithData, defaultCapCents: number): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  for (const c of client.connections) {
+    if (c.status === "ERROR") {
+      items.push({ level: "red", message: `${SERVICE_NAMES[c.service] ?? c.service} could not be read: ${c.lastError ?? "unknown error"}` });
+    }
+  }
+  const health = numbersOf(client.healthJson);
+  if (health.up === 0) items.push({ level: "red", message: "The website did not answer at the last check." });
+  const expiring = (days: number | undefined, what: string) => {
+    if (days === undefined) return;
+    if (days < 0) items.push({ level: "red", message: `${what} has expired.` });
+    else if (days <= 30) items.push({ level: "amber", message: `${what} runs out in ${days} day${days === 1 ? "" : "s"}.` });
+  };
+  expiring(health.sslDaysLeft, "The website's security certificate");
+  expiring(health.domainDaysLeft, "The domain registration");
+  for (const i of client.infoItems) {
+    if (!i.expiresOn) continue;
+    expiring(Math.ceil((i.expiresOn.getTime() - Date.now()) / DAY_MS), i.label);
+  }
+  const cap = capFor(client, defaultCapCents);
+  const spend = monthSpend(client);
+  if (cap > 0 && spend >= cap) items.push({ level: "red", message: "This month's ad spend has reached the spending cap." });
+  else if (cap > 0 && spend >= cap * 0.9) items.push({ level: "amber", message: "This month's ad spend is close to the spending cap." });
+  return items;
+}
+
+export function healthLevel(client: ClientWithData, attention: AttentionItem[]): "red" | "amber" | "green" | "setup" {
+  if (attention.some((a) => a.level === "red")) return "red";
+  if (attention.length > 0) return "amber";
+  return client.connections.length > 0 ? "green" : "setup";
+}
+
+export async function logActivity(serviceClientId: string, actor: string, summary: string, detail?: Prisma.InputJsonValue) {
+  await prisma.serviceClientActivity.create({ data: { serviceClientId, actor, summary, ...(detail === undefined ? {} : { detail }) } });
+}
