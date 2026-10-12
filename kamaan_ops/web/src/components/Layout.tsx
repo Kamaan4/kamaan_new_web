@@ -16,6 +16,8 @@ import {
   TextField,
   InputAdornment,
   Tooltip,
+  ToggleButton,
+  ToggleButtonGroup,
 } from "@mui/material";
 import {
   Logout,
@@ -64,6 +66,8 @@ import {
 } from "../workspace";
 import { usersApi, type ColleagueRow } from "../utils/api";
 import { flowColors } from "../theme/flowUpTheme";
+import ClientServicesSidebar from "./ClientServicesSidebar";
+import { CS_BASE } from "../pages/clientServices/sections";
 
 const expandedDrawerWidth = 280;
 
@@ -76,6 +80,9 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const workspace = workspaceFromPathname(location.pathname);
+  // Two modes: Agency (everything below, as it always was) and Client services
+  // (`/app/cs…`), which swaps in its own sidebar.
+  const isClientMode = location.pathname.startsWith(CS_BASE);
   const isFullHeightChat =
     /\/tasks\/dm\//.test(location.pathname) || /\/tasks\/group\/?$/.test(location.pathname);
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -197,6 +204,8 @@ export default function Layout() {
 
   React.useEffect(() => {
     const p = location.pathname;
+    // Client services mode keeps the last Agency workspace so the toggle returns to it.
+    if (p.startsWith(CS_BASE)) return;
     if (p.startsWith("/app/tasks")) persistWorkspace("task");
     else if (p.startsWith("/app/marketing")) persistWorkspace("marketing");
     else if (p.startsWith("/app/crm")) persistWorkspace("crm");
@@ -241,10 +250,16 @@ export default function Layout() {
     setMobileOpen(false);
   };
 
+  const canClientServices = !isSlimEmployee && hasPermission("client_services.view");
+  const switchMode = (mode: "agency" | "client") => {
+    navigate(mode === "client" ? CS_BASE : defaultPathForWorkspace(readStoredWorkspace() ?? "task"));
+    setMobileOpen(false);
+  };
+
   const border = shellTokens.sidebarBorder;
   const mutedColor = shellTokens.navMuted;
 
-  const drawer = (
+  const agencyDrawer = (
     <Box sx={{ height: "100%", display: "flex", bgcolor: shellTokens.sidebarBg, borderRight: border }}>
       {/* Icon rail — top-level sections, Tasks first */}
       <Box sx={{ width: 60, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", py: 1.5, gap: 0.5, borderRight: border }}>
@@ -334,6 +349,8 @@ export default function Layout() {
     </Box>
   );
 
+  const drawer = isClientMode ? <ClientServicesSidebar onNavigate={() => setMobileOpen(false)} /> : agencyDrawer;
+
   return (
     <Box
       sx={{
@@ -395,6 +412,7 @@ export default function Layout() {
           <IconButton sx={{ display: { md: "none" } }} onClick={() => setMobileOpen(true)} edge="start">
             <MenuIcon />
           </IconButton>
+          {!isClientMode && (<>
           <Button
             variant="outlined"
             color="inherit"
@@ -466,6 +484,7 @@ export default function Layout() {
               </MenuItem>
             ))}
           </Menu>
+          </>)}
           <TextField
             size="small"
             placeholder="Search…"
@@ -487,6 +506,19 @@ export default function Layout() {
             ⌘K
           </Typography>
           <Box sx={{ flex: 1 }} />
+          {canClientServices && (
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={isClientMode ? "client" : "agency"}
+              onChange={(_, v) => v && switchMode(v)}
+              aria-label="Dashboard mode"
+              sx={{ flexShrink: 0 }}
+            >
+              <ToggleButton value="agency" sx={{ textTransform: "none", px: 1.5, whiteSpace: "nowrap" }}>Agency</ToggleButton>
+              <ToggleButton value="client" sx={{ textTransform: "none", px: 1.5, whiteSpace: "nowrap" }}>Client services</ToggleButton>
+            </ToggleButtonGroup>
+          )}
           <ThemeModeToggle />
           <IconButton size="small" sx={{ color: "text.secondary" }}>
             <NotificationsNone />

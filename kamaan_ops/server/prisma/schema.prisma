@@ -61,6 +61,7 @@ model Company {
   clientPortalUsers  ClientPortalUser[]
   taskTimeEntries    TaskTimeEntry[]
   taskAssignees      TaskAssignee[]
+  serviceClients     ServiceClient[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1268,4 +1269,71 @@ model TaskAssignee {
   @@unique([taskId, userId])
   @@index([companyId])
   @@index([userId])
+}
+
+// === Client services mode ===
+
+/// A client whose marketing accounts Kamaan manages (Client services mode).
+/// Deliberately separate from the billing `Client` and the CRM: these profiles
+/// are added by hand and are not linked to invoices, deals or projects.
+model ServiceClient {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  name     String
+  website  String?
+  industry String?
+  notes    String?
+  /// ACTIVE | ARCHIVED
+  status   String  @default("ACTIVE")
+
+  connections ServiceClientConnection[]
+  infoItems   ServiceClientInfoItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+/// Which external account belongs to a service client. Platforms are connected
+/// once at agency level (MCC, Meta Business Manager); this only stores the ID.
+model ServiceClientConnection {
+  id              String        @id @default(cuid())
+  serviceClient   ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Cascade)
+  serviceClientId String
+
+  /// GSC | GA4 | GOOGLE_ADS | META_ADS | META_PAGE | INSTAGRAM
+  service    String
+  /// The account's ID on that platform, e.g. "123-456-7890" or "act_998877".
+  externalId String
+  label      String?
+  /// LINKED until a sync runs, then CONNECTED | ERROR.
+  status       String    @default("LINKED")
+  lastSyncedAt DateTime?
+  lastError    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([serviceClientId, service, externalId])
+  @@index([serviceClientId])
+}
+
+/// Key info line for a service client: contact, registrar, hosting, renewal date…
+model ServiceClientInfoItem {
+  id              String        @id @default(cuid())
+  serviceClient   ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Cascade)
+  serviceClientId String
+
+  label     String
+  value     String    @default("")
+  /// Optional renewal / expiry date, surfaced on the client's overview.
+  expiresOn DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serviceClientId])
 }

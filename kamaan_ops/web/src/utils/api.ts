@@ -1110,3 +1110,67 @@ export const portalUsersApi = {
     }),
 };
 
+
+// Client services mode — clients whose marketing accounts we manage.
+// Separate from billing clients and the CRM.
+export type ServiceClientConnection = {
+  id: string;
+  service: string;
+  externalId: string;
+  label: string | null;
+  status: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+};
+export type ServiceClientInfoItem = {
+  id: string;
+  label: string;
+  value: string;
+  expiresOn: string | null;
+};
+export type ServiceClientRow = {
+  id: string;
+  name: string;
+  website: string | null;
+  industry: string | null;
+  notes: string | null;
+  status: string;
+  createdAt: string;
+  connections: ServiceClientConnection[];
+  infoItems?: ServiceClientInfoItem[];
+};
+
+export const serviceClientsApi = {
+  list: () => apiRequest<ServiceClientRow[]>('/service-clients'),
+  get: (id: string) => apiRequest<ServiceClientRow>(`/service-clients/${encodeURIComponent(id)}`),
+  create: (data: { name: string; website?: string; industry?: string }) =>
+    apiRequest<ServiceClientRow>('/service-clients', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: Partial<Pick<ServiceClientRow, 'name' | 'website' | 'industry' | 'notes' | 'status'>>) =>
+    apiRequest<ServiceClientRow>(`/service-clients/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  addConnection: (id: string, data: { service: string; externalId: string; label?: string }) =>
+    apiRequest<ServiceClientConnection>(`/service-clients/${encodeURIComponent(id)}/connections`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  removeConnection: (id: string, connectionId: string) =>
+    apiRequest<void>(`/service-clients/${encodeURIComponent(id)}/connections/${encodeURIComponent(connectionId)}`, {
+      method: 'DELETE',
+    }),
+  addInfoItem: (id: string, data: { label: string; value: string; expiresOn: string | null }) =>
+    apiRequest<ServiceClientInfoItem>(`/service-clients/${encodeURIComponent(id)}/info-items`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateInfoItem: (id: string, itemId: string, data: { label: string; value: string; expiresOn: string | null }) =>
+    apiRequest<ServiceClientInfoItem>(`/service-clients/${encodeURIComponent(id)}/info-items/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  removeInfoItem: (id: string, itemId: string) =>
+    apiRequest<void>(`/service-clients/${encodeURIComponent(id)}/info-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    }),
+};

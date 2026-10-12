@@ -40,6 +40,8 @@ import MarketingGoogleAds from "./pages/MarketingGoogleAds";
 import Projects from "./pages/Projects";
 import ProjectDetail from "./pages/ProjectDetail";
 import AllocationInbox from "./pages/AllocationInbox";
+import ClientServicesBoard from "./pages/clientServices/ClientServicesBoard";
+import ClientWorkspace from "./pages/clientServices/ClientWorkspace";
 import PortalLogin from "./pages/portal/PortalLogin";
 import PortalLayout from "./pages/portal/PortalLayout";
 import PortalOverview from "./pages/portal/PortalOverview";
@@ -135,6 +137,10 @@ function App() {
               <Route path="projects" element={<Projects />} />
               <Route path="projects/:projectId" element={<ProjectDetail />} />
               <Route path="requests" element={<AllocationInbox />} />
+              {/* Client services mode */}
+              <Route path="cs" element={<ClientServicesBoard />} />
+              <Route path="cs/:serviceClientId" element={<ClientWorkspace />} />
+              <Route path="cs/:serviceClientId/:section" element={<ClientWorkspace />} />
               <Route index element={<AppIndexRedirect />} />
             </Route>
             <Route path="/portal/login" element={<PortalLogin />} />
