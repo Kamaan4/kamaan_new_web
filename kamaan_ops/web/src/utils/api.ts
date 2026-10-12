@@ -318,6 +318,65 @@ export const seoApi = {
   disconnect: () => apiRequest<void>('/seo/connection', { method: 'DELETE' }),
 };
 
+export type GoogleAdsConnection = {
+  /** Details have been saved (sign-in may still be pending). */
+  saved: boolean;
+  connected: boolean;
+  status: 'NOT_CONNECTED' | 'PENDING' | 'CONNECTED' | 'ERROR';
+  managerCustomerId: string | null;
+  oauthClientId: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+};
+
+export type GoogleAdsAccountRow = {
+  id: string;
+  customerId: string;
+  name: string;
+  currencyCode: string | null;
+  isManager: boolean;
+  isTestAccount: boolean;
+  status: string | null;
+  clientId: string | null;
+  clientName: string | null;
+  /** Last-30-day totals; null until the first successful sync. */
+  metrics: { cost: number; clicks: number; impressions: number; conversions: number } | null;
+  metricsError: string | null;
+};
+
+/** Absolute API address, as Google needs it for the sign-in round trip. */
+export function getAbsoluteApiBase(): string {
+  const base = getApiBase();
+  return /^https?:\/\//i.test(base) ? base : `${window.location.origin}${base}`;
+}
+
+export const googleAdsApi = {
+  connection: () => apiRequest<GoogleAdsConnection>('/google-ads/connection'),
+  saveConnection: (data: {
+    managerCustomerId: string;
+    oauthClientId: string;
+    developerToken?: string;
+    oauthClientSecret?: string;
+  }) =>
+    apiRequest<GoogleAdsConnection>('/google-ads/connection', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  startSignIn: () =>
+    apiRequest<{ url: string }>('/google-ads/oauth/start', {
+      method: 'POST',
+      body: JSON.stringify({ apiBaseUrl: getAbsoluteApiBase() }),
+    }),
+  accounts: () => apiRequest<GoogleAdsAccountRow[]>('/google-ads/accounts'),
+  sync: () => apiRequest<GoogleAdsConnection>('/google-ads/sync', { method: 'POST' }),
+  linkClient: (accountId: string, clientId: string | null) =>
+    apiRequest<GoogleAdsAccountRow[]>(`/google-ads/accounts/${accountId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ clientId }),
+    }),
+  disconnect: () => apiRequest<void>('/google-ads/connection', { method: 'DELETE' }),
+};
+
 export const crmContactsApi = {
   list: () => apiRequest<CrmContactRow[]>('/crm-contacts'),
   create: (data: Record<string, unknown>) =>

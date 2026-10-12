@@ -54,6 +54,8 @@ model Company {
   homeSpaces         HomeSpace[]
   seoKeywords        SeoKeyword[]
   seoConnection      SeoConnection?
+  googleAdsConnection GoogleAdsConnection?
+  googleAdsAccounts   GoogleAdsAccount[]
   projects           Project[]
   projectMessages    ProjectMessage[]
   clientPortalUsers  ClientPortalUser[]
@@ -493,6 +495,7 @@ model Client {
   deals          Deal[]
   projects       Project[]
   portalUsers    ClientPortalUser[]
+  googleAdsAccounts GoogleAdsAccount[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1074,6 +1077,60 @@ model SeoConnection {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Marketing › Google Ads — the agency's manager (MCC) connection. One per company.
+/// The `*Enc` columns are AES-256-GCM encrypted (see google-ads-api.ts) and never
+/// leave the server. `status` is PENDING (saved, not signed in) | CONNECTED | ERROR.
+model GoogleAdsConnection {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String   @unique
+
+  /// Manager account ID, digits only (e.g. "8247275100").
+  managerCustomerId    String
+  developerTokenEnc    String
+  oauthClientId        String
+  oauthClientSecretEnc String
+  /// Set by the one-time Google sign-in; null until then.
+  refreshTokenEnc      String?
+
+  status       String    @default("PENDING")
+  lastError    String?
+  lastSyncedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A client ad account under the manager account, optionally linked to a Client.
+model GoogleAdsAccount {
+  id        String   @id @default(cuid())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  /// Google Ads customer ID, digits only.
+  customerId    String
+  name          String
+  currencyCode  String?
+  timeZone      String?
+  isManager     Boolean @default(false)
+  isTestAccount Boolean @default(false)
+  /// Google's account status: ENABLED | CANCELED | SUSPENDED | CLOSED.
+  status        String?
+
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId String?
+
+  /// Last-30-day totals from the last sync: { cost, clicks, impressions, conversions }.
+  metricsJson  Json?
+  metricsError String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, customerId])
+  @@index([clientId])
 }
 
 // === Project keystone (Client -> Project -> Task) ===
