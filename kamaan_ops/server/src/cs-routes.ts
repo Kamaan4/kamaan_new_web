@@ -1,0 +1,456 @@
+import { Router, Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import prisma from "./prisma";
+import { requireAuth } from "./auth";
+import { attachPermissions, requirePermission } from "./permission-middleware";
+import { encryptSecret } from "./google-ads-api";
+import { allowedApiBase } from "./google-ads";
+import { getSharedBrowser } from "./pdfChromium";
+import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, oauthClientConfig } from "./cs-google";
+import { money, type SectionSummary } from "./cs-sources";
+import { uploadToNamedFolder } from "./cs-drive";
+import {
+  attentionFor,
+  capFor,
+  googleAdsCredentials,
+  healthLevel,
+  logActivity,
+  metaToken,
+  monthSpend,
+  syncClient,
+  type ClientWithData,
+} from "./cs-sync";
+import {
+  googleCreateCampaign,
+  googleSetCampaignStatus,
+  googleSetDailyBudget,
+  metaCreateCampaign,
+  metaSetCampaignStatus,
+  metaSetDailyBudget,
+} from "./cs-ads-actions";
+
+/**
+ * Client services — settings, the All clients board, live data sections,
+ * reports, activity and the ad actions used by Claude.
+ */
+const router = Router();
+
+const view = [requireAuth, attachPermissions, requirePermission("client_services.view")] as const;
+const manage = [requireAuth, attachPermissions, requirePermission("client_services.manage")] as const;
+
+/** Google's sign-in comes back to the address already registered for Google Ads. */
+const GOOGLE_CALLBACK_PATH = "/google-ads/oauth/callback";
+
+const DETAIL = { connections: { orderBy: { createdAt: "asc" as const } }, infoItems: true };
+
+async function ownedClient(req: Request): Promise<ClientWithData | null> {
+  const user: any = (req as any).user;
+  return prisma.serviceClient.findFirst({ where: { id: String(req.params.id), companyId: user.companyId }, include: DETAIL });
+}
+
+// --- Settings & master connections ---
+
+async function settingsState(companyId: string) {
+  const [s, cfg] = await Promise.all([getSettings(companyId), oauthClientConfig(companyId)]);
+  return {
+    defaultAdSpendCapCents: s.defaultAdSpendCapCents,
+    adChangesEnabled: s.adChangesEnabled,
+    google: {
+      /** False until the Google details are saved under Agency → Marketing → Google Ads. */
+      ready: Boolean(cfg),
+      connected: Boolean(s.googleRefreshTokenEnc),
+      email: s.googleEmail,
+      lastError: s.googleLastError,
+    },
+    meta: { connected: Boolean(s.metaTokenEnc), lastError: s.metaLastError },
+  };
+}
+
+router.get("/client-services/settings", ...view, async (req: Request, res: Response) => {
+  try {
+    res.json(await settingsState((req as any).user.companyId));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load settings" });
+  }
+});
+
+router.patch("/client-services/settings", ...manage, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const body = req.body || {};
+    await getSettings(user.companyId);
+    const data: { defaultAdSpendCapCents?: number; adChangesEnabled?: boolean; metaTokenEnc?: string | null; metaLastError?: null } = {};
+    if ("defaultAdSpendCapCents" in body) {
+      const cents = Math.round(Number(body.defaultAdSpendCapCents));
+      if (!Number.isFinite(cents) || cents < 0) return res.status(400).json({ message: "The spending cap must be zero or more." });
+      data.defaultAdSpendCapCents = cents;
+    }
+    if ("adChangesEnabled" in body) {
+      if (user.role !== "OWNER") return res.status(403).json({ message: "Only the account owner can switch ad changes on or off." });
+      data.adChangesEnabled = Boolean(body.adChangesEnabled);
+    }
+    if ("metaToken" in body) {
+      const token = typeof body.metaToken === "string" ? body.metaToken.trim() : "";
+      data.metaTokenEnc = token ? encryptSecret(token) : null;
+      data.metaLastError = null;
+    }
+    await prisma.clientServicesSettings.update({ where: { companyId: user.companyId }, data });
+    res.json(await settingsState(user.companyId));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to save settings" });
+  }
+});
+
+router.post("/client-services/google/start", ...manage, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const cfg = await oauthClientConfig(user.companyId);
+    if (!cfg) return res.status(400).json({ message: "Save your Google details under Agency → Marketing → Google Ads first." });
+    const apiBase = allowedApiBase(req.body?.apiBaseUrl, req.headers.origin);
+    if (!apiBase) return res.status(400).json({ message: "Sign-in can only be started from the Ops site." });
+    const state = jwt.sign({ kind: CS_GOOGLE_STATE_KIND, sub: user.id, companyId: user.companyId, apiBase }, process.env.JWT_SECRET!, {
+      expiresIn: "10m",
+    });
+    res.json({ url: csGoogleAuthUrl(cfg, `${apiBase}${GOOGLE_CALLBACK_PATH}`, state) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to start Google sign-in" });
+  }
+});
+
+router.post("/client-services/google/disconnect", ...manage, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    await getSettings(user.companyId);
+    await prisma.clientServicesSettings.update({
+      where: { companyId: user.companyId },
+      data: { googleRefreshTokenEnc: null, googleEmail: null, googleLastError: null },
+    });
+    res.json(await settingsState(user.companyId));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to disconnect Google" });
+  }
+});
+
+// --- All clients board ---
+
+function boardRow(client: ClientWithData, defaultCapCents: number) {
+  const attention = attentionFor(client, defaultCapCents);
+  return {
+    id: client.id,
+    name: client.name,
+    website: client.website,
+    status: client.status,
+    createdAt: client.createdAt,
+    linkedServices: new Set(client.connections.map((c) => c.service)).size,
+    health: healthLevel(client, attention),
+    attention,
+    spendMonth: monthSpend(client),
+    cap: capFor(client, defaultCapCents),
+    lastSyncedAt: client.connections.reduce<Date | null>((latest, c) => (c.lastSyncedAt && (!latest || c.lastSyncedAt > latest) ? c.lastSyncedAt : latest), null),
+  };
+}
+
+router.get("/client-services/board", ...view, async (req: Request, res: Response) => {
+  try {
+    const companyId = (req as any).user.companyId;
+    const [clients, settings] = await Promise.all([
+      prisma.serviceClient.findMany({ where: { companyId }, orderBy: { name: "asc" }, include: DETAIL }),
+      getSettings(companyId),
+    ]);
+    res.json(clients.map((c) => boardRow(c, settings.defaultAdSpendCapCents)));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load clients" });
+  }
+});
+
+// --- One client: summary, sections, refresh ---
+
+const SECTION_SERVICES: Record<string, string[]> = {
+  seo: ["GSC"],
+  analytics: ["GA4"],
+  "google-ads": ["GOOGLE_ADS"],
+  "meta-ads": ["META_ADS"],
+  social: ["META_PAGE", "INSTAGRAM"],
+};
+
+router.get("/service-clients/:id/summary", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    const settings = await getSettings(client.companyId);
+    const row = boardRow(client, settings.defaultAdSpendCapCents);
+    const highlights = client.connections
+      .filter((c) => c.cacheJson)
+      .flatMap((c) => ((c.cacheJson as unknown as SectionSummary).kpis ?? []).slice(0, 2).map((k) => ({ ...k, service: c.service })));
+    res.json({ ...row, highlights, capIsDefault: client.adSpendCapCents === null, adChangesEnabled: settings.adChangesEnabled });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load summary" });
+  }
+});
+
+router.get("/service-clients/:id/sections/:section", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    const section = String(req.params.section);
+
+    if (section === "website-health") {
+      return res.json({
+        linked: Boolean(client.website),
+        emptyMessage: "Add the client's website address to check its health.",
+        items: client.website
+          ? [{ id: "website", label: client.website, status: client.healthJson ? "CONNECTED" : "LINKED", lastError: null, lastSyncedAt: client.healthCheckedAt, summary: client.healthJson }]
+          : [],
+      });
+    }
+
+    const services = SECTION_SERVICES[section];
+    if (!services) return res.status(404).json({ message: "Unknown section" });
+    const items = client.connections
+      .filter((c) => services.includes(c.service))
+      .map((c) => ({ id: c.id, label: c.label || c.externalId, service: c.service, status: c.status, lastError: c.lastError, lastSyncedAt: c.lastSyncedAt, summary: c.cacheJson }));
+    res.json({ linked: items.length > 0, emptyMessage: "No account is linked for this yet. Add one under Connections.", items });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load section" });
+  }
+});
+
+router.post("/service-clients/:id/sync", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    await syncClient(client.id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Refresh failed" });
+  }
+});
+
+router.get("/service-clients/:id/activity", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    res.json(await prisma.serviceClientActivity.findMany({ where: { serviceClientId: client.id }, orderBy: { createdAt: "desc" }, take: 200 }));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load activity" });
+  }
+});
+
+// --- Monthly report ---
+
+const REPORT_LINES: Record<string, { title: string; lines: [string, string, "int" | "money" | "fixed1"][] }> = {
+  GSC: { title: "Search (SEO)", lines: [["Search clicks", "clicks", "int"], ["Times shown in search", "impressions", "int"], ["Average position", "position", "fixed1"]] },
+  GA4: { title: "Website visitors", lines: [["Visitors", "users", "int"], ["Visits", "sessions", "int"], ["Key actions", "keyEvents", "int"]] },
+  GOOGLE_ADS: { title: "Google Ads", lines: [["Spend this month", "spendMonth", "money"], ["Clicks", "clicks", "int"], ["Conversions", "conversions", "fixed1"]] },
+  META_ADS: { title: "Meta Ads", lines: [["Spend this month", "spendMonth", "money"], ["People reached", "reach", "int"], ["Leads", "leads", "int"]] },
+  META_PAGE: { title: "Facebook page", lines: [["Followers", "followers", "int"]] },
+  INSTAGRAM: { title: "Instagram", lines: [["Followers", "followers", "int"]] },
+  WEBSITE: { title: "Website health", lines: [["Mobile speed score", "speedScore", "int"], ["Response time (ms)", "responseMs", "int"]] },
+};
+
+async function buildReport(client: ClientWithData, month: string) {
+  const start = new Date(`${month}-01T00:00:00.000Z`);
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+  const [metrics, activity] = await Promise.all([
+    prisma.serviceClientMetric.findMany({ where: { serviceClientId: client.id, day: { gte: start, lt: end } }, orderBy: { day: "asc" } }),
+    prisma.serviceClientActivity.findMany({ where: { serviceClientId: client.id, createdAt: { gte: start, lt: end } }, orderBy: { createdAt: "asc" } }),
+  ]);
+  // The last snapshot of the month stands for the month: each one covers the 28–30 days before it.
+  const latest = new Map<string, (typeof metrics)[number]>();
+  for (const m of metrics) latest.set(m.service, m);
+  const currencyOf = (service: string) =>
+    (client.connections.find((c) => c.service === service)?.cacheJson as unknown as SectionSummary | null)?.currency || "USD";
+  const sections = Object.entries(REPORT_LINES)
+    .filter(([service]) => latest.has(service))
+    .map(([service, def]) => {
+      const snap = latest.get(service)!;
+      const data = snap.data as Record<string, number>;
+      return {
+        title: def.title,
+        asOf: snap.day.toISOString().slice(0, 10),
+        lines: def.lines
+          .filter(([, key]) => typeof data[key] === "number")
+          .map(([label, key, kind]) => {
+            const v = data[key] as number;
+            return {
+              label,
+              value: kind === "money" ? money(v, currencyOf(service)) : kind === "fixed1" ? v.toFixed(1) : Math.round(v).toLocaleString("en-US"),
+            };
+          }),
+      };
+    });
+  return {
+    month,
+    clientName: client.name,
+    sections,
+    work: activity.map((a) => ({ date: a.createdAt.toISOString().slice(0, 10), summary: a.summary })),
+    note: "Search, visitor and ad figures cover roughly the 28–30 days before the date shown for each section. Ad spend is for the calendar month.",
+  };
+}
+
+function parseMonth(v: unknown): string {
+  return typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : new Date().toISOString().slice(0, 7);
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+function reportHtml(r: Awaited<ReturnType<typeof buildReport>>): string {
+  const monthLabel = new Date(`${r.month}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const sections = r.sections
+    .map(
+      (s) =>
+        `<h2>${esc(s.title)}</h2><table>${s.lines.map((l) => `<tr><td>${esc(l.label)}</td><td class="v">${esc(l.value)}</td></tr>`).join("")}</table>`
+    )
+    .join("");
+  const work = r.work.length
+    ? `<h2>What we did</h2><ul>${r.work.map((w) => `<li><span class="d">${esc(w.date)}</span> ${esc(w.summary)}</li>`).join("")}</ul>`
+    : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    body{font-family:Helvetica,Arial,sans-serif;color:#10213e;margin:0;padding:8px 4px}
+    h1{font-size:26px;margin:0 0 4px} .sub{color:#5d6b85;margin:0 0 28px}
+    h2{font-size:15px;margin:26px 0 8px;padding-bottom:6px;border-bottom:2px solid #ff4d1c}
+    table{width:100%;border-collapse:collapse} td{padding:8px 0;border-bottom:1px solid #e6eaf2;font-size:13px}
+    td.v{text-align:right;font-weight:700} ul{padding-left:18px;font-size:13px;line-height:1.7} .d{color:#5d6b85}
+    .note{margin-top:28px;color:#5d6b85;font-size:11px}
+  </style></head><body><h1>${esc(r.clientName)}</h1><p class="sub">Monthly report · ${esc(monthLabel)}</p>${
+    sections || "<p>No figures were recorded for this month.</p>"
+  }${work}<p class="note">${esc(r.note)}</p></body></html>`;
+}
+
+router.get("/service-clients/:id/report", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    res.json(await buildReport(client, parseMonth(req.query.month)));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to build the report" });
+  }
+});
+
+/** Render the report as a PDF and file it in the client's Drive "Reports" folder. */
+router.post("/service-clients/:id/report/save", ...manage, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    if (!client.driveFolderId) return res.status(400).json({ message: "Set up the client's Drive folder under Files first." });
+    const report = await buildReport(client, parseMonth(req.body?.month));
+    const browser = await getSharedBrowser();
+    const page = await browser.newPage();
+    let pdf: Uint8Array;
+    try {
+      await page.setContent(reportHtml(report), { waitUntil: "domcontentloaded", timeout: 60_000 });
+      pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: "16mm", right: "14mm", bottom: "16mm", left: "14mm" } });
+    } finally {
+      await page.close().catch(() => undefined);
+    }
+    const file = await uploadToNamedFolder(client.companyId, client.driveFolderId, "Reports", {
+      name: `${client.name} report ${report.month}.pdf`,
+      mimeType: "application/pdf",
+      data: Buffer.from(pdf),
+    });
+    await logActivity(client.id, (req as any).user.email, `Saved the ${report.month} report to Drive`);
+    res.status(201).json(file);
+  } catch (err: any) {
+    console.error("[client-services] report save failed:", err?.message || err);
+    res.status(502).json({ message: err?.message || "Could not save the report" });
+  }
+});
+
+// --- Ad actions (used by Claude; the dashboard itself stays view-only) ---
+
+/** Average days in a month, to compare a daily budget with the monthly cap. */
+const DAYS_PER_MONTH = 30.4;
+
+router.post("/service-clients/:id/ads/actions", ...manage, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    const settings = await getSettings(client.companyId);
+    if (!settings.adChangesEnabled) {
+      return res.status(403).json({ message: "Ad changes are switched off. Turn them on under Client services → Settings." });
+    }
+
+    const body = req.body || {};
+    const platform = body.platform === "meta" ? "meta" : body.platform === "google" ? "google" : null;
+    const action = String(body.action || "");
+    if (!platform) return res.status(400).json({ message: "platform must be 'google' or 'meta'." });
+    if (!["pause", "resume", "set_budget", "create_campaign"].includes(action)) return res.status(400).json({ message: "Unknown action." });
+
+    const service = platform === "google" ? "GOOGLE_ADS" : "META_ADS";
+    const accounts = client.connections.filter((c) => c.service === service);
+    const account = body.accountId ? accounts.find((c) => c.externalId === String(body.accountId)) : accounts[0];
+    if (!account) return res.status(400).json({ message: `${client.name} has no ${platform === "google" ? "Google Ads" : "Meta Ads"} account linked.` });
+
+    const campaignId = String(body.campaignId || "");
+    const name = typeof body.name === "string" ? body.name.trim().slice(0, 200) : "";
+    const dailyBudget = Number(body.dailyBudget);
+    const needsBudget = action === "set_budget" || action === "create_campaign";
+    if (needsBudget && !(Number.isFinite(dailyBudget) && dailyBudget > 0)) return res.status(400).json({ message: "dailyBudget must be more than zero." });
+    if (action !== "create_campaign" && !campaignId) return res.status(400).json({ message: "campaignId is required." });
+    if (action === "create_campaign" && !name) return res.status(400).json({ message: "A campaign name is required." });
+
+    // Spending cap. Compared as plain numbers, so it assumes the ad account bills in the cap's currency (USD).
+    const cap = capFor(client, settings.defaultAdSpendCapCents);
+    const spent = monthSpend(client);
+    if (needsBudget && dailyBudget * DAYS_PER_MONTH > cap) {
+      return res.status(403).json({
+        message: `Refused: ${money(dailyBudget)} a day is about ${money(dailyBudget * DAYS_PER_MONTH)} a month, above ${client.name}'s ${money(cap)} cap.`,
+      });
+    }
+    if ((action === "resume" || action === "create_campaign") && spent >= cap) {
+      return res.status(403).json({ message: `Refused: ${client.name} has already spent ${money(spent)} this month, at or above the ${money(cap)} cap.` });
+    }
+
+    const where = platform === "google" ? "Google Ads" : "Meta";
+    let summary = "";
+    let result: Record<string, unknown> = {};
+    if (platform === "google") {
+      const creds = await googleAdsCredentials(client.companyId);
+      if (action === "pause" || action === "resume") {
+        await googleSetCampaignStatus(creds, account.externalId, campaignId, action === "resume");
+        summary = `${action === "resume" ? "Resumed" : "Paused"} ${where} campaign ${campaignId}`;
+      } else if (action === "set_budget") {
+        const { previous } = await googleSetDailyBudget(creds, account.externalId, campaignId, dailyBudget);
+        summary = `Changed ${where} campaign ${campaignId} daily budget from ${money(previous)} to ${money(dailyBudget)}`;
+        result = { previousDailyBudget: previous };
+      } else {
+        result = await googleCreateCampaign(creds, account.externalId, name, dailyBudget);
+        summary = `Created ${where} campaign "${name}" at ${money(dailyBudget)} a day — paused, waiting to be switched on`;
+      }
+    } else {
+      const token = await metaToken(client.companyId);
+      if (action === "pause" || action === "resume") {
+        await metaSetCampaignStatus(token, campaignId, action === "resume");
+        summary = `${action === "resume" ? "Resumed" : "Paused"} ${where} campaign ${campaignId}`;
+      } else if (action === "set_budget") {
+        const { previous } = await metaSetDailyBudget(token, campaignId, dailyBudget);
+        summary = `Changed ${where} campaign ${campaignId} daily budget from ${money(previous)} to ${money(dailyBudget)}`;
+        result = { previousDailyBudget: previous };
+      } else {
+        result = await metaCreateCampaign(token, account.externalId, name, dailyBudget, String(body.objective || "OUTCOME_LEADS"));
+        summary = `Created ${where} campaign "${name}" at ${money(dailyBudget)} a day — paused, waiting to be switched on`;
+      }
+    }
+
+    await logActivity(client.id, body.via === "claude" ? "Claude" : user.email, summary, { platform, action, accountId: account.externalId, ...result });
+    // Pull fresh numbers in the background so the dashboard reflects the change.
+    void syncClient(client.id);
+    res.json({ ok: true, summary, ...result });
+  } catch (err: any) {
+    console.error("[client-services] ad action failed:", err?.message || err);
+    res.status(502).json({ message: err?.message || "The change was not made." });
+  }
+});
+
+export default router;

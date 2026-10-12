@@ -1,32 +1,38 @@
+import type { ServiceClientRow } from "../../utils/api";
+
 /** Client services mode — the sections every client workspace has, in sidebar order. */
 
 export const CS_BASE = "/app/cs";
+export const CS_SETTINGS_PATH = `${CS_BASE}/settings`;
 
 export type CsSection = {
   /** URL segment after the client id; "" is the Overview. */
   key: string;
   label: string;
   group: "" | "Marketing" | "Library" | "Record";
-  /** Set while the section is not built yet: what it will show. */
-  planned?: string;
+  /** For live-data sections: one line on what the numbers are. */
+  about?: string;
 };
 
 export const CS_SECTIONS: CsSection[] = [
   { key: "", label: "Overview", group: "" },
-  { key: "seo", label: "SEO", group: "Marketing", planned: "Search rankings, clicks and top pages from Google Search Console." },
-  { key: "analytics", label: "Analytics", group: "Marketing", planned: "Website visitors, traffic sources and conversions from Google Analytics." },
-  { key: "google-ads", label: "Google Ads", group: "Marketing", planned: "Spend, clicks and conversions by campaign, read through the manager account." },
-  { key: "meta-ads", label: "Meta Ads", group: "Marketing", planned: "Spend, reach and leads by campaign and ad, read through Business Manager." },
-  { key: "social", label: "Social", group: "Marketing", planned: "Facebook and Instagram page followers, reach and post performance." },
-  { key: "website-health", label: "Website health", group: "Marketing", planned: "Site speed, uptime, and domain and security-certificate expiry." },
-  { key: "files", label: "Files", group: "Library", planned: "The client's Google Drive folder: logos, contracts, reports and working files." },
-  { key: "brand-kit", label: "Brand kit", group: "Library", planned: "The client's logo, colours and fonts, ready to copy." },
-  { key: "vault", label: "Vault", group: "Library", planned: "The client's logins, stored encrypted and visible to the founder only." },
+  { key: "seo", label: "SEO", group: "Marketing", about: "Search rankings, clicks and top pages from Google Search Console." },
+  { key: "analytics", label: "Analytics", group: "Marketing", about: "Website visitors and where they came from, from Google Analytics." },
+  { key: "google-ads", label: "Google Ads", group: "Marketing", about: "Spend and results by campaign, read through the manager account." },
+  { key: "meta-ads", label: "Meta Ads", group: "Marketing", about: "Spend, reach and leads by campaign, read through Business Manager." },
+  { key: "social", label: "Social", group: "Marketing", about: "Facebook page and Instagram account followers." },
+  { key: "website-health", label: "Website health", group: "Marketing", about: "Whether the site is up, how fast it is, and when its certificate and domain run out." },
+  { key: "files", label: "Files", group: "Library" },
+  { key: "brand-kit", label: "Brand kit", group: "Library" },
+  { key: "vault", label: "Vault", group: "Library" },
   { key: "key-info", label: "Key info", group: "Library" },
-  { key: "reports", label: "Reports", group: "Record", planned: "A monthly report of what was done and what it achieved, as a PDF." },
+  { key: "reports", label: "Reports", group: "Record" },
   { key: "connections", label: "Connections", group: "Record" },
-  { key: "activity", label: "Activity", group: "Record", planned: "A timeline of changes to this client, including every change made through Claude." },
+  { key: "activity", label: "Activity", group: "Record" },
 ];
+
+/** Sections drawn by the shared live-data view. */
+export const CS_DATA_SECTIONS = ["seo", "analytics", "google-ads", "meta-ads", "social", "website-health"];
 
 /** Accounts that can be linked to a client. `hint` says what the ID looks like. */
 export const CS_SERVICES: { key: string; label: string; hint: string }[] = [
@@ -42,12 +48,23 @@ export function csServiceLabel(key: string): string {
   return CS_SERVICES.find((s) => s.key === key)?.label ?? key;
 }
 
-/** `/app/cs/<clientId>/<section>` → its parts; both null on the All clients board. */
+/** `/app/cs/<clientId>/<section>` → its parts; clientId is null on the board and on Settings. */
 export function parseCsPath(pathname: string): { clientId: string | null; section: string } {
   const m = pathname.match(/^\/app\/cs\/([^/]+)(?:\/([^/]+))?/);
-  return { clientId: m ? decodeURIComponent(m[1]) : null, section: m?.[2] ?? "" };
+  if (!m || m[1] === "settings") return { clientId: null, section: "" };
+  return { clientId: decodeURIComponent(m[1]), section: m[2] ?? "" };
 }
 
 export function csPath(clientId: string, section = ""): string {
   return `${CS_BASE}/${encodeURIComponent(clientId)}${section ? `/${section}` : ""}`;
+}
+
+export type SectionProps = { client: ServiceClientRow; canManage: boolean; reload: () => Promise<void> };
+
+export function errorMessage(e: unknown, fallback: string): string {
+  return e instanceof Error ? e.message : fallback;
+}
+
+export function dateTimeLabel(iso: string | null | undefined): string {
+  return iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 }

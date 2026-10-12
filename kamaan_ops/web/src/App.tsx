@@ -42,6 +42,7 @@ import ProjectDetail from "./pages/ProjectDetail";
 import AllocationInbox from "./pages/AllocationInbox";
 import ClientServicesBoard from "./pages/clientServices/ClientServicesBoard";
 import ClientWorkspace from "./pages/clientServices/ClientWorkspace";
+import ClientServicesSettings from "./pages/clientServices/ClientServicesSettings";
 import PortalLogin from "./pages/portal/PortalLogin";
 import PortalLayout from "./pages/portal/PortalLayout";
 import PortalOverview from "./pages/portal/PortalOverview";
@@ -139,6 +140,7 @@ function App() {
               <Route path="requests" element={<AllocationInbox />} />
               {/* Client services mode */}
               <Route path="cs" element={<ClientServicesBoard />} />
+              <Route path="cs/settings" element={<ClientServicesSettings />} />
               <Route path="cs/:serviceClientId" element={<ClientWorkspace />} />
               <Route path="cs/:serviceClientId/:section" element={<ClientWorkspace />} />
               <Route index element={<AppIndexRedirect />} />

@@ -22,17 +22,133 @@ import {
 import { DeleteOutline } from "@mui/icons-material";
 import { useAuth } from "../../context/AuthContext";
 import {
+  csApi,
   serviceClientsApi,
+  type CsClientSummary,
   type ServiceClientInfoItem,
   type ServiceClientRow,
 } from "../../utils/api";
-import { StatusPill } from "../../components/StatusPill";
-import { CS_SECTIONS, CS_SERVICES, csPath, csServiceLabel } from "./sections";
+import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
+import { CS_DATA_SECTIONS, CS_SECTIONS, CS_SERVICES, csPath, csServiceLabel, errorMessage, type SectionProps } from "./sections";
+import CsDataSection from "./CsDataSection";
+import { BrandKit, Files, Vault } from "./CsLibrary";
+import { Activity, Reports } from "./CsRecord";
 
-type SectionProps = { client: ServiceClientRow; canManage: boolean; reload: () => Promise<void> };
+const HEALTH: Record<CsClientSummary["health"], { label: string; tone: StatusPillTone }> = {
+  green: { label: "Healthy", tone: "green" },
+  amber: { label: "Watch", tone: "amber" },
+  red: { label: "Needs action", tone: "red" },
+  setup: { label: "Setting up", tone: "neutral" },
+};
 
-function errorMessage(e: unknown, fallback: string): string {
-  return e instanceof Error ? e.message : fallback;
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/** Health, what needs attention, this month's ad spend against the cap, and headline numbers. */
+function AtAGlance({ client, canManage }: { client: ServiceClientRow; canManage: boolean }) {
+  const [summary, setSummary] = React.useState<CsClientSummary | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [capDraft, setCapDraft] = React.useState<string | null>(null);
+
+  const load = React.useCallback(async () => setSummary(await csApi.summary(client.id)), [client.id]);
+  React.useEffect(() => {
+    load().catch((e: unknown) => setError(errorMessage(e, "Failed to load summary")));
+  }, [load]);
+
+  const run = async (work: () => Promise<unknown>, fallback: string) => {
+    try {
+      setBusy(true);
+      setError(null);
+      await work();
+      await load();
+    } catch (e: unknown) {
+      setError(errorMessage(e, fallback));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveCap = () => {
+    const dollars = capDraft?.trim() === "" ? null : Number(capDraft);
+    if (dollars !== null && !(Number.isFinite(dollars) && dollars >= 0)) {
+      return setError("Enter the cap as a number, or leave it blank for the default.");
+    }
+    run(
+      () => csApi.saveClient(client.id, { adSpendCapCents: dollars === null ? null : Math.round(dollars * 100) }),
+      "Failed to save the cap"
+    ).then(() => setCapDraft(null));
+  };
+
+  if (!summary) return error ? <Alert severity="error">{error}</Alert> : <CircularProgress size={24} />;
+  const health = HEALTH[summary.health];
+  const used = summary.cap > 0 ? Math.min(100, (summary.spendMonth / summary.cap) * 100) : 0;
+
+  return (
+    <Card>
+      <CardContent>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5} sx={{ mb: 2 }}>
+          <Stack direction="row" alignItems="center" gap={1.5}>
+            <Typography variant="h6" fontWeight={700}>At a glance</Typography>
+            <StatusPill label={health.label} tone={health.tone} />
+          </Stack>
+          <Button variant="outlined" disabled={busy} onClick={() => run(() => csApi.sync(client.id), "Refresh failed")}>
+            {busy ? "Working…" : "Refresh now"}
+          </Button>
+        </Stack>
+
+        {summary.attention.length === 0 ? (
+          <Typography color="text.secondary">Nothing needs attention.</Typography>
+        ) : (
+          <Stack spacing={1}>
+            {summary.attention.map((a, i) => <Alert key={i} severity={a.level === "red" ? "error" : "warning"}>{a.message}</Alert>)}
+          </Stack>
+        )}
+
+        <Box sx={{ mt: 2.5 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="baseline" flexWrap="wrap" gap={1}>
+            <Typography variant="body2" fontWeight={700}>Ad spend this month: {usd(summary.spendMonth)}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Claude spending cap {usd(summary.cap)}{summary.capIsDefault ? " (default)" : ""}
+            </Typography>
+          </Stack>
+          <Box sx={{ height: 8, borderRadius: 4, bgcolor: "action.hover", mt: 1, overflow: "hidden" }}>
+            <Box sx={{ width: `${used}%`, height: "100%", bgcolor: used >= 100 ? "error.main" : "primary.main" }} />
+          </Box>
+          {canManage && capDraft === null && (
+            <Button size="small" sx={{ mt: 1 }} onClick={() => setCapDraft(summary.capIsDefault ? "" : String(summary.cap))}>
+              Change this client's cap
+            </Button>
+          )}
+          {canManage && capDraft !== null && (
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }}>
+              <TextField
+                size="small"
+                type="number"
+                label="Cap in USD (blank = default)"
+                value={capDraft}
+                onChange={(e) => setCapDraft(e.target.value)}
+                sx={{ width: 240 }}
+              />
+              <Button size="small" variant="contained" onClick={saveCap} disabled={busy}>Save</Button>
+              <Button size="small" onClick={() => setCapDraft(null)}>Cancel</Button>
+            </Stack>
+          )}
+        </Box>
+
+        {summary.highlights.length > 0 && (
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 1.5, mt: 2.5 }}>
+            {summary.highlights.map((h, i) => (
+              <Box key={i} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.5 }}>
+                <Typography variant="caption" color="text.secondary">{csServiceLabel(h.service)} · {h.label}</Typography>
+                <Typography variant="h6" fontWeight={700} sx={{ wordBreak: "break-word" }}>{h.value}</Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 function dayLabel(iso: string | null): string {
@@ -70,6 +186,7 @@ function Overview({ client, canManage, reload }: SectionProps) {
 
   return (
     <Stack spacing={3}>
+      <AtAGlance client={client} canManage={canManage} />
       <Card>
         <CardContent>
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
@@ -97,9 +214,6 @@ function Overview({ client, canManage, reload }: SectionProps) {
               );
             })}
           </Box>
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-            Linked accounts are recorded here. Their live numbers appear once the marketing sections are built.
-          </Typography>
         </CardContent>
       </Card>
 
@@ -201,7 +315,8 @@ function Connections({ client, canManage, reload }: SectionProps) {
     <Stack spacing={3}>
       <Alert severity="info">
         Add the client to your Google Ads manager account, Meta Business Manager, Search Console and Analytics first.
-        Then record their account IDs here so the dashboard knows which accounts are theirs.
+        Then record their account IDs here so the dashboard knows which accounts are theirs. Numbers arrive at the next
+        nightly refresh, or straight away with “Refresh now” on the Overview.
       </Alert>
       {error && <Alert severity="error">{error}</Alert>}
 
@@ -251,7 +366,10 @@ function Connections({ client, canManage, reload }: SectionProps) {
                   ) : c.status === "CONNECTED" ? (
                     <StatusPill label="Connected" tone="green" />
                   ) : (
-                    <StatusPill label="Recorded" tone="blue" />
+                    <StatusPill label="Waiting for first refresh" tone="blue" />
+                  )}
+                  {c.status === "ERROR" && c.lastError && (
+                    <Typography variant="caption" color="error" display="block" sx={{ mt: 0.5, maxWidth: 320 }}>{c.lastError}</Typography>
                   )}
                 </TableCell>
                 <TableCell align="right">
@@ -323,7 +441,7 @@ function KeyInfo({ client, canManage, reload }: SectionProps) {
   return (
     <Stack spacing={3}>
       <Alert severity="warning">
-        Do not put passwords here. Key info is for contacts, providers and dates; logins belong in the Vault once it is built.
+        Do not put passwords here. Key info is for contacts, providers and dates; logins belong in the Vault.
       </Alert>
       {error && <Alert severity="error">{error}</Alert>}
 
@@ -441,13 +559,12 @@ export default function ClientWorkspace() {
       {meta?.key === "" && <Overview {...props} />}
       {meta?.key === "connections" && <Connections {...props} />}
       {meta?.key === "key-info" && <KeyInfo {...props} />}
-      {meta?.planned && (
-        <Card sx={{ p: 4 }}>
-          <StatusPill label="Not built yet" tone="neutral" />
-          <Typography variant="h6" fontWeight={700} sx={{ mt: 1.5 }}>{meta.label} is coming</Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 560 }}>{meta.planned}</Typography>
-        </Card>
-      )}
+      {meta && CS_DATA_SECTIONS.includes(meta.key) && <CsDataSection {...props} section={meta.key} about={meta.about} />}
+      {meta?.key === "files" && <Files {...props} />}
+      {meta?.key === "brand-kit" && <BrandKit {...props} />}
+      {meta?.key === "vault" && <Vault {...props} />}
+      {meta?.key === "reports" && <Reports {...props} />}
+      {meta?.key === "activity" && <Activity {...props} />}
     </Box>
   );
 }

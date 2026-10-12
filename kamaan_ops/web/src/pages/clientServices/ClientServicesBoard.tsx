@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   Card,
+  CardContent,
   Dialog,
   DialogActions,
   DialogContent,
@@ -21,16 +22,25 @@ import {
 } from "@mui/material";
 import { Add } from "@mui/icons-material";
 import { useAuth } from "../../context/AuthContext";
-import { serviceClientsApi, type ServiceClientRow } from "../../utils/api";
-import { StatusPill } from "../../components/StatusPill";
-import { CS_SERVICES, csPath } from "./sections";
+import { csApi, serviceClientsApi, type CsBoardRow } from "../../utils/api";
+import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
+import { CS_SERVICES, csPath, dateTimeLabel, errorMessage } from "./sections";
 
-/** Client services › All clients — every managed client, and the Add client button. */
+const HEALTH: Record<CsBoardRow["health"], { label: string; tone: StatusPillTone }> = {
+  green: { label: "Healthy", tone: "green" },
+  amber: { label: "Watch", tone: "amber" },
+  red: { label: "Needs action", tone: "red" },
+  setup: { label: "Setting up", tone: "neutral" },
+};
+
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/** Client services › All clients — every managed client with its health, and the Add client button. */
 export default function ClientServicesBoard() {
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
   const canManage = hasPermission("client_services.manage");
-  const [clients, setClients] = React.useState<ServiceClientRow[] | null>(null);
+  const [clients, setClients] = React.useState<CsBoardRow[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [addOpen, setAddOpen] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", website: "", industry: "" });
@@ -38,10 +48,10 @@ export default function ClientServicesBoard() {
   const [formError, setFormError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    serviceClientsApi
-      .list()
+    csApi
+      .board()
       .then((r) => setClients(Array.isArray(r) ? r : []))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Failed to load clients"));
+      .catch((e: unknown) => setError(errorMessage(e, "Failed to load clients")));
   }, []);
 
   const submit = async () => {
@@ -56,12 +66,14 @@ export default function ClientServicesBoard() {
       // Straight to Connections: linking their accounts is the next step.
       navigate(csPath(created.id, "connections"));
     } catch (e: unknown) {
-      setFormError(e instanceof Error ? e.message : "Failed to add client");
+      setFormError(errorMessage(e, "Failed to add client"));
       setSaving(false);
     }
   };
 
   const active = (clients || []).filter((c) => c.status !== "ARCHIVED");
+  const needing = active.filter((c) => c.attention.length > 0);
+  const totalSpend = active.reduce((sum, c) => sum + c.spendMonth, 0);
 
   return (
     <Box>
@@ -91,48 +103,76 @@ export default function ClientServicesBoard() {
       )}
 
       {clients && clients.length > 0 && (
-        <TableContainer component={Card}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Client</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Accounts linked</TableCell>
-                <TableCell>Added</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {clients.map((c) => {
-                const linked = new Set(c.connections.map((x) => x.service)).size;
-                return (
-                  <TableRow key={c.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(csPath(c.id))}>
-                    <TableCell>
-                      <Typography fontWeight={700}>{c.name}</Typography>
-                      {c.website && <Typography variant="caption" color="text.secondary">{c.website}</Typography>}
-                    </TableCell>
-                    <TableCell>
-                      {c.status === "ARCHIVED" ? (
-                        <StatusPill label="Archived" tone="neutral" />
-                      ) : linked === 0 ? (
-                        <StatusPill label="Setting up" tone="amber" />
-                      ) : (
-                        <StatusPill label="Active" tone="green" />
-                      )}
-                    </TableCell>
-                    <TableCell>{linked} of {CS_SERVICES.length}</TableCell>
-                    <TableCell>{new Date(c.createdAt).toLocaleDateString()}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+        <Stack spacing={3}>
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 2 }}>
+            {[
+              { label: "Clients", value: String(active.length) },
+              { label: "Need attention", value: String(needing.length) },
+              { label: "Ad spend this month", value: usd(totalSpend) },
+            ].map((k) => (
+              <Card key={k.label}>
+                <CardContent>
+                  <Typography variant="overline" color="text.secondary">{k.label}</Typography>
+                  <Typography variant="h4" fontWeight={700}>{k.value}</Typography>
+                </CardContent>
+              </Card>
+            ))}
+          </Box>
 
-      {clients && active.length > 0 && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-          Health status, ad spend and alerts appear here once the marketing sections are connected.
-        </Typography>
+          <TableContainer component={Card}>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Client</TableCell>
+                  <TableCell>Health</TableCell>
+                  <TableCell>Ad spend this month</TableCell>
+                  <TableCell>Accounts linked</TableCell>
+                  <TableCell>Last updated</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {clients.map((c) => {
+                  const health = c.status === "ARCHIVED" ? { label: "Archived", tone: "neutral" as StatusPillTone } : HEALTH[c.health];
+                  return (
+                    <TableRow key={c.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(csPath(c.id))}>
+                      <TableCell>
+                        <Typography fontWeight={700}>{c.name}</Typography>
+                        {c.website && <Typography variant="caption" color="text.secondary">{c.website}</Typography>}
+                      </TableCell>
+                      <TableCell>
+                        <StatusPill label={health.label} tone={health.tone} />
+                        {c.attention[0] && (
+                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5, maxWidth: 320 }}>
+                            {c.attention[0].message}{c.attention.length > 1 ? ` (+${c.attention.length - 1} more)` : ""}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>{usd(c.spendMonth)} <Typography component="span" variant="caption" color="text.secondary">of {usd(c.cap)} cap</Typography></TableCell>
+                      <TableCell>{c.linkedServices} of {CS_SERVICES.length}</TableCell>
+                      <TableCell>{dateTimeLabel(c.lastSyncedAt) || "Not yet"}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          {needing.length > 0 && (
+            <Card>
+              <CardContent>
+                <Typography variant="h6" fontWeight={700} sx={{ mb: 1 }}>Needs attention</Typography>
+                {needing.flatMap((c) =>
+                  c.attention.map((a, i) => (
+                    <Stack key={`${c.id}-${i}`} direction="row" justifyContent="space-between" alignItems="center" gap={2} sx={{ py: 1, borderTop: 1, borderColor: "divider" }}>
+                      <Typography variant="body2"><strong>{c.name}</strong> — {a.message}</Typography>
+                      <Button size="small" onClick={() => navigate(csPath(c.id))} sx={{ flexShrink: 0 }}>Open</Button>
+                    </Stack>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </Stack>
       )}
 
       <Dialog open={addOpen} onClose={() => !saving && setAddOpen(false)} fullWidth maxWidth="xs">

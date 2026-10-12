@@ -5,7 +5,7 @@ import { ExpandMore } from "@mui/icons-material";
 import { useFlowPage, useShellTokens } from "../hooks/useFlowTheme";
 import { serviceClientsApi, type ServiceClientRow } from "../utils/api";
 import { flowColors } from "../theme/flowUpTheme";
-import { CS_BASE, CS_SECTIONS, csPath, parseCsPath } from "../pages/clientServices/sections";
+import { CS_BASE, CS_SECTIONS, CS_SETTINGS_PATH, csPath, parseCsPath } from "../pages/clientServices/sections";
 
 /**
  * Sidebar for Client services mode: All clients, a client switcher, then the
@@ -28,6 +28,8 @@ export default function ClientServicesSidebar({ onNavigate }: { onNavigate: () =
   }, [clientId]);
 
   const current = clients.find((c) => c.id === clientId) || null;
+  const onSettings = location.pathname.startsWith(CS_SETTINGS_PATH);
+  const onBoard = !clientId && !onSettings;
   const go = (path: string) => { navigate(path); onNavigate(); };
 
   const itemSx = {
@@ -53,8 +55,8 @@ export default function ClientServicesSidebar({ onNavigate }: { onNavigate: () =
 
       <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
         <List dense sx={{ py: 0 }}>
-          <ListItemButton selected={!clientId} onClick={() => go(CS_BASE)} sx={itemSx}>
-            <ListItemText primary="All clients" primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: !clientId ? 600 : 500 }} />
+          <ListItemButton selected={onBoard} onClick={() => go(CS_BASE)} sx={itemSx}>
+            <ListItemText primary="All clients" primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: onBoard ? 600 : 500 }} />
           </ListItemButton>
         </List>
 
@@ -102,15 +104,20 @@ export default function ClientServicesSidebar({ onNavigate }: { onNavigate: () =
                   {showGroup && <Typography variant="caption" sx={groupLabelSx}>{s.group.toUpperCase()}</Typography>}
                   <ListItemButton selected={isActive} onClick={() => go(csPath(clientId, s.key))} sx={itemSx}>
                     <ListItemText primary={s.label} primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: isActive ? 600 : 500, noWrap: true }} />
-                    {s.planned && (
-                      <Typography variant="caption" sx={{ opacity: 0.7, ml: 1, flexShrink: 0 }}>Soon</Typography>
-                    )}
                   </ListItemButton>
                 </React.Fragment>
               );
             })}
           </List>
         )}
+      </Box>
+
+      <Box sx={{ p: 1.25, borderTop: shellTokens.sidebarBorder }}>
+        <List dense sx={{ py: 0 }}>
+          <ListItemButton selected={onSettings} onClick={() => go(CS_SETTINGS_PATH)} sx={itemSx}>
+            <ListItemText primary="Settings" primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: onSettings ? 600 : 500 }} />
+          </ListItemButton>
+        </List>
       </Box>
     </Box>
   );

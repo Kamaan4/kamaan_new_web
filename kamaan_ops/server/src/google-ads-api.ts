@@ -114,7 +114,7 @@ function friendlyError(err: any): Error {
 }
 
 /** Run a GAQL query against one customer (through the manager account), following pagination. */
-async function search<T>(creds: GoogleAdsCredentials, customerId: string, query: string): Promise<T[]> {
+export async function search<T>(creds: GoogleAdsCredentials, customerId: string, query: string): Promise<T[]> {
   const client = new OAuth2Client({ clientId: creds.clientId, clientSecret: creds.clientSecret });
   client.setCredentials({ refresh_token: creds.refreshToken });
 

@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
 import { attachPermissions, requirePermission } from "./permission-middleware";
+import { CS_GOOGLE_STATE_KIND, completeCsGoogleSignIn } from "./cs-google";
 import {
   accountMetricsLast30Days,
   buildAuthUrl,
@@ -298,17 +299,33 @@ router.post("/google-ads/oauth/start", ...manageAds, async (req: Request, res: R
 router.get(CALLBACK_PATH, async (req: Request, res: Response) => {
   let apiBase = "";
   let companyId = "";
+  let kind = "";
   try {
     const decoded = jwt.verify(String(req.query.state || ""), process.env.JWT_SECRET!) as {
       kind?: string;
       companyId?: string;
       apiBase?: string;
     };
-    if (decoded.kind !== "gads-oauth" || !decoded.companyId || !decoded.apiBase) throw new Error("bad state");
+    const known = decoded.kind === "gads-oauth" || decoded.kind === CS_GOOGLE_STATE_KIND;
+    if (!known || !decoded.companyId || !decoded.apiBase) throw new Error("bad state");
     apiBase = decoded.apiBase;
     companyId = decoded.companyId;
+    kind = decoded.kind!;
   } catch {
     return res.status(400).type("text/plain").send("This sign-in link has expired. Go back to Ops and try again.");
+  }
+
+  // Client services signs in through this same registered address (Drive, Search Console, Analytics).
+  if (kind === CS_GOOGLE_STATE_KIND) {
+    const done = (result: string) => res.redirect(`${apiBase.replace(/\/api$/, "")}/app/cs/settings?google=${result}`);
+    try {
+      const code = typeof req.query.code === "string" ? req.query.code : "";
+      if (!code) return done("denied");
+      return done(await completeCsGoogleSignIn(companyId, `${apiBase}${CALLBACK_PATH}`, code));
+    } catch (err: any) {
+      console.error("[client-services] google sign-in failed:", err?.message || err);
+      return done("failed");
+    }
   }
 
   const back = (result: string) => res.redirect(`${apiBase.replace(/\/api$/, "")}${APP_PAGE_PATH}?gads=${result}`);

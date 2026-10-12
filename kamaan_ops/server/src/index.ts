@@ -37,6 +37,9 @@ import clientReportRouter from "./client-report";
 import timeTrackingRouter from "./time-tracking";
 import departmentsRouter from "./departments";
 import serviceClientsRouter from "./service-clients";
+import csRoutesRouter from "./cs-routes";
+import csLibraryRouter from "./cs-library";
+import { startClientServicesScheduler } from "./cs-sync";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 import { startBillingJobScheduler } from "./billing-jobs";
 
@@ -122,6 +125,8 @@ app.use("/api", clientReportRouter);
 app.use("/api", timeTrackingRouter);
 app.use("/api", departmentsRouter);
 app.use("/api", serviceClientsRouter);
+app.use("/api", csRoutesRouter);
+app.use("/api", csLibraryRouter);
 
 app.get("/health", async (_req, res) => {
   try {
@@ -183,6 +188,7 @@ async function startServer() {
   }
 
   startBillingJobScheduler();
+  startClientServicesScheduler();
 }
 
 startServer().catch((err) => {

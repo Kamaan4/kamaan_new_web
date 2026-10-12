@@ -10,6 +10,64 @@
 
 ---
 
+## 0. Build status and what to connect _(2026-10-13)_
+
+**All six phases are written.** Phase 1 is live. Phases 2–6 compile and build, but apart
+from the website health check **none of it has been run against real accounts** — that
+needs the connections below. Expect fixes once real data flows.
+
+| Area | Status |
+|---|---|
+| Toggle, All clients board, client workspace, Connections, Key info | Live |
+| Website health (uptime, certificate, domain expiry) | Written; checked against kamaansolutions.com |
+| Files, Brand kit logos, report PDF to Drive | Written; needs Google sign-in |
+| SEO, Analytics | Written; needs Google sign-in |
+| Google Ads per client | Written; uses the existing manager-account connection |
+| Meta Ads, Facebook page, Instagram | Written; needs the Meta token |
+| Vault, Brand kit colours/fonts, Activity, Reports page | Written; no connection needed |
+| All clients health, alerts, nightly refresh | Written |
+| Claude tools (read + ad changes) | Written; ad changes are **off** until switched on in Settings |
+
+### Connect it — in this order
+
+1. **Google Cloud project** (the one used for Google Ads): enable *Google Drive API*,
+   *Google Search Console API* and *Google Analytics Data API*. Check the OAuth consent
+   screen is **Internal**; "External / Testing" drops the sign-in every 7 days.
+2. **Client services → Settings → Sign in with Google.** Approve every permission.
+3. **Meta Business Manager:** create a system user, give it the client ad accounts and
+   pages, generate a token with `ads_read` and `pages_read_engagement` (add
+   `ads_management` to let Claude change ads). Paste it in **Settings → Meta**.
+4. **Per client → Connections:** record their Search Console property, Analytics property
+   ID, Google Ads customer ID, Meta ad account ID, page and Instagram IDs. Then press
+   **Refresh now** on the Overview.
+5. **Per client → Files → Set up Drive folder.**
+6. **Optional, free:** a Google PageSpeed API key in the server setting `PAGESPEED_API_KEY`
+   turns on the mobile speed score (without it the score shows "Not available").
+7. **Last, after the read side is verified:** switch on **Settings → Changes through Claude**.
+
+### Things to know
+
+- **Do not change `JWT_SECRET` on Render.** Vault passwords and the saved Google/Meta
+  credentials are encrypted with a key derived from it (or from `SECRETS_ENCRYPTION_KEY` if
+  set). Changing it makes them unreadable.
+- **Google Drive permission is broad.** To show files dropped straight into Drive, the
+  sign-in asks for full Drive access. The dashboard only reads and writes inside each
+  client's own folder, but the permission itself covers the whole Drive.
+- **The spending cap assumes USD.** It is compared with ad-account figures as plain numbers,
+  so an account billed in another currency is not converted.
+- **How the cap is applied:** a daily budget is refused if 30.4 days of it exceeds the
+  client's cap; starting or resuming a campaign is refused once the month's recorded spend
+  has reached the cap. It does not add up budgets across campaigns.
+- **Campaign creation is a shell.** Claude can create a paused Search campaign (Google) or
+  a paused campaign with an objective (Meta) and set budgets, pause and resume. Ad groups,
+  keywords, ad sets and ads are not created yet.
+- **Monthly report figures** are the last nightly snapshot of the month, each covering the
+  28–30 days before it; ad spend is the calendar month.
+- **Not built:** "pick an account from a list" (IDs are typed by hand), alert emails
+  (alerts show on the board and Overview only), Google Business Profile, Shopify.
+
+---
+
 ## 1. Decisions made
 
 | Decision | Answer |
@@ -133,6 +191,13 @@ All free to use. The cost is setup time and, for some, an approval wait.
 **Parked for later:** LinkedIn Ads, TikTok Ads, Microsoft Ads (slow or restricted approvals).
 
 ---
+
+> **Correction, 2026-10-13 — how the dashboard reaches Google.** There is no Google "robot"
+> (service) account: Search Console was never connected, and the Google organisation blocks
+> service-account keys. The one live Google connection is **Google Ads, through "Sign in with
+> Google"**. Search Console, Analytics and Drive will extend that same sign-in, so a Shared
+> Drive is not required. To check: if the Google Cloud app is "External / Testing", Google
+> expires the sign-in every 7 days — it should be set to "Internal".
 
 ## 6. The two new features in detail
 
