@@ -1139,6 +1139,8 @@ export type ServiceClientRow = {
   brandKit?: { colors?: { name: string; hex: string }[]; fonts?: { heading?: string; body?: string } } | null;
   driveFolderId?: string | null;
   adSpendCapCents?: number | null;
+  /** The agency (billing) client this profile is linked to, if any. */
+  linkedClient?: { id: string; displayName: string; clientNumber: string | null } | null;
   connections: ServiceClientConnection[];
   infoItems?: ServiceClientInfoItem[];
 };
@@ -1146,7 +1148,7 @@ export type ServiceClientRow = {
 export const serviceClientsApi = {
   list: () => apiRequest<ServiceClientRow[]>('/service-clients'),
   get: (id: string) => apiRequest<ServiceClientRow>(`/service-clients/${encodeURIComponent(id)}`),
-  create: (data: { name: string; website?: string; industry?: string }) =>
+  create: (data: { name: string; website?: string; industry?: string; linkedClientId?: string | null }) =>
     apiRequest<ServiceClientRow>('/service-clients', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: Partial<Pick<ServiceClientRow, 'name' | 'website' | 'industry' | 'notes' | 'status'>>) =>
     apiRequest<ServiceClientRow>(`/service-clients/${encodeURIComponent(id)}`, {
@@ -1246,6 +1248,33 @@ export type CsReport = {
   work: { date: string; summary: string }[];
   note: string;
 };
+export type CsMoney =
+  | { linked: false }
+  | {
+      linked: true;
+      client: { id: string; displayName: string; clientNumber: string | null };
+      currency: string;
+      financial: { totalInvoicedCents: number; totalPaidCents: number; outstandingCents: number; overdueCents: number };
+      invoices: {
+        id: string;
+        invoiceNumber: string;
+        totalCents: number;
+        amountPaidCents: number;
+        status: string;
+        dueDate: string | null;
+        issueDate: string | null;
+        currency: string;
+      }[];
+      quotes: {
+        id: string;
+        quoteNumber: string;
+        title: string | null;
+        totalCents: number;
+        status: string;
+        issueDate: string | null;
+        currency: string;
+      }[];
+    };
 export type CsBrandKit = { colors: { name: string; hex: string }[]; fonts: { heading: string; body: string } };
 
 const sc = (id: string) => `/service-clients/${encodeURIComponent(id)}`;
@@ -1264,8 +1293,12 @@ export const csApi = {
   summary: (id: string) => apiRequest<CsClientSummary>(`${sc(id)}/summary`),
   section: (id: string, section: string) => apiRequest<CsSectionData>(`${sc(id)}/sections/${encodeURIComponent(section)}`),
   sync: (id: string) => apiRequest<{ ok: boolean }>(`${sc(id)}/sync`, { method: 'POST' }),
-  saveClient: (id: string, data: { adSpendCapCents?: number | null; brandKit?: CsBrandKit; website?: string }) =>
+  saveClient: (
+    id: string,
+    data: { adSpendCapCents?: number | null; brandKit?: CsBrandKit; website?: string; linkedClientId?: string | null }
+  ) =>
     apiRequest<ServiceClientRow>(sc(id), { method: 'PATCH', body: JSON.stringify(data) }),
+  money: (id: string) => apiRequest<CsMoney>(`${sc(id)}/money`),
   activity: (id: string) => apiRequest<CsActivityRow[]>(`${sc(id)}/activity`),
   report: (id: string, month: string) => apiRequest<CsReport>(`${sc(id)}/report?month=${encodeURIComponent(month)}`),
   saveReport: (id: string, month: string) =>

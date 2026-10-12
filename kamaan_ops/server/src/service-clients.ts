@@ -47,7 +47,16 @@ function parseBrandKit(raw: unknown): BrandKit | null {
 const DETAIL_INCLUDE = {
   connections: { orderBy: { createdAt: "asc" as const } },
   infoItems: { orderBy: { createdAt: "asc" as const } },
+  linkedClient: { select: { id: true, displayName: true, clientNumber: true } },
 };
+
+/** The agency client to link to, checked against the caller's company. `undefined` = not allowed. */
+async function resolveLinkedClient(companyId: string, raw: unknown): Promise<string | null | undefined> {
+  if (raw === null || raw === "") return null;
+  if (typeof raw !== "string") return undefined;
+  const found = await prisma.client.findFirst({ where: { id: raw, companyId }, select: { id: true } });
+  return found ? found.id : undefined;
+}
 
 /** The service client named in the URL, if it belongs to the caller's company. */
 async function findOwned(req: AuthRequest) {
@@ -86,9 +95,12 @@ router.post(
       const body = req.body || {};
       const name = text(body.name, 200);
       if (!name) return res.status(400).json({ message: "Client name is required" });
+      const linkedClientId = await resolveLinkedClient(req.user!.companyId, body.linkedClientId ?? null);
+      if (linkedClientId === undefined) return res.status(400).json({ message: "That agency client was not found." });
       const created = await prisma.serviceClient.create({
         data: {
           companyId: req.user!.companyId,
+          linkedClientId,
           name,
           website: optText(body.website, 300),
           industry: optText(body.industry, 200),
@@ -141,7 +153,13 @@ router.patch(
         status?: string;
         adSpendCapCents?: number | null;
         brandKit?: BrandKit;
+        linkedClientId?: string | null;
       } = {};
+      if ("linkedClientId" in body) {
+        const linkedClientId = await resolveLinkedClient(existing.companyId, body.linkedClientId);
+        if (linkedClientId === undefined) return res.status(400).json({ message: "That agency client was not found." });
+        data.linkedClientId = linkedClientId;
+      }
       if ("name" in body) {
         const name = text(body.name, 200);
         if (!name) return res.status(400).json({ message: "Client name is required" });

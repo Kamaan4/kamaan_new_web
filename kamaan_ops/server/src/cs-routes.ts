@@ -6,6 +6,7 @@ import { attachPermissions, requirePermission } from "./permission-middleware";
 import { encryptSecret } from "./google-ads-api";
 import { allowedApiBase } from "./google-ads";
 import { getSharedBrowser } from "./pdfChromium";
+import { computeClientFinancialSnapshot } from "./client-financials";
 import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, oauthClientConfig } from "./cs-google";
 import { money, type SectionSummary } from "./cs-sources";
 import { uploadToNamedFolder } from "./cs-drive";
@@ -242,6 +243,53 @@ router.get("/service-clients/:id/activity", ...view, async (req: Request, res: R
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load activity" });
+  }
+});
+
+// --- Money: a read-only copy of the linked agency client's invoices and quotes ---
+
+const viewMoney = [requireAuth, attachPermissions, requirePermission("client_services.view", "invoices.view", "quotes.view")] as const;
+
+router.get("/service-clients/:id/money", ...viewMoney, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    if (!client.linkedClientId) return res.json({ linked: false });
+    const where = { clientId: client.linkedClientId, companyId: client.companyId };
+    const [agencyClient, invoices, quotes] = await Promise.all([
+      prisma.client.findFirst({
+        where: { id: client.linkedClientId, companyId: client.companyId },
+        select: { id: true, displayName: true, clientNumber: true },
+      }),
+      prisma.invoice.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, invoiceNumber: true, totalCents: true, amountPaidCents: true, status: true, dueDate: true, issueDate: true, currency: true },
+      }),
+      prisma.quote.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, quoteNumber: true, title: true, totalCents: true, status: true, issueDate: true, currency: true },
+      }),
+    ]);
+    if (!agencyClient) return res.json({ linked: false });
+    const snap = computeClientFinancialSnapshot(invoices);
+    res.json({
+      linked: true,
+      client: agencyClient,
+      currency: invoices[0]?.currency ?? quotes[0]?.currency ?? "USD",
+      financial: {
+        totalInvoicedCents: snap.totalInvoicedCents,
+        totalPaidCents: snap.totalPaidCents,
+        outstandingCents: snap.outstandingBalanceCents,
+        overdueCents: snap.overdueCents,
+      },
+      invoices,
+      quotes,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load invoices and quotes" });
   }
 });
 

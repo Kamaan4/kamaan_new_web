@@ -23,7 +23,9 @@ import { DeleteOutline } from "@mui/icons-material";
 import { useAuth } from "../../context/AuthContext";
 import {
   csApi,
+  googleAdsApi,
   serviceClientsApi,
+  type GoogleAdsAccountRow,
   type CsClientSummary,
   type ServiceClientInfoItem,
   type ServiceClientRow,
@@ -33,6 +35,7 @@ import { CS_DATA_SECTIONS, CS_SECTIONS, CS_SERVICES, csPath, csServiceLabel, err
 import CsDataSection from "./CsDataSection";
 import { BrandKit, Files, Vault } from "./CsLibrary";
 import { Activity, Reports } from "./CsRecord";
+import Money from "./CsMoney";
 
 const HEALTH: Record<CsClientSummary["health"], { label: string; tone: StatusPillTone }> = {
   green: { label: "Healthy", tone: "green" },
@@ -278,6 +281,11 @@ function Connections({ client, canManage, reload }: SectionProps) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const hint = CS_SERVICES.find((s) => s.key === service)?.hint;
+  // Accounts already found under the manager account, so Google Ads can be picked instead of typed.
+  const [adsAccounts, setAdsAccounts] = React.useState<GoogleAdsAccountRow[]>([]);
+  React.useEffect(() => {
+    googleAdsApi.accounts().then((r) => setAdsAccounts(Array.isArray(r) ? r.filter((a) => !a.isManager) : [])).catch(() => {});
+  }, []);
 
   const run = async (action: () => Promise<unknown>, fallback: string) => {
     try {
@@ -328,6 +336,23 @@ function Connections({ client, canManage, reload }: SectionProps) {
               <TextField select label="Service" value={service} onChange={(e) => setService(e.target.value)} sx={{ minWidth: 220 }}>
                 {CS_SERVICES.map((s) => <MenuItem key={s.key} value={s.key}>{s.label}</MenuItem>)}
               </TextField>
+              {service === "GOOGLE_ADS" && adsAccounts.length > 0 && (
+                <TextField
+                  select
+                  label="From your manager account"
+                  value=""
+                  onChange={(e) => {
+                    const picked = adsAccounts.find((a) => a.customerId === e.target.value);
+                    if (picked) {
+                      setExternalId(picked.customerId);
+                      setLabel(picked.name);
+                    }
+                  }}
+                  sx={{ minWidth: 220 }}
+                >
+                  {adsAccounts.map((a) => <MenuItem key={a.id} value={a.customerId}>{a.name}</MenuItem>)}
+                </TextField>
+              )}
               <TextField label="Account ID" value={externalId} onChange={(e) => setExternalId(e.target.value)} helperText={hint} sx={{ flex: 1 }} />
               <TextField label="Label (optional)" value={label} onChange={(e) => setLabel(e.target.value)} sx={{ minWidth: 180 }} />
               <Button variant="contained" onClick={add} disabled={busy} sx={{ mt: { md: 1 } }}>Link</Button>
@@ -551,6 +576,7 @@ export default function ClientWorkspace() {
       <Box sx={{ mb: 3 }}>
         <Typography variant="overline" color="text.secondary">
           {client.name}{client.website ? ` · ${client.website}` : ""}
+          {client.linkedClient ? ` · linked to ${client.linkedClient.clientNumber ?? client.linkedClient.displayName}` : ""}
         </Typography>
         <Typography variant="h4" fontWeight={700}>{meta ? meta.label : "Not found"}</Typography>
       </Box>
@@ -560,6 +586,7 @@ export default function ClientWorkspace() {
       {meta?.key === "connections" && <Connections {...props} />}
       {meta?.key === "key-info" && <KeyInfo {...props} />}
       {meta && CS_DATA_SECTIONS.includes(meta.key) && <CsDataSection {...props} section={meta.key} about={meta.about} />}
+      {meta?.key === "money" && <Money {...props} />}
       {meta?.key === "files" && <Files {...props} />}
       {meta?.key === "brand-kit" && <BrandKit {...props} />}
       {meta?.key === "vault" && <Vault {...props} />}

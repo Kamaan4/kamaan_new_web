@@ -10,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -22,7 +23,7 @@ import {
 } from "@mui/material";
 import { Add } from "@mui/icons-material";
 import { useAuth } from "../../context/AuthContext";
-import { csApi, serviceClientsApi, type CsBoardRow } from "../../utils/api";
+import { clientsApi, csApi, serviceClientsApi, type CsBoardRow } from "../../utils/api";
 import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
 import { CS_SERVICES, csPath, dateTimeLabel, errorMessage } from "./sections";
 
@@ -43,7 +44,24 @@ export default function ClientServicesBoard() {
   const [clients, setClients] = React.useState<CsBoardRow[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [addOpen, setAddOpen] = React.useState(false);
-  const [form, setForm] = React.useState({ name: "", website: "", industry: "" });
+  const [form, setForm] = React.useState({ name: "", website: "", industry: "", linkedClientId: "" });
+  // Agency clients, offered so a new profile can be linked to its invoices and quotes.
+  const [agencyClients, setAgencyClients] = React.useState<{ id: string; displayName: string; website?: string | null; industry?: string | null }[]>([]);
+  React.useEffect(() => {
+    if (!addOpen || agencyClients.length > 0) return;
+    clientsApi.list().then((r) => setAgencyClients(Array.isArray(r) ? r : [])).catch(() => {});
+  }, [addOpen, agencyClients.length]);
+
+  const pickAgencyClient = (id: string) => {
+    const picked = agencyClients.find((c) => c.id === id);
+    setForm((f) => ({
+      ...f,
+      linkedClientId: id,
+      name: f.name || picked?.displayName || "",
+      website: f.website || picked?.website || "",
+      industry: f.industry || picked?.industry || "",
+    }));
+  };
   const [saving, setSaving] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
 
@@ -62,7 +80,7 @@ export default function ClientServicesBoard() {
     try {
       setSaving(true);
       setFormError(null);
-      const created = await serviceClientsApi.create(form);
+      const created = await serviceClientsApi.create({ ...form, linkedClientId: form.linkedClientId || null });
       // Straight to Connections: linking their accounts is the next step.
       navigate(csPath(created.id, "connections"));
     } catch (e: unknown) {
@@ -180,6 +198,18 @@ export default function ClientServicesBoard() {
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}
+            {agencyClients.length > 0 && (
+              <TextField
+                select
+                label="Link to an agency client (optional)"
+                value={form.linkedClientId}
+                onChange={(e) => pickAgencyClient(e.target.value)}
+                helperText="Shows this client's invoices and quotes in their tab."
+              >
+                <MenuItem value="">Not linked</MenuItem>
+                {agencyClients.map((c) => <MenuItem key={c.id} value={c.id}>{c.displayName}</MenuItem>)}
+              </TextField>
+            )}
             <TextField
               label="Client name"
               value={form.name}
