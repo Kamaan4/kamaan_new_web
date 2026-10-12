@@ -332,7 +332,8 @@ router.get(CALLBACK_PATH, async (req: Request, res: Response) => {
       data: { refreshTokenEnc: encryptSecret(refreshToken), status: "PENDING", lastError: null },
     });
     await syncCompany(updated);
-    return back("connected");
+    const after = await prisma.googleAdsConnection.findUnique({ where: { companyId } });
+    return back(after?.status === "CONNECTED" ? "connected" : "sync_failed");
   } catch (err: any) {
     console.error("[google-ads] oauth callback failed:", err?.message || err);
     return back("failed");

@@ -71,6 +71,10 @@ function money(amount: number, currency: string | null): string {
 const SIGN_IN_RESULT: Record<string, { severity: "success" | "error"; text: string }> = {
   connected: { severity: "success", text: "Google Ads is connected." },
   denied: { severity: "error", text: "Google sign-in was cancelled, so nothing was connected." },
+  sync_failed: {
+    severity: "error",
+    text: "Google sign-in worked, but your accounts couldn't be loaded. The reason is shown below.",
+  },
   failed: {
     severity: "error",
     text: "Google sign-in didn't complete. Check the client ID, client secret and redirect address, then try again.",
@@ -395,7 +399,15 @@ export default function MarketingGoogleAds() {
                     </Button>
 
                     {connection?.status === "ERROR" && connection.lastError && (
-                      <Alert severity="error" sx={{ mt: 2 }}>
+                      <Alert
+                        severity="error"
+                        sx={{ mt: 2 }}
+                        action={
+                          <Button color="inherit" size="small" onClick={() => void refresh()} disabled={syncing}>
+                            Try again
+                          </Button>
+                        }
+                      >
                         {connection.lastError}
                       </Alert>
                     )}

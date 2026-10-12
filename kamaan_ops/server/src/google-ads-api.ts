@@ -100,7 +100,7 @@ function friendlyError(err: any): Error {
   if (code === "DEVELOPER_TOKEN_INVALID" || code === "INVALID_DEVELOPER_TOKEN") {
     return new Error("Google rejected the developer token. Check it was copied exactly from API Center.");
   }
-  if (code === "USER_PERMISSION_DENIED" || status === 403) {
+  if (code === "USER_PERMISSION_DENIED") {
     return new Error(
       "Permission denied. The Google account that signed in needs access to this manager account, and the manager ID must be exactly right."
     );
@@ -108,7 +108,9 @@ function friendlyError(err: any): Error {
   if (status === 401) {
     return new Error("Google didn't accept the sign-in. Sign in with Google again.");
   }
-  return new Error(detail?.message || apiError?.message || err?.message || "Google Ads request failed.");
+  // Anything else: pass Google's own explanation through, with its error code.
+  const message = detail?.message || apiError?.message || err?.message || "Google Ads request failed.";
+  return new Error(code ? `${message} (${code})` : message);
 }
 
 /** Run a GAQL query against one customer (through the manager account), following pagination. */
