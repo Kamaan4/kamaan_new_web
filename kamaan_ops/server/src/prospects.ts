@@ -253,9 +253,12 @@ router.post("/prospects/import", ...manageSales, async (req: Request, res: Respo
     }
 
     if (toCreate.length) await prisma.prospect.createMany({ data: toCreate });
-    for (let i = 0; i < toUpdate.length; i += 50) {
-      await prisma.$transaction(
-        toUpdate.slice(i, i + 50).map((u) => prisma.prospect.update({ where: { id: u.id }, data: u.data }))
+    // Small parallel groups, not one transaction: a transaction of many updates
+    // runs past Prisma's 5 second limit on a remote database and rolls back.
+    // Each update is safe to repeat, so a re-import finishes anything missed.
+    for (let i = 0; i < toUpdate.length; i += 10) {
+      await Promise.all(
+        toUpdate.slice(i, i + 10).map((u) => prisma.prospect.update({ where: { id: u.id }, data: u.data }))
       );
     }
 
