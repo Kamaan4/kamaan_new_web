@@ -1,0 +1,17 @@
+{
+  "source_name": "Example Sign & Print",
+  "source_kind": "Website contact form emails (Jan 2025 - Oct 2026)",
+  "source_notes": "People who sent an enquiry through the Example Sign & Print website form.",
+  "own_addresses": ["examplebusiness@gmail.com", "noreply@examplebusiness.com"],
+  "form_sender": "noreply@examplebusiness.com",
+  "form_fields": {
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "product": "Product",
+    "has_design": "Has Design",
+    "message": "Message"
+  },
+  "utc_offset_hours": -5,
+  "as_of": "2026-10-13"
+}

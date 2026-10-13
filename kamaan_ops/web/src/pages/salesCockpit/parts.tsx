@@ -30,7 +30,6 @@ export type Cockpit = {
   alsoIn: Map<string, string[]>;
   patch: (id: string, data: Record<string, unknown>) => Promise<void>;
   log: (id: string, data: Record<string, unknown>) => Promise<void>;
-  addToContacts: (p: ProspectRow) => Promise<void>;
   remove: (p: ProspectRow) => Promise<void>;
 };
 
@@ -361,10 +360,7 @@ export function Dossier({ p, cockpit }: { p: ProspectRow; cockpit: Cockpit }) {
           onChange={(e) => setPinned(e.target.value)}
           onBlur={() => pinned !== (p.myNotes ?? '') && cockpit.patch(p.id, { myNotes: pinned })}
         />
-        <div className="sc-chips" style={{ justifyContent: 'space-between', marginTop: 6 }}>
-          <button type="button" className="sc-btn is-small" disabled={!!p.contactId || !p.email} onClick={() => cockpit.addToContacts(p)}>
-            {p.contactId ? 'In Contacts' : 'Add to contacts'}
-          </button>
+        <div style={{ marginTop: 6 }}>
           <button type="button" className="sc-btn is-small is-stop" onClick={() => cockpit.remove(p)}>Remove lead</button>
         </div>
       </div>

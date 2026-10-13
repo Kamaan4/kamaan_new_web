@@ -24,6 +24,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { group: "Finance", key: "bank_accounts.manage", label: "Manage bank accounts" },
   { group: "CRM", key: "crm.view", label: "Open CRM workspace" },
   { group: "CRM", key: "crm.manage", label: "Edit CRM pipeline & contacts" },
+  { group: "Sales", key: "sales.cockpit", label: "Use the Sales cockpit (cold outreach leads)" },
   { group: "EMS", key: "ems.view", label: "Open EMS workspace" },
   { group: "EMS", key: "ems.manage", label: "Manage shifts, calendar, hiring" },
   { group: "Tasks", key: "tasks.view", label: "Tasks / home overview" },
@@ -46,7 +47,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
 export const ALL_PERMISSION_KEYS: string[] = PERMISSION_CATALOG.map((p) => p.key);
 
 /** Keys granted to legacy `USER` rows with no custom role.
- * Slim employee baseline: work + chat + HR view — not Money, CRM manage,
+ * Slim employee baseline: work + chat + HR view — not Money, CRM manage, Sales cockpit,
  * departments, marketing, or admin. Use a custom role to grant more. */
 export const LEGACY_USER_DEFAULT_PERMISSION_KEYS: string[] = ALL_PERMISSION_KEYS.filter(
   (k) =>
@@ -58,6 +59,7 @@ export const LEGACY_USER_DEFAULT_PERMISSION_KEYS: string[] = ALL_PERMISSION_KEYS
     !k.startsWith("products.") &&
     !k.startsWith("bank_accounts.") &&
     !k.startsWith("crm.") &&
+    !k.startsWith("sales.") &&
     k !== "clients.create" &&
     k !== "clients.edit" &&
     k !== "clients.delete" &&

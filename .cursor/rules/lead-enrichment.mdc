@@ -1,0 +1,11 @@
+---
+description: Turning a mailbox export, Google Takeout file or customer list into Sales cockpit leads; enriching or profiling leads; continuing a lead batch
+alwaysApply: false
+---
+
+Follow `tools/lead-enrichment/PLAYBOOK.md` exactly.
+
+- Customer data stays in `C:\Users\PC\Documents\lead-data\<source>\`, never in this repo.
+- Scripts in `tools/lead-enrichment/scripts/` do the mechanical steps; you read the conversations and write the profiles into a notes file.
+- Agree which lead numbers you are covering before you start, so two assistants never profile the same lead.
+- The owner is non-technical: report results in plain language.

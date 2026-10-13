@@ -448,7 +448,6 @@ export type ProspectRow = {
   presence: Partial<Record<'web' | 'google' | 'ads' | 'insta', boolean>> | null;
   followUpAt: string;
   details: Record<string, unknown> | null;
-  contactId: string | null;
 };
 
 export type ProspectImportResult = {
@@ -486,8 +485,6 @@ export const prospectsApi = {
     }),
   activities: (id: string) => apiRequest<ProspectActivityRow[]>(`/prospects/${id}/activities`),
   recentActivities: (days = 35) => apiRequest<ProspectActivityRow[]>(`/prospect-activities?days=${days}`),
-  addToContacts: (id: string) =>
-    apiRequest<ProspectRow>(`/prospects/${id}/add-to-contacts`, { method: 'POST' }),
 };
 
 export type DealRow = {

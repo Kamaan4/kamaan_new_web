@@ -5,7 +5,8 @@ import { attachPermissions, requirePermission } from "./permission-middleware";
 
 const router = Router();
 
-const manageCrm = [requireAuth, attachPermissions, requirePermission("crm.manage")] as const;
+// The Sales cockpit is its own area: its own permission, no ties to clients or CRM contacts.
+const manageSales = [requireAuth, attachPermissions, requirePermission("sales.cockpit")] as const;
 
 const KINDS = ["BUSINESS", "PERSONAL", "UNKNOWN"];
 const STATUSES = ["NEW", "CONTACTED", "INTERESTED", "MEETING", "WON", "NOT_INTERESTED", "DO_NOT_CONTACT"];
@@ -81,7 +82,7 @@ function importedFields(raw: any) {
   };
 }
 
-router.get("/lead-sources", ...manageCrm, async (req: Request, res: Response) => {
+router.get("/lead-sources", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const sources = await prisma.leadSource.findMany({
@@ -98,7 +99,7 @@ router.get("/lead-sources", ...manageCrm, async (req: Request, res: Response) =>
   }
 });
 
-router.patch("/lead-sources/:id", ...manageCrm, async (req: Request, res: Response) => {
+router.patch("/lead-sources/:id", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const existing = await prisma.leadSource.findFirst({
@@ -131,7 +132,7 @@ router.patch("/lead-sources/:id", ...manageCrm, async (req: Request, res: Respon
 });
 
 /** Removes the source and every prospect that came from it. */
-router.delete("/lead-sources/:id", ...manageCrm, async (req: Request, res: Response) => {
+router.delete("/lead-sources/:id", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const existing = await prisma.leadSource.findFirst({
@@ -147,7 +148,7 @@ router.delete("/lead-sources/:id", ...manageCrm, async (req: Request, res: Respo
   }
 });
 
-router.get("/prospects", ...manageCrm, async (req: Request, res: Response) => {
+router.get("/prospects", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const sourceId = typeof req.query.sourceId === "string" ? req.query.sourceId : "";
@@ -168,7 +169,7 @@ router.get("/prospects", ...manageCrm, async (req: Request, res: Response) => {
  * externalKey, so importing an improved file again updates rows in place.
  * Status, follow-up date, the user's own notes and the contacts link are never overwritten.
  */
-router.post("/prospects/import", ...manageCrm, async (req: Request, res: Response) => {
+router.post("/prospects/import", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const body = req.body || {};
@@ -239,7 +240,7 @@ router.post("/prospects/import", ...manageCrm, async (req: Request, res: Respons
   }
 });
 
-router.patch("/prospects/:id", ...manageCrm, async (req: Request, res: Response) => {
+router.patch("/prospects/:id", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const existing = await prisma.prospect.findFirst({
@@ -276,7 +277,7 @@ router.patch("/prospects/:id", ...manageCrm, async (req: Request, res: Response)
 });
 
 /** Recent activity across all prospects (for the dashboard). */
-router.get("/prospect-activities", ...manageCrm, async (req: Request, res: Response) => {
+router.get("/prospect-activities", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const days = Math.max(1, Math.min(120, parseInt(String(req.query.days ?? "35"), 10) || 35));
@@ -292,7 +293,7 @@ router.get("/prospect-activities", ...manageCrm, async (req: Request, res: Respo
   }
 });
 
-router.get("/prospects/:id/activities", ...manageCrm, async (req: Request, res: Response) => {
+router.get("/prospects/:id/activities", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const items = await prisma.prospectActivity.findMany({
@@ -311,7 +312,7 @@ router.get("/prospects/:id/activities", ...manageCrm, async (req: Request, res: 
  * Log a call, email or note and, in the same step, optionally move the stage
  * and set the next follow-up day. Returns the updated prospect and the new entry.
  */
-router.post("/prospects/:id/log", ...manageCrm, async (req: Request, res: Response) => {
+router.post("/prospects/:id/log", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const existing = await prisma.prospect.findFirst({
@@ -340,7 +341,7 @@ router.post("/prospects/:id/log", ...manageCrm, async (req: Request, res: Respon
   }
 });
 
-router.delete("/prospects/:id", ...manageCrm, async (req: Request, res: Response) => {
+router.delete("/prospects/:id", ...manageSales, async (req: Request, res: Response) => {
   try {
     const user: any = (req as any).user;
     const existing = await prisma.prospect.findFirst({
@@ -353,60 +354,6 @@ router.delete("/prospects/:id", ...manageCrm, async (req: Request, res: Response
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to delete prospect" });
-  }
-});
-
-/** Copy a prospect into CRM contacts (or link to the contact that already has its email). */
-router.post("/prospects/:id/add-to-contacts", ...manageCrm, async (req: Request, res: Response) => {
-  try {
-    const user: any = (req as any).user;
-    const prospect = await prisma.prospect.findFirst({
-      where: { id: String(req.params.id), companyId: user.companyId },
-      include: { source: { select: { name: true } } },
-    });
-    if (!prospect) return res.status(404).json({ message: "Prospect not found" });
-    if (!prospect.email) {
-      return res.status(400).json({ message: "Add an email address to this prospect first" });
-    }
-
-    let contact = await prisma.contact.findFirst({
-      where: { companyId: user.companyId, email: { equals: prospect.email, mode: "insensitive" } },
-      select: { id: true },
-    });
-    if (!contact) {
-      const parts = prospect.name.trim().split(/\s+/);
-      const firstName = parts[0] || prospect.email;
-      const lastName = parts.slice(1).join(" ") || "-";
-      const notes = [
-        `Source: ${prospect.source.name}`,
-        prospect.businessName ? `Business: ${prospect.businessName}` : "",
-        prospect.ownerNote || "",
-        prospect.summary || "",
-        prospect.myNotes || "",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-      contact = await prisma.contact.create({
-        data: {
-          companyId: user.companyId,
-          firstName,
-          lastName,
-          email: prospect.email,
-          phone: prospect.phone || null,
-          notes: notes || null,
-        },
-        select: { id: true },
-      });
-    }
-
-    const updated = await prisma.prospect.update({
-      where: { id: prospect.id },
-      data: { contactId: contact.id },
-    });
-    res.json(updated);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Failed to add prospect to contacts" });
   }
 });
 
