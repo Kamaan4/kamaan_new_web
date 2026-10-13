@@ -126,7 +126,8 @@ function App() {
               <Route path="team/roles" element={<RolesPermissions />} />
               <Route path="crm/contacts" element={<CrmContacts />} />
               <Route path="crm/pipeline" element={<CrmPipeline />} />
-              <Route path="crm/prospects" element={<SalesCockpit />} />
+              <Route path="sales" element={<SalesCockpit />} />
+              <Route path="crm/prospects" element={<Navigate to="/app/sales" replace />} />
               <Route path="crm/clients" element={<Clients />} />
               <Route path="crm" element={<CrmOverview />} />
               <Route path="ems" element={<EmsOverview />} />

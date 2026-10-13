@@ -84,14 +84,6 @@ export default function SalesCockpit() {
           throw e;
         }
       },
-      addToContacts: async (p) => {
-        try {
-          replace(await prospectsApi.addToContacts(p.id));
-          setNotice(`${displayName(p)} is now in Contacts.`);
-        } catch (e) {
-          fail(e, 'Could not add to contacts');
-        }
-      },
       remove: async (p) => {
         if (!window.confirm(`Remove ${displayName(p)} from your leads? This cannot be undone.`)) return;
         try {
