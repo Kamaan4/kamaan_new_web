@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { decryptSecret, type GoogleAdsCredentials } from "./google-ads-api";
 import { getSettings, googleClient } from "./cs-google";
+import { convert, type Fx } from "./cs-fx";
 import {
   fetchAnalytics,
   fetchFacebookPage,
@@ -136,15 +137,42 @@ function numbersOf(json: unknown): Record<string, number> {
   return n && typeof n === "object" ? n : {};
 }
 
-/** This month's ad spend across the client's Google Ads and Meta accounts (from the last sync). */
-export function monthSpend(client: ClientWithData): number {
-  return client.connections
-    .filter((c) => c.service === "GOOGLE_ADS" || c.service === "META_ADS")
-    .reduce((sum, c) => sum + (numbersOf(c.cacheJson).spendMonth ?? 0), 0);
+const isAdAccount = (c: { service: string }) => c.service === "GOOGLE_ADS" || c.service === "META_ADS";
+const currencyOf = (json: unknown): string | undefined => (json as SectionSummary | null)?.currency || undefined;
+
+/**
+ * The currency a client's money is shown in: that of its first synced ad account,
+ * or USD until one has synced. Its spending cap is in this currency too.
+ */
+export function clientCurrency(client: ClientWithData): string {
+  for (const c of client.connections) {
+    const currency = isAdAccount(c) ? currencyOf(c.cacheJson) : undefined;
+    if (currency) return currency;
+  }
+  return "USD";
 }
 
-export function capFor(client: { adSpendCapCents: number | null }, defaultCapCents: number): number {
-  return (client.adSpendCapCents ?? defaultCapCents) / 100;
+/**
+ * This month's ad spend across the client's Google Ads and Meta accounts (from the
+ * last sync), in the client's currency. An account in another currency is converted;
+ * if its rate is unknown the amount is added as it is.
+ */
+export function monthSpend(client: ClientWithData, fx: Fx | null): number {
+  const to = clientCurrency(client);
+  return client.connections.filter(isAdAccount).reduce((sum, c) => {
+    const amount = numbersOf(c.cacheJson).spendMonth ?? 0;
+    return sum + (convert(amount, currencyOf(c.cacheJson) ?? to, to, fx) ?? amount);
+  }, 0);
+}
+
+/**
+ * The client's monthly cap in the client's currency: its own cap if set, otherwise
+ * the company default (kept in US dollars) converted.
+ */
+export function capFor(client: ClientWithData, defaultCapCents: number, fx: Fx | null): number {
+  if (client.adSpendCapCents !== null) return client.adSpendCapCents / 100;
+  const usd = defaultCapCents / 100;
+  return convert(usd, "USD", clientCurrency(client), fx) ?? usd;
 }
 
 const SERVICE_NAMES: Record<string, string> = {
@@ -156,7 +184,7 @@ const SERVICE_NAMES: Record<string, string> = {
   INSTAGRAM: "Instagram",
 };
 
-export function attentionFor(client: ClientWithData, defaultCapCents: number): AttentionItem[] {
+export function attentionFor(client: ClientWithData, defaultCapCents: number, fx: Fx | null): AttentionItem[] {
   const items: AttentionItem[] = [];
   for (const c of client.connections) {
     if (c.status === "ERROR") {
@@ -176,8 +204,8 @@ export function attentionFor(client: ClientWithData, defaultCapCents: number): A
     if (!i.expiresOn) continue;
     expiring(Math.ceil((i.expiresOn.getTime() - Date.now()) / DAY_MS), i.label);
   }
-  const cap = capFor(client, defaultCapCents);
-  const spend = monthSpend(client);
+  const cap = capFor(client, defaultCapCents, fx);
+  const spend = monthSpend(client, fx);
   if (cap > 0 && spend >= cap) items.push({ level: "red", message: "This month's ad spend has reached the spending cap." });
   else if (cap > 0 && spend >= cap * 0.9) items.push({ level: "amber", message: "This month's ad spend is close to the spending cap." });
   return items;

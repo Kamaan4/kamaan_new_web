@@ -25,7 +25,7 @@ import { Add } from "@mui/icons-material";
 import { useAuth } from "../../context/AuthContext";
 import { clientsApi, csApi, serviceClientsApi, type CsBoardRow } from "../../utils/api";
 import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
-import { CS_SERVICES, csPath, dateTimeLabel, errorMessage } from "./sections";
+import { CS_SERVICES, csPath, dateTimeLabel, errorMessage, moneyLabel } from "./sections";
 
 const HEALTH: Record<CsBoardRow["health"], { label: string; tone: StatusPillTone }> = {
   green: { label: "Healthy", tone: "green" },
@@ -34,7 +34,6 @@ const HEALTH: Record<CsBoardRow["health"], { label: string; tone: StatusPillTone
   setup: { label: "Setting up", tone: "neutral" },
 };
 
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /** Client services › All clients — every managed client with its health, and the Add client button. */
 export default function ClientServicesBoard() {
@@ -91,7 +90,10 @@ export default function ClientServicesBoard() {
 
   const active = (clients || []).filter((c) => c.status !== "ARCHIVED");
   const needing = active.filter((c) => c.attention.length > 0);
-  const totalSpend = active.reduce((sum, c) => sum + c.spendMonth, 0);
+  // Each client is shown in its own currency; the total is everything converted to US dollars.
+  const totalSpendUsd = active.reduce((sum, c) => sum + (c.spendMonthUsd ?? 0), 0);
+  const converted = active.some((c) => c.currency !== "USD");
+  const unconverted = active.filter((c) => c.spendMonthUsd === null && c.spendMonth > 0);
 
   return (
     <Box>
@@ -126,7 +128,7 @@ export default function ClientServicesBoard() {
             {[
               { label: "Clients", value: String(active.length) },
               { label: "Need attention", value: String(needing.length) },
-              { label: "Ad spend this month", value: usd(totalSpend) },
+              { label: "Ad spend this month (USD)", value: moneyLabel(totalSpendUsd, "USD") },
             ].map((k) => (
               <Card key={k.label}>
                 <CardContent>
@@ -136,6 +138,13 @@ export default function ClientServicesBoard() {
               </Card>
             ))}
           </Box>
+
+          {converted && (
+            <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
+              The total converts other currencies to US dollars at today's rate, so it is approximate. Rates by exchangerate-api.com.
+              {unconverted.length > 0 ? ` Not included (no rate available): ${unconverted.map((c) => c.name).join(", ")}.` : ""}
+            </Typography>
+          )}
 
           <TableContainer component={Card}>
             <Table>
@@ -165,7 +174,7 @@ export default function ClientServicesBoard() {
                           </Typography>
                         )}
                       </TableCell>
-                      <TableCell>{usd(c.spendMonth)} <Typography component="span" variant="caption" color="text.secondary">of {usd(c.cap)} cap</Typography></TableCell>
+                      <TableCell>{moneyLabel(c.spendMonth, c.currency)} <Typography component="span" variant="caption" color="text.secondary">of {moneyLabel(c.cap, c.currency)} cap</Typography></TableCell>
                       <TableCell>{c.linkedServices} of {CS_SERVICES.length}</TableCell>
                       <TableCell>{dateTimeLabel(c.lastSyncedAt) || "Not yet"}</TableCell>
                     </TableRow>

@@ -181,7 +181,8 @@ export default function ClientServicesSettings() {
               {canManage && <Button variant="outlined" onClick={saveCap} disabled={busy}>Save cap</Button>}
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1, maxWidth: 640 }}>
-              Applies to every client unless a client has its own cap. Claude refuses a daily budget that would add up to more
+              Applies to every client unless a client has its own cap. For a client whose ad account uses another
+              currency, this amount is converted to that currency at the current rate. Claude refuses a daily budget that would add up to more
               than the cap over a month, and refuses to start or resume campaigns once the month's spend has reached it.
             </Typography>
           </CardContent>
