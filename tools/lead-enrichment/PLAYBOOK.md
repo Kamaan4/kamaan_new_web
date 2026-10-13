@@ -163,9 +163,15 @@ the lead you are writing about.
 - **`score`:** override only with a reason, for example a company email used
   for what was clearly a personal errand.
 
-Write in plain, short sentences. No jargon. Do not record anything about a
-person's race, religion, health, politics or family circumstances, even if it
-appears in their email.
+Write in plain, short sentences. No jargon (no "B2B", "ICP" and the like). Do
+not record anything about a person's race, national origin, religion, health,
+politics, family circumstances or membership of social clubs and societies,
+even if it appears in their email or artwork. Never write the name of a child
+or school student, for example a player named on a team banner; say "a student
+athlete" instead.
+
+A sales pitch sent through the form is not a business lead: set `kind` to
+`UNKNOWN` and `score` to 0 so it stays out of the "All businesses" list.
 
 ### Step 5: check before handing over
 
