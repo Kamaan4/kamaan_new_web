@@ -110,11 +110,17 @@
 .sc-follow.is-due, .sc-follow.is-upcoming { font-weight: 600; }
 .sc-follow.is-none { color: var(--sc-dim); }
 
-/* Dossier */
-.sc-dossier { flex: 1 1 400px; max-width: 480px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-.sc-dossier-head { display: flex; align-items: flex-start; gap: 14px; }
+/* Profile window */
+.sc-modal-backdrop { position: fixed; inset: 0; z-index: 1300; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.sc-modal { width: min(1180px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; background: #1b1b1b; border: 1px solid var(--sc-line-strong); border-radius: 18px; overflow: hidden; }
+.sc-modal-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 20px 24px; background: var(--sc-panel); border-bottom: 1px solid var(--sc-line); }
+.sc-modal-head h2 { font-size: 24px; font-weight: 700; overflow-wrap: anywhere; }
+.sc-modal-nav { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.sc-modal-body { padding: 20px 24px 24px; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.sc-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sc-stack p { line-height: 1.5; margin-top: 4px; white-space: pre-wrap; }
+.sc-stack ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
 .sc-logo { flex: none; width: 72px; height: 72px; border-radius: 12px; border: 1px dashed #5a5a5a; background: var(--sc-inset); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; }
-.sc-dossier h2 { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
 .sc-fit-big { text-align: right; }
 .sc-fit-big .sc-num { font-size: 40px; }
 .sc-section { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--sc-line); padding-top: 14px; }
@@ -183,7 +189,12 @@
 .sc-table tbody tr { border-top: 1px solid var(--sc-line); }
 .sc-table th:first-child { text-align: left; padding-left: 0; }
 
+@media (max-width: 900px) {
+  .sc-modal-body { grid-template-columns: minmax(0, 1fr); }
+  .sc-modal-backdrop { padding: 8px; }
+  .sc-modal { max-height: calc(100vh - 16px); }
+}
 @media (max-width: 700px) {
-  .sc-rail, .sc-dossier, .sc-next { max-width: none; }
+  .sc-rail, .sc-next { max-width: none; }
   .sc-row-side { width: auto; align-items: flex-start; text-align: left; }
 }

@@ -26,12 +26,15 @@ type Props = {
   search: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Whether the selected lead's profile window is showing. */
+  profileOpen: boolean;
+  onProfileOpen: (open: boolean) => void;
   onStartCalling: () => void;
   onDeleteSource: (sourceId: string) => void;
   onRenameSource: (sourceId: string) => void;
 };
 
-export default function QueueView({ cockpit, search, selectedId, onSelect, onStartCalling, onDeleteSource, onRenameSource }: Props) {
+export default function QueueView({ cockpit, search, selectedId, onSelect, profileOpen, onProfileOpen, onStartCalling, onDeleteSource, onRenameSource }: Props) {
   const { prospects, sources } = cockpit;
   const [sourceId, setSourceId] = useState('');
   const [list, setList] = useState<SmartListId>('hot');
@@ -61,10 +64,15 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, onSta
   const selected: ProspectRow | undefined = visible.find((p) => p.id === selectedId) ?? visible[0];
   const count = (id: SmartListId) => inSource.filter(SMART_LISTS.find((l) => l.id === id)!.test).length;
 
-  // Keyboard: J/K move, C call, N note, 1-7 set the stage. Ignored while typing.
+  // Keyboard: J/K move, Enter opens the profile, Esc closes it, C call, N note,
+  // 1-7 set the stage. Letters and numbers are ignored while typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
+      if (e.key === 'Escape' && profileOpen) {
+        onProfileOpen(false);
+        return;
+      }
       if (!selected || e.metaKey || e.ctrlKey || e.altKey) return;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
       const key = e.key.toLowerCase();
@@ -72,9 +80,12 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, onSta
       if (key === 'j' && visible[i + 1]) onSelect(visible[i + 1].id);
       else if (key === 'k' && visible[i - 1]) onSelect(visible[i - 1].id);
       else if (key === 'c' && selected.phone) window.location.href = `tel:${selected.phone.replace(/[^\d+]/g, '')}`;
+      else if (key === 'enter' && !profileOpen && (!el || el.tagName !== 'BUTTON') && (!el || el.tagName !== 'A')) onProfileOpen(true);
       else if (key === 'n') {
         e.preventDefault();
-        document.getElementById('sc-note')?.focus();
+        if (!profileOpen) onProfileOpen(true);
+        // The note box only exists once the profile window has rendered.
+        window.setTimeout(() => document.getElementById('sc-note')?.focus(), 0);
       } else if (/^[1-7]$/.test(key)) {
         const stage = STAGES[Number(key) - 1];
         if (stage.id !== selected.status) cockpit.patch(selected.id, { status: stage.id });
@@ -82,7 +93,7 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, onSta
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [visible, selected, onSelect, cockpit]);
+  }, [visible, selected, onSelect, cockpit, profileOpen, onProfileOpen]);
 
   const selectedSource = sources.find((s) => s.id === sourceId);
 
@@ -156,6 +167,7 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, onSta
           <div className="sc-keys">
             <div className="sc-label">Keyboard</div>
             <div><b>J / K</b> move through the list</div>
+            <div><b>Enter</b> open profile · <b>Esc</b> close</div>
             <div><b>C</b> call · <b>N</b> note</div>
             <div><b>1 - 7</b> set the stage</div>
           </div>
@@ -169,7 +181,10 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, onSta
           {prospects.length === 0 && <div className="sc-empty">No leads yet. Click "Import source" and pick a prospect list file.</div>}
           {prospects.length > 0 && visible.length === 0 && <div className="sc-empty">Nothing matches these filters.</div>}
           {rows.map((p) => (
-            <button key={p.id} type="button" className={`sc-row${selected?.id === p.id ? ' is-on' : ''}`} aria-pressed={selected?.id === p.id} onClick={() => onSelect(p.id)}>
+            <button key={p.id} type="button" className={`sc-row${selected?.id === p.id ? ' is-on' : ''}`} aria-haspopup="dialog" onClick={() => {
+              onSelect(p.id);
+              onProfileOpen(true);
+            }}>
               <span className="sc-fit">
                 <span className="sc-num" style={{ color: fitColor(p.score) }}>{p.score}</span>
                 <span className="sc-bar" aria-hidden="true"><span style={{ width: `${p.score}%`, background: fitColor(p.score) }} /></span>
@@ -201,8 +216,21 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, onSta
           )}
         </main>
 
-        {selected && <Dossier p={selected} cockpit={cockpit} />}
       </div>
+
+      {selected && profileOpen && (() => {
+        const i = visible.findIndex((p) => p.id === selected.id);
+        return (
+          <Dossier
+            p={selected}
+            cockpit={cockpit}
+            onClose={() => onProfileOpen(false)}
+            onPrev={visible[i - 1] ? () => onSelect(visible[i - 1].id) : undefined}
+            onNext={visible[i + 1] ? () => onSelect(visible[i + 1].id) : undefined}
+            position={`${i + 1} of ${visible.length}`}
+          />
+        );
+      })()}
     </>
   );
 }

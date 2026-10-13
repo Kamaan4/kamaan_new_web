@@ -31,6 +31,7 @@ export default function SalesCockpit() {
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -148,6 +149,7 @@ export default function SalesCockpit() {
   const openInQueue = (id: string) => {
     const p = prospects.find((x) => x.id === id);
     setSelectedId(id);
+    setProfileOpen(true);
     // Searching by name guarantees the lead is in the visible list whatever filters are on.
     setSearch(p ? displayName(p) : '');
     setView('queue');
@@ -213,6 +215,8 @@ export default function SalesCockpit() {
           search={search}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          profileOpen={profileOpen}
+          onProfileOpen={setProfileOpen}
           onStartCalling={() => setView('call')}
           onRenameSource={renameSource}
           onDeleteSource={deleteSource}
