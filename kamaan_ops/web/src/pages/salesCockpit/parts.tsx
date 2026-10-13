@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   prospectsApi,
   type LeadSourceRow,
@@ -249,16 +249,33 @@ function Block({ label, accent, children }: { label: string; accent?: boolean; c
   );
 }
 
-/** The full profile panel for one prospect. */
-export function Dossier({ p, cockpit }: { p: ProspectRow; cockpit: Cockpit }) {
+type ProfileProps = {
+  p: ProspectRow;
+  cockpit: Cockpit;
+  onClose: () => void;
+  /** Step to the previous / next lead in the list; undefined at either end. */
+  onPrev?: () => void;
+  onNext?: () => void;
+  position?: string;
+};
+
+/**
+ * The full profile for one prospect, shown as a window over the list. Two
+ * columns: what you need to read on the left, what you do on the right.
+ */
+export function Dossier({ p, cockpit, onClose, onPrev, onNext, position }: ProfileProps) {
   const [note, setNote] = useState('');
   const [pinned, setPinned] = useState(p.myNotes ?? '');
+  const closeBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     setNote('');
     setPinned(p.myNotes ?? '');
     // Reset the boxes only when a different prospect is opened, not on every save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.id]);
+  useEffect(() => {
+    closeBtn.current?.focus();
+  }, []);
 
   const dup = cockpit.alsoIn.get(p.id);
   const original = typeof p.details?.originalMessage === 'string' ? p.details.originalMessage : '';
@@ -270,100 +287,131 @@ export function Dossier({ p, cockpit }: { p: ProspectRow; cockpit: Cockpit }) {
   };
 
   return (
-    <aside className="sc-panel sc-dossier" aria-label="Lead profile">
-      <div className="sc-dossier-head">
-        <div className="sc-logo" aria-hidden="true">{initials(p)}</div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2>{displayName(p)}</h2>
-          <div className="sc-muted">
-            {[p.businessName ? p.name : '', p.businessType, p.location].filter(Boolean).join(' · ') || 'No business details yet'}
-          </div>
-          <div className="sc-chips" style={{ marginTop: 8 }}>
-            <SourceTags p={p} cockpit={cockpit} />
-          </div>
-        </div>
-        <FitBig score={p.score} />
-      </div>
-
-      {dup && (
-        <div className="sc-box" style={{ borderColor: 'var(--sc-orange)', fontSize: 13 }}>
-          Also found in {dup.map((id) => cockpit.sourceInfo(id).name).join(', ')}. Same person, so only call once.
-        </div>
-      )}
-
-      <div className="sc-grid2">
-        {p.phone ? (
-          <a className="sc-btn is-primary" href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>
-            <PhoneIcon /> {p.phone}
-          </a>
-        ) : (
-          <span className="sc-btn" aria-disabled="true">No phone number</span>
-        )}
-        <div className="sc-kv">
-          <span className="sc-label" style={{ fontSize: 10 }}>Best time to call</span>
-          <span style={{ fontWeight: 600 }}>{p.bestTime || 'Not known yet'}</span>
-        </div>
-      </div>
-      {p.email && <div className="sc-muted" style={{ overflowWrap: 'anywhere' }}>{p.email}{p.website ? ` · ${p.website}` : ''}</div>}
-      <Templates p={p} cockpit={cockpit} />
-
-      <div className="sc-section">
-        {!!p.why?.length && (
-          <Block label="Why this score" accent>
-            <ul>{p.why.map((w) => <li key={w}>{w}</li>)}</ul>
-          </Block>
-        )}
-        <Block label="Online presence">
-          <div style={{ marginTop: 6 }}><PresenceGrid p={p} /></div>
-        </Block>
-        {!!p.needs?.length && (
-          <Block label="What to offer">
-            <div className="sc-chips" style={{ marginTop: 6 }}>
-              {p.needs.map((n) => <span key={n} className="sc-tag is-white">{n}</span>)}
+    <div className="sc-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sc-modal" role="dialog" aria-modal="true" aria-label={`Profile: ${displayName(p)}`}>
+        <div className="sc-modal-head">
+          <div className="sc-logo" aria-hidden="true">{initials(p)}</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2>{displayName(p)}</h2>
+            <div className="sc-muted">
+              {[p.businessName ? p.name : '', p.businessType, p.location].filter(Boolean).join(' · ') || 'No business details yet'}
             </div>
-          </Block>
-        )}
-        {p.ownerNote && <Block label="Who they are"><p>{p.ownerNote}</p></Block>}
-        {p.summary && <Block label="What happened"><p>{p.summary}</p></Block>}
-        {p.opener && (
-          <div className="sc-box">
-            <div className="sc-label is-accent">Suggested opener</div>
-            <p style={{ marginTop: 4, lineHeight: 1.5 }}>{p.opener}</p>
+            <div className="sc-chips" style={{ marginTop: 8 }}>
+              <SourceTags p={p} cockpit={cockpit} />
+            </div>
           </div>
-        )}
-        {p.watchOut && <Block label="Watch out"><p style={{ color: 'var(--sc-soft)' }}>{p.watchOut}</p></Block>}
-        {original && <Block label="Their first message"><p className="sc-muted">{original}</p></Block>}
-      </div>
-
-      <div className="sc-section" style={{ gap: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-          <span className="sc-label">Next follow-up</span>
-          <FollowLine p={p} />
+          <FitBig score={p.score} />
+          <div className="sc-modal-nav">
+            <div className="sc-chips">
+              <button type="button" className="sc-btn is-small" disabled={!onPrev} onClick={onPrev}>Previous</button>
+              <button type="button" className="sc-btn is-small" disabled={!onNext} onClick={onNext}>Next</button>
+              <button ref={closeBtn} type="button" className="sc-btn is-small is-white" onClick={onClose}>Close</button>
+            </div>
+            {position && <span className="sc-label">{position}</span>}
+          </div>
         </div>
-        <FollowUpPicker p={p} cockpit={cockpit} />
-        <div className="sc-label" style={{ marginTop: 6 }}>History</div>
-        <History p={p} cockpit={cockpit} />
-      </div>
 
-      <div className="sc-section" style={{ gap: 8 }}>
-        <div className="sc-label">Move to</div>
-        <StageButtons p={p} cockpit={cockpit} />
-        <label className="sc-label" htmlFor="sc-note" style={{ marginTop: 6 }}>Add a note</label>
-        <textarea id="sc-note" rows={2} placeholder="What happened? Saved to this lead's history." value={note} onChange={(e) => setNote(e.target.value)} />
-        <div><button type="button" className="sc-btn is-small" disabled={!note.trim()} onClick={saveNote}>Save note</button></div>
-        <label className="sc-label" htmlFor="sc-pinned" style={{ marginTop: 6 }}>Pinned note</label>
-        <textarea
-          id="sc-pinned"
-          rows={2}
-          placeholder="Something to always remember about this lead. Saved when you click away."
-          value={pinned}
-          onChange={(e) => setPinned(e.target.value)}
-          onBlur={() => pinned !== (p.myNotes ?? '') && cockpit.patch(p.id, { myNotes: pinned })}
-        />
-        <div style={{ marginTop: 6 }}>
-          <button type="button" className="sc-btn is-small is-stop" onClick={() => cockpit.remove(p)}>Remove lead</button>
+        <div className="sc-modal-body">
+          <div className="sc-stack">
+            {dup && (
+              <div className="sc-box" style={{ borderColor: 'var(--sc-orange)', fontSize: 13 }}>
+                Also found in {dup.map((id) => cockpit.sourceInfo(id).name).join(', ')}. Same person, so only call once.
+              </div>
+            )}
+            {p.opener && (
+              <div className="sc-box">
+                <div className="sc-label is-accent">Suggested opener</div>
+                <p style={{ marginTop: 4, lineHeight: 1.5, fontSize: 16 }}>{p.opener}</p>
+              </div>
+            )}
+            {p.ownerNote && <Block label="Who they are"><p>{p.ownerNote}</p></Block>}
+            {p.summary && <Block label="What happened"><p>{p.summary}</p></Block>}
+            {p.watchOut && <Block label="Watch out"><p style={{ color: 'var(--sc-soft)' }}>{p.watchOut}</p></Block>}
+            {!!p.why?.length && (
+              <Block label="Why this score" accent>
+                <ul>{p.why.map((w) => <li key={w}>{w}</li>)}</ul>
+              </Block>
+            )}
+            {original && <Block label="Their first message"><p className="sc-muted">{original}</p></Block>}
+          </div>
+
+          <div className="sc-stack">
+            <div className="sc-grid2">
+              {p.phone ? (
+                <a className="sc-btn is-primary" href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>
+                  <PhoneIcon /> {p.phone}
+                </a>
+              ) : (
+                <span className="sc-btn" aria-disabled="true">No phone number</span>
+              )}
+              <div className="sc-kv">
+                <span className="sc-label" style={{ fontSize: 10 }}>Best time to call</span>
+                <span style={{ fontWeight: 600 }}>{p.bestTime || 'Not known yet'}</span>
+              </div>
+            </div>
+            {p.email && <div className="sc-muted" style={{ overflowWrap: 'anywhere' }}>{p.email}{p.website ? ` · ${p.website}` : ''}</div>}
+
+            {!!p.needs?.length && (
+              <Block label="What to offer">
+                <div className="sc-chips" style={{ marginTop: 6 }}>
+                  {p.needs.map((n) => <span key={n} className="sc-tag is-white">{n}</span>)}
+                </div>
+              </Block>
+            )}
+            <Block label="Online presence">
+              <div style={{ marginTop: 6 }}><PresenceGrid p={p} /></div>
+            </Block>
+
+            <Block label="Stage">
+              <div style={{ marginTop: 6 }}><StageButtons p={p} cockpit={cockpit} /></div>
+            </Block>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+                <span className="sc-label">Next follow-up</span>
+                <FollowLine p={p} />
+              </div>
+              <FollowUpPicker p={p} cockpit={cockpit} />
+            </div>
+
+            <div>
+              <label className="sc-label" htmlFor="sc-note">Add a note</label>
+              <textarea id="sc-note" rows={2} style={{ marginTop: 6 }} placeholder="What happened? Saved to this lead's history." value={note} onChange={(e) => setNote(e.target.value)} />
+              <button type="button" className="sc-btn is-small" style={{ marginTop: 6 }} disabled={!note.trim()} onClick={saveNote}>Save note</button>
+            </div>
+            <div>
+              <label className="sc-label" htmlFor="sc-pinned">Pinned note</label>
+              <textarea
+                id="sc-pinned"
+                rows={2}
+                style={{ marginTop: 6 }}
+                placeholder="Something to always remember about this lead. Saved when you click away."
+                value={pinned}
+                onChange={(e) => setPinned(e.target.value)}
+                onBlur={() => pinned !== (p.myNotes ?? '') && cockpit.patch(p.id, { myNotes: pinned })}
+              />
+            </div>
+
+            <Block label="History">
+              <div className="sc-stack" style={{ gap: 6, marginTop: 6 }}><History p={p} cockpit={cockpit} /></div>
+            </Block>
+            <Block label="Templates">
+              <div className="sc-stack" style={{ gap: 8, marginTop: 6 }}><Templates p={p} cockpit={cockpit} /></div>
+            </Block>
+            <div>
+              <button
+                type="button"
+                className="sc-btn is-small is-stop"
+                onClick={async () => {
+                  await cockpit.remove(p);
+                  onClose();
+                }}
+              >
+                Remove lead
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-    </aside>
+    </div>
   );
 }
