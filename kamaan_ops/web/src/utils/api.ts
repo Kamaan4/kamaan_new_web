@@ -393,6 +393,103 @@ export const crmContactsApi = {
     apiRequest<void>(`/crm-contacts/${id}`, { method: 'DELETE' }),
 };
 
+export type LeadSourceRow = {
+  id: string;
+  name: string;
+  kind: string;
+  color: string;
+  notes: string | null;
+  prospectCount: number;
+  createdAt: string;
+};
+
+export type ProspectStatus =
+  | 'NEW'
+  | 'CONTACTED'
+  | 'INTERESTED'
+  | 'MEETING'
+  | 'WON'
+  | 'NOT_INTERESTED'
+  | 'DO_NOT_CONTACT';
+
+export type ProspectActivityRow = {
+  id: string;
+  prospectId: string;
+  kind: 'CALL' | 'EMAIL' | 'NOTE' | 'STAGE';
+  outcome: string;
+  text: string;
+  createdAt: string;
+};
+
+export type ProspectRow = {
+  id: string;
+  sourceId: string;
+  name: string;
+  email: string;
+  phone: string;
+  businessName: string;
+  businessType: string;
+  website: string;
+  location: string;
+  kind: 'BUSINESS' | 'PERSONAL' | 'UNKNOWN';
+  status: ProspectStatus;
+  score: number;
+  interest: string;
+  summary: string | null;
+  ownerNote: string | null;
+  myNotes: string | null;
+  firstSeen: string;
+  lastSeen: string;
+  opener: string | null;
+  watchOut: string | null;
+  bestTime: string;
+  why: string[] | null;
+  needs: string[] | null;
+  presence: Partial<Record<'web' | 'google' | 'ads' | 'insta', boolean>> | null;
+  followUpAt: string;
+  details: Record<string, unknown> | null;
+  contactId: string | null;
+};
+
+export type ProspectImportResult = {
+  sourceId: string;
+  sourceName: string;
+  created: number;
+  updated: number;
+  skipped: number;
+};
+
+export const prospectsApi = {
+  sources: () => apiRequest<LeadSourceRow[]>('/lead-sources'),
+  updateSource: (id: string, data: Record<string, unknown>) =>
+    apiRequest<LeadSourceRow>(`/lead-sources/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteSource: (id: string) => apiRequest<void>(`/lead-sources/${id}`, { method: 'DELETE' }),
+  list: () => apiRequest<ProspectRow[]>('/prospects'),
+  importFile: (data: unknown) =>
+    apiRequest<ProspectImportResult>('/prospects/import', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, unknown>) =>
+    apiRequest<ProspectRow>(`/prospects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) => apiRequest<void>(`/prospects/${id}`, { method: 'DELETE' }),
+  log: (id: string, data: Record<string, unknown>) =>
+    apiRequest<{ activity: ProspectActivityRow; prospect: ProspectRow }>(`/prospects/${id}/log`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  activities: (id: string) => apiRequest<ProspectActivityRow[]>(`/prospects/${id}/activities`),
+  recentActivities: (days = 35) => apiRequest<ProspectActivityRow[]>(`/prospect-activities?days=${days}`),
+  addToContacts: (id: string) =>
+    apiRequest<ProspectRow>(`/prospects/${id}/add-to-contacts`, { method: 'POST' }),
+};
+
 export type DealRow = {
   id: string;
   clientName: string;
