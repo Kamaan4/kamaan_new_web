@@ -8,7 +8,7 @@ import { allowedApiBase } from "./google-ads";
 import { getSharedBrowser } from "./pdfChromium";
 import { computeClientFinancialSnapshot } from "./client-financials";
 import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, oauthClientConfig } from "./cs-google";
-import { metaRequest, money, type SectionSummary } from "./cs-sources";
+import { metaRequest, money, type ChartMeasure, type SectionChart, type SectionSummary } from "./cs-sources";
 import { uploadToNamedFolder } from "./cs-drive";
 import { convert, getFx, type Fx } from "./cs-fx";
 import {
@@ -203,15 +203,51 @@ router.get("/service-clients/:id/summary", ...view, async (req: Request, res: Re
     if (!client) return res.status(404).json({ message: "Client not found" });
     const [settings, fx] = await Promise.all([getSettings(client.companyId), getFx(client.companyId)]);
     const row = boardRow(client, settings.defaultAdSpendCapCents, fx);
-    const highlights = client.connections
+    const synced = client.connections
       .filter((c) => c.cacheJson)
-      .flatMap((c) => ((c.cacheJson as unknown as SectionSummary).kpis ?? []).slice(0, 2).map((k) => ({ ...k, service: c.service })));
-    res.json({ ...row, highlights, capIsDefault: client.adSpendCapCents === null, adChangesEnabled: settings.adChangesEnabled });
+      .map((c) => ({ service: c.service, summary: c.cacheJson as unknown as SectionSummary }));
+    const highlights = synced.flatMap((s) => (s.summary.kpis ?? []).slice(0, 2).map((k) => ({ ...k, service: s.service })));
+    // The first daily chart of each account, for the Overview's trend row.
+    const trends = synced.flatMap((s) => (s.summary.charts ?? []).filter((c) => c.kind === "line").slice(0, 1).map((c) => ({ ...c, service: s.service })));
+    res.json({ ...row, highlights, trends, capIsDefault: client.adSpendCapCents === null, adChangesEnabled: settings.adChangesEnabled });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load summary" });
   }
 });
+
+/**
+ * Sources that only report a current figure (followers, response time) get their
+ * trend from the nightly snapshots instead.
+ */
+const HISTORY: Record<string, { key: string; title: string; measure: ChartMeasure }[]> = {
+  META_PAGE: [{ key: "followers", title: "Followers over time", measure: "reach" }],
+  INSTAGRAM: [{ key: "followers", title: "Followers over time", measure: "reach" }],
+  WEBSITE: [
+    { key: "responseMs", title: "Response time (milliseconds)", measure: "traffic" },
+    { key: "speedScore", title: "Mobile speed score", measure: "results" },
+  ],
+};
+
+async function withHistory(serviceClientId: string, service: string, summary: unknown): Promise<unknown> {
+  const defs = HISTORY[service];
+  if (!defs || !summary) return summary;
+  const rows = await prisma.serviceClientMetric.findMany({
+    where: { serviceClientId, service, day: { gte: new Date(Date.now() - 90 * 86400000) } },
+    orderBy: { day: "asc" },
+  });
+  const charts: SectionChart[] = [];
+  for (const def of defs) {
+    const points = rows
+      .map((r) => ({ day: r.day.toISOString().slice(0, 10), value: (r.data as Record<string, unknown>)[def.key] }))
+      .filter((p): p is { day: string; value: number } => typeof p.value === "number");
+    // A trend needs at least two days of history.
+    if (points.length < 2) continue;
+    charts.push({ title: def.title, kind: "line", format: "int", measure: def.measure, labels: points.map((p) => p.day), values: points.map((p) => p.value) });
+  }
+  const base = summary as SectionSummary;
+  return charts.length ? { ...base, charts: [...(base.charts ?? []), ...charts] } : summary;
+}
 
 router.get("/service-clients/:id/sections/:section", ...view, async (req: Request, res: Response) => {
   try {
@@ -224,16 +260,35 @@ router.get("/service-clients/:id/sections/:section", ...view, async (req: Reques
         linked: Boolean(client.website),
         emptyMessage: "Add the client's website address to check its health.",
         items: client.website
-          ? [{ id: "website", label: client.website, status: client.healthJson ? "CONNECTED" : "LINKED", lastError: null, lastSyncedAt: client.healthCheckedAt, summary: client.healthJson }]
+          ? [
+              {
+                id: "website",
+                label: client.website,
+                status: client.healthJson ? "CONNECTED" : "LINKED",
+                lastError: null,
+                lastSyncedAt: client.healthCheckedAt,
+                summary: await withHistory(client.id, "WEBSITE", client.healthJson),
+              },
+            ]
           : [],
       });
     }
 
     const services = SECTION_SERVICES[section];
     if (!services) return res.status(404).json({ message: "Unknown section" });
-    const items = client.connections
-      .filter((c) => services.includes(c.service))
-      .map((c) => ({ id: c.id, label: c.label || c.externalId, service: c.service, status: c.status, lastError: c.lastError, lastSyncedAt: c.lastSyncedAt, summary: c.cacheJson }));
+    const items = await Promise.all(
+      client.connections
+        .filter((c) => services.includes(c.service))
+        .map(async (c) => ({
+          id: c.id,
+          label: c.label || c.externalId,
+          service: c.service,
+          status: c.status,
+          lastError: c.lastError,
+          lastSyncedAt: c.lastSyncedAt,
+          summary: await withHistory(client.id, c.service, c.cacheJson),
+        }))
+    );
     res.json({ linked: items.length > 0, emptyMessage: "No account is linked for this yet. Add one under Connections.", items });
   } catch (err) {
     console.error(err);

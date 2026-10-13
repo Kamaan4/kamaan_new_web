@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Card,
-  CardContent,
   CircularProgress,
   Stack,
   Table,
@@ -18,38 +17,45 @@ import {
 } from "@mui/material";
 import { Refresh } from "@mui/icons-material";
 import { csApi, type CsSectionData, type CsSummary } from "../../utils/api";
+import { ChartCard, ChartGrid, MeasureKey, StatTile, TileGrid } from "./CsCharts";
 import { csPath, dateTimeLabel, errorMessage, type SectionProps } from "./sections";
 
-/** KPI cards and tables for one data source. Shared by every live-data section and the report. */
+/** One data source: headline tiles, trend charts, breakdowns, then the detail tables. */
 export function SummaryView({ summary }: { summary: CsSummary }) {
+  const charts = summary.charts ?? [];
+  const lines = charts.filter((c) => c.kind === "line");
+  const bars = charts.filter((c) => c.kind === "bars" && c.values.length > 0);
   return (
-    <Stack spacing={2}>
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 2 }}>
-        {summary.kpis.map((k) => (
-          <Card key={k.label}>
-            <CardContent>
-              <Typography variant="overline" color="text.secondary">{k.label}</Typography>
-              <Typography variant="h5" fontWeight={700} sx={{ mt: 0.5, wordBreak: "break-word" }}>{k.value}</Typography>
-              {k.hint && <Typography variant="caption" color="text.secondary">{k.hint}</Typography>}
-            </CardContent>
-          </Card>
-        ))}
-      </Box>
+    <Stack spacing={2.5}>
+      <TileGrid>
+        {summary.kpis.map((k) => <StatTile key={k.label} kpi={k} />)}
+      </TileGrid>
+
+      {charts.length > 0 && <MeasureKey charts={charts} />}
+      {lines.length > 0 && <ChartGrid>{lines.map((c) => <ChartCard key={c.title} chart={c} />)}</ChartGrid>}
+      {bars.length > 0 && <ChartGrid>{bars.map((c) => <ChartCard key={c.title} chart={c} />)}</ChartGrid>}
+
       {summary.tables.map((t) => (
         <TableContainer key={t.title} component={Card}>
-          <Typography variant="h6" fontWeight={700} sx={{ px: 2, pt: 2 }}>{t.title}</Typography>
+          <Typography fontWeight={700} sx={{ px: 2, pt: 2 }}>{t.title}</Typography>
           <Table size="small">
             <TableHead>
-              <TableRow>{t.columns.map((c) => <TableCell key={c}>{c}</TableCell>)}</TableRow>
+              <TableRow>{t.columns.map((c, j) => <TableCell key={c} align={j === 0 ? "left" : "right"}>{c}</TableCell>)}</TableRow>
             </TableHead>
             <TableBody>
               {t.rows.length === 0 && (
                 <TableRow><TableCell colSpan={t.columns.length}><Typography color="text.secondary">Nothing to show for this period.</Typography></TableCell></TableRow>
               )}
               {t.rows.map((row, i) => (
-                <TableRow key={i}>
+                <TableRow key={i} hover>
                   {row.map((cell, j) => (
-                    <TableCell key={j} sx={j === 0 ? { fontWeight: 600, maxWidth: 360, wordBreak: "break-word" } : undefined}>{cell}</TableCell>
+                    <TableCell
+                      key={j}
+                      align={j === 0 ? "left" : "right"}
+                      sx={j === 0 ? { fontWeight: 600, maxWidth: 360, wordBreak: "break-word" } : { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}
+                    >
+                      {cell}
+                    </TableCell>
                   ))}
                 </TableRow>
               ))}
@@ -94,7 +100,8 @@ export default function CsDataSection({ client, section, about }: SectionProps &
   if (!data && !error) return <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress /></Box>;
 
   return (
-    <Stack spacing={3}>
+    // While fresh numbers load, the page keeps its last render, dimmed.
+    <Stack spacing={3} sx={{ opacity: refreshing ? 0.6 : 1, transition: "opacity 0.2s" }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5}>
         <Typography color="text.secondary" sx={{ maxWidth: 640 }}>
           {about} View only — changes are made through Claude.

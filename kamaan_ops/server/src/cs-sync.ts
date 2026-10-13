@@ -86,7 +86,8 @@ export async function syncClient(serviceClientId: string): Promise<void> {
       const summary = await fetchFor(client.companyId, conn.service, conn.externalId);
       await prisma.serviceClientConnection.update({
         where: { id: conn.id },
-        data: { status: "CONNECTED", lastError: null, lastSyncedAt: new Date(), cacheJson: summary },
+        // Round-trip through JSON so optional fields left undefined are dropped before storing.
+        data: { status: "CONNECTED", lastError: null, lastSyncedAt: new Date(), cacheJson: JSON.parse(JSON.stringify(summary)) },
       });
       await saveSnapshot(client.id, conn.service, summary.numbers);
     } catch (err: any) {

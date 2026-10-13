@@ -1181,8 +1181,29 @@ export const serviceClientsApi = {
 };
 
 /** One data source's numbers, in the shape every Client services section shares. */
+export type CsKpi = {
+  label: string;
+  value: string;
+  hint?: string;
+  /** Change against the previous period, as a fraction (0.12 = +12%). */
+  delta?: number;
+  /** False when a rise is bad news (cost per lead, average position); null when it is neither (spend). */
+  upIsGood?: boolean | null;
+};
+export type CsChart = {
+  title: string;
+  /** "line" = one value per day (labels are YYYY-MM-DD); "bars" = ranked categories. */
+  kind: 'line' | 'bars';
+  format: 'int' | 'money' | 'fixed1';
+  currency?: string;
+  /** What is measured; it picks the chart's colour. */
+  measure: 'money' | 'results' | 'traffic' | 'reach';
+  labels: string[];
+  values: number[];
+};
 export type CsSummary = {
-  kpis: { label: string; value: string; hint?: string }[];
+  kpis: CsKpi[];
+  charts?: CsChart[];
   tables: { title: string; columns: string[]; rows: string[][] }[];
   numbers: Record<string, number>;
   currency?: string;
@@ -1206,7 +1227,9 @@ export type CsBoardRow = {
   lastSyncedAt: string | null;
 };
 export type CsClientSummary = CsBoardRow & {
-  highlights: { label: string; value: string; hint?: string; service: string }[];
+  highlights: (CsKpi & { service: string })[];
+  /** The first daily chart of each linked account. */
+  trends: (CsChart & { service: string })[];
   capIsDefault: boolean;
   adChangesEnabled: boolean;
 };
