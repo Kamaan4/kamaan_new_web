@@ -262,7 +262,8 @@ export async function fetchGoogleAds(creds: GoogleAdsCredentials, rawCustomerId:
       {
         label: "Cost per conversion",
         value: now.conversions > 0 ? money(perConversion(now), currency) : "—",
-        delta: change(perConversion(now), perConversion(prev)),
+        // Only comparable when both periods had conversions.
+        delta: now.conversions > 0 ? change(perConversion(now), perConversion(prev)) : undefined,
         upIsGood: false,
       },
       { label: "Cost per click", value: now.clicks > 0 ? money(now.spend / now.clicks, currency) : "—" },
@@ -383,7 +384,8 @@ export async function fetchMetaAds(token: string, rawAccountId: string): Promise
       {
         label: "Cost per lead",
         value: leads > 0 ? money(spend / leads, currency) : "—",
-        delta: change(perLead(spend, leads), perLead(num(p?.spend), metaLeads(p))),
+        // Only comparable when both periods had leads.
+        delta: leads > 0 ? change(perLead(spend, leads), perLead(num(p?.spend), metaLeads(p))) : undefined,
         upIsGood: false,
       },
       { label: "Cost per click", value: clicks > 0 ? money(spend / clicks, currency) : "—" },
