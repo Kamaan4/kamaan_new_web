@@ -29,6 +29,7 @@ import Departments from "./pages/Departments";
 import CrmOverview from "./pages/CrmOverview";
 import CrmContacts from "./pages/CrmContacts";
 import CrmPipeline from "./pages/CrmPipeline";
+import SalesCockpit from "./pages/salesCockpit/SalesCockpit";
 import EmsOverview from "./pages/EmsOverview";
 import EmsShifts from "./pages/EmsShifts";
 import EmsCalendar from "./pages/EmsCalendar";
@@ -125,6 +126,7 @@ function App() {
               <Route path="team/roles" element={<RolesPermissions />} />
               <Route path="crm/contacts" element={<CrmContacts />} />
               <Route path="crm/pipeline" element={<CrmPipeline />} />
+              <Route path="crm/prospects" element={<SalesCockpit />} />
               <Route path="crm/clients" element={<Clients />} />
               <Route path="crm" element={<CrmOverview />} />
               <Route path="ems" element={<EmsOverview />} />

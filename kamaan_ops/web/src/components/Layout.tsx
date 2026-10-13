@@ -154,6 +154,7 @@ export default function Layout() {
         { key: "clients", text: "Clients", path: "/app/clients", icon: <People fontSize="small" />, perm: "clients.view" },
         { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
         { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
+        { key: "prospects", text: "Sales cockpit", path: "/app/crm/prospects", icon: <PersonSearch fontSize="small" />, perm: "crm.manage" },
       ] },
       { key: "billing", label: "Billing", icon: <Receipt />, items: [
         { key: "bill-overview", text: "Overview", path: "/app/dashboard", icon: <DashboardIcon fontSize="small" />, perm: "invoices.view" },

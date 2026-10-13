@@ -63,6 +63,8 @@ model Company {
   taskAssignees      TaskAssignee[]
   serviceClients     ServiceClient[]
   clientServicesSettings ClientServicesSettings?
+  leadSources        LeadSource[]
+  prospects          Prospect[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1457,4 +1459,117 @@ model ServiceClientMetric {
 
   @@unique([serviceClientId, service, day])
   @@index([serviceClientId, day])
+}
+
+/// CRM › Prospects — one batch of imported prospects and where it came from
+/// (e.g. "Next Level Sign & Print", contact-form emails). Shown as a tag.
+model LeadSource {
+  id        String  @id @default(cuid())
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+
+  name  String
+  /// What kind of data this was, e.g. "Website contact form emails".
+  kind  String  @default("")
+  /// Tag colour (hex). Empty = picked from the name.
+  color String  @default("")
+  notes String?
+
+  prospects Prospect[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, name])
+}
+
+/// A person or business found in an imported source. Kept apart from `Contact`
+/// so bulk imports never clutter the address book; "Add to contacts" copies
+/// one across and sets `contactId`.
+model Prospect {
+  id        String     @id @default(cuid())
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
+  source    LeadSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  sourceId  String
+
+  /// Stable id inside the source (normally the lowercased email) so a
+  /// re-import updates the same row instead of duplicating it.
+  externalKey String
+
+  name         String
+  email        String @default("")
+  phone        String @default("")
+  businessName String @default("")
+  businessType String @default("")
+  website      String @default("")
+  location     String @default("")
+
+  /// BUSINESS | PERSONAL | UNKNOWN
+  kind   String @default("UNKNOWN")
+  /// NEW | CONTACTED | INTERESTED | MEETING | WON | NOT_INTERESTED | DO_NOT_CONTACT
+  status String @default("NEW")
+  /// 0–100 fit score set at import.
+  score  Int    @default(0)
+
+  /// What they asked the source business for.
+  interest  String  @default("")
+  /// Imported notes summary of the conversation.
+  summary   String?
+  /// Imported note on who the owner is and what the business does.
+  ownerNote String?
+  /// The user's own notes; never overwritten by a re-import.
+  myNotes   String?
+
+  /// YYYY-MM-DD
+  firstSeen String @default("")
+  lastSeen  String @default("")
+
+  /// Imported coaching for the call.
+  opener   String?
+  watchOut String?
+  bestTime String  @default("")
+  /// string[] — the reasons behind the fit score.
+  why      Json?
+  /// string[] — services to offer (Website, Local search, Social, Ads, Branding).
+  needs    Json?
+  /// { web, google, ads, insta } — true / false, or missing when not checked yet.
+  presence Json?
+
+  /// Next follow-up day (YYYY-MM-DD); empty = none set. User-owned.
+  followUpAt String @default("")
+
+  /// Extra imported facts (original message, quote, reply counts…).
+  details Json?
+
+  /// Set once copied into CRM contacts.
+  contactId String?
+
+  activities ProspectActivity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sourceId, externalKey])
+  @@index([companyId, sourceId])
+  @@index([companyId, status])
+}
+
+/// One thing that happened with a prospect: a call, an email, a note or a stage change.
+model ProspectActivity {
+  id         String   @id @default(cuid())
+  companyId  String
+  prospect   Prospect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  prospectId String
+
+  /// CALL | EMAIL | NOTE | STAGE
+  kind    String
+  /// For calls: NO_ANSWER | CALL_BACK | INTERESTED | MEETING | NOT_INTERESTED | DO_NOT_CONTACT
+  outcome String @default("")
+  text    String @default("")
+
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([prospectId, createdAt])
 }
