@@ -20,6 +20,7 @@ import { registerClientTools } from "./tools/clients.js";
 import { registerBillingTools } from "./tools/billing.js";
 import { registerMarketingTools } from "./tools/marketing.js";
 import { registerClientServicesTools } from "./tools/clientServices.js";
+import { registerSalesTools } from "./tools/sales.js";
 
 function buildServer(): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
@@ -30,6 +31,7 @@ function buildServer(): McpServer {
   registerBillingTools(server);
   registerMarketingTools(server);
   registerClientServicesTools(server);
+  registerSalesTools(server);
   return server;
 }
 

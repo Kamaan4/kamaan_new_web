@@ -111,7 +111,8 @@ export default function SalesCockpit() {
         throw new Error('That file could not be read. Pick a prospect list file (ending in .json).');
       }
       const r = await prospectsApi.importFile(data);
-      setNotice(`Imported "${r.sourceName}": ${r.created} new, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped` : ''}.`);
+      setNotice(`Imported "${r.sourceName}": ${r.created} new, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped` : ''}.` +
+          (r.inOtherSources ? ` ${r.inOtherSources} of them are already in another source and are flagged as duplicates.` : ''));
       await load();
     } catch (err) {
       fail(err, 'Import failed');

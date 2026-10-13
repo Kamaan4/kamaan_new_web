@@ -19,6 +19,7 @@ This is the **Claude control layer** described in [`../docs/SITEMAP.md`](../docs
 | **Monitoring** | Employee-Agent devices, activity (focus time/keystrokes), screenshot metadata |
 | **Messaging** | read/post group chat, read/send DMs, notifications, task-assigned alerts |
 | **CRM** | list/create/update/delete contacts |
+| **Sales cockpit** | overview, search leads, full lead profile, cross-check emails/phones already known, update stage and follow-up, log calls and notes, import a lead file from disk, export all leads to a file |
 | **Clients** | list/search, detail, overview, create, set status, delete |
 | **Billing** | finance dashboard, invoices (list/get/create draft/finalize/mark-paid), quotes, products |
 
