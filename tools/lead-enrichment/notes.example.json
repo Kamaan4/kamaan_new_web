@@ -1,0 +1,19 @@
+{
+  "owner@examplebakery.com": {
+    "businessName": "Example Bakery",
+    "businessType": "Bakery and catering",
+    "website": "examplebakery.com",
+    "kind": "BUSINESS",
+    "ownerNote": "Signs as Owner of Example Bakery. Sells at weekend markets and takes catering orders; the banner artwork lists a website and an Instagram handle.",
+    "summary": "Ordered a market-stall banner in March and paid the same day. Came back in June for menus. Quick, decisive buyer with her own artwork. Possible angle: turning market visitors into catering enquiries online.",
+    "opener": "How have the markets been going? Are catering enquiries reaching you through the website or mostly in person?",
+    "watchOut": "Busy on Fridays and Saturdays. Call early in the week.",
+    "needs": ["Local search", "Social"],
+    "presence": { "web": true, "insta": true }
+  },
+  "someone@gmail.com": {
+    "kind": "PERSONAL",
+    "ownerNote": "A private customer ordering a graduation banner.",
+    "score": 5
+  }
+}
