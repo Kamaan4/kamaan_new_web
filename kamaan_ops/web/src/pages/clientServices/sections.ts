@@ -66,6 +66,15 @@ export function errorMessage(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
+/** An amount in a given currency, e.g. "$1,000.00" or "PKR 276,919.00". */
+export function moneyLabel(amount: number, currency: string): string {
+  try {
+    return amount.toLocaleString("en-US", { style: "currency", currency });
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
 export function dateTimeLabel(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 }

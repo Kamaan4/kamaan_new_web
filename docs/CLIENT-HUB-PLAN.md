@@ -53,8 +53,11 @@ needs the connections below. Expect fixes once real data flows.
 - **Google Drive permission is broad.** To show files dropped straight into Drive, the
   sign-in asks for full Drive access. The dashboard only reads and writes inside each
   client's own folder, but the permission itself covers the whole Drive.
-- **The spending cap assumes USD.** It is compared with ad-account figures as plain numbers,
-  so an account billed in another currency is not converted.
+- **Currencies.** Each client is shown in its own currency (that of its first synced ad
+  account), and a client's own cap is entered in that currency. The company default cap
+  stays in US dollars and is converted for clients in other currencies. The All clients
+  board adds everything up in US dollars at the day's rate (free feed from
+  exchangerate-api.com), so that total is approximate.
 - **How the cap is applied:** a daily budget is refused if 30.4 days of it exceeds the
   client's cap; starting or resuming a campaign is refused once the month's recorded spend
   has reached the cap. It does not add up budgets across campaigns.

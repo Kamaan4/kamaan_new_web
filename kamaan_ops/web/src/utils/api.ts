@@ -1197,8 +1197,12 @@ export type CsBoardRow = {
   linkedServices: number;
   health: 'red' | 'amber' | 'green' | 'setup';
   attention: CsAttention[];
+  /** The client's own currency; `spendMonth` and `cap` are in it. */
+  currency: string;
   spendMonth: number;
   cap: number;
+  /** `spendMonth` in US dollars, for the combined total; null if no rate is known. */
+  spendMonthUsd: number | null;
   lastSyncedAt: string | null;
 };
 export type CsClientSummary = CsBoardRow & {

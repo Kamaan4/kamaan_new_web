@@ -31,7 +31,7 @@ import {
   type ServiceClientRow,
 } from "../../utils/api";
 import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
-import { CS_DATA_SECTIONS, CS_SECTIONS, CS_SERVICES, csPath, csServiceLabel, errorMessage, type SectionProps } from "./sections";
+import { CS_DATA_SECTIONS, CS_SECTIONS, CS_SERVICES, csPath, csServiceLabel, errorMessage, moneyLabel, type SectionProps } from "./sections";
 import CsDataSection from "./CsDataSection";
 import { BrandKit, Files, Vault } from "./CsLibrary";
 import { Activity, Reports } from "./CsRecord";
@@ -43,8 +43,6 @@ const HEALTH: Record<CsClientSummary["health"], { label: string; tone: StatusPil
   red: { label: "Needs action", tone: "red" },
   setup: { label: "Setting up", tone: "neutral" },
 };
-
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /** Health, what needs attention, this month's ad spend against the cap, and headline numbers. */
 function AtAGlance({ client, canManage }: { client: ServiceClientRow; canManage: boolean }) {
@@ -110,9 +108,9 @@ function AtAGlance({ client, canManage }: { client: ServiceClientRow; canManage:
 
         <Box sx={{ mt: 2.5 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="baseline" flexWrap="wrap" gap={1}>
-            <Typography variant="body2" fontWeight={700}>Ad spend this month: {usd(summary.spendMonth)}</Typography>
+            <Typography variant="body2" fontWeight={700}>Ad spend this month: {moneyLabel(summary.spendMonth, summary.currency)}</Typography>
             <Typography variant="caption" color="text.secondary">
-              Claude spending cap {usd(summary.cap)}{summary.capIsDefault ? " (default)" : ""}
+              Claude spending cap {moneyLabel(summary.cap, summary.currency)}{summary.capIsDefault ? " (default)" : ""}
             </Typography>
           </Stack>
           <Box sx={{ height: 8, borderRadius: 4, bgcolor: "action.hover", mt: 1, overflow: "hidden" }}>
@@ -128,7 +126,7 @@ function AtAGlance({ client, canManage }: { client: ServiceClientRow; canManage:
               <TextField
                 size="small"
                 type="number"
-                label="Cap in USD (blank = default)"
+                label={`Cap in ${summary.currency} (blank = default)`}
                 value={capDraft}
                 onChange={(e) => setCapDraft(e.target.value)}
                 sx={{ width: 240 }}

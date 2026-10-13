@@ -1383,6 +1383,9 @@ model ClientServicesSettings {
   metaTokenEnc  String?
   metaLastError String?
 
+  /// Exchange rates from the last fetch: { rates: { PKR: 277.1, … } per 1 USD, fetchedAt }.
+  fxJson Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

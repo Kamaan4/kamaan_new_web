@@ -10,9 +10,11 @@ import { computeClientFinancialSnapshot } from "./client-financials";
 import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, oauthClientConfig } from "./cs-google";
 import { metaRequest, money, type SectionSummary } from "./cs-sources";
 import { uploadToNamedFolder } from "./cs-drive";
+import { convert, getFx, type Fx } from "./cs-fx";
 import {
   attentionFor,
   capFor,
+  clientCurrency,
   googleAdsCredentials,
   healthLevel,
   logActivity,
@@ -147,8 +149,10 @@ router.post("/client-services/google/disconnect", ...manage, async (req: Request
 
 // --- All clients board ---
 
-function boardRow(client: ClientWithData, defaultCapCents: number) {
-  const attention = attentionFor(client, defaultCapCents);
+function boardRow(client: ClientWithData, defaultCapCents: number, fx: Fx | null) {
+  const attention = attentionFor(client, defaultCapCents, fx);
+  const currency = clientCurrency(client);
+  const spendMonth = monthSpend(client, fx);
   return {
     id: client.id,
     name: client.name,
@@ -158,8 +162,12 @@ function boardRow(client: ClientWithData, defaultCapCents: number) {
     linkedServices: new Set(client.connections.map((c) => c.service)).size,
     health: healthLevel(client, attention),
     attention,
-    spendMonth: monthSpend(client),
-    cap: capFor(client, defaultCapCents),
+    /** The client's own currency; `spendMonth` and `cap` are in it. */
+    currency,
+    spendMonth,
+    cap: capFor(client, defaultCapCents, fx),
+    /** For the board's combined total; null if this currency has no known rate. */
+    spendMonthUsd: convert(spendMonth, currency, "USD", fx),
     lastSyncedAt: client.connections.reduce<Date | null>((latest, c) => (c.lastSyncedAt && (!latest || c.lastSyncedAt > latest) ? c.lastSyncedAt : latest), null),
   };
 }
@@ -167,11 +175,12 @@ function boardRow(client: ClientWithData, defaultCapCents: number) {
 router.get("/client-services/board", ...view, async (req: Request, res: Response) => {
   try {
     const companyId = (req as any).user.companyId;
-    const [clients, settings] = await Promise.all([
+    const [clients, settings, fx] = await Promise.all([
       prisma.serviceClient.findMany({ where: { companyId }, orderBy: { name: "asc" }, include: DETAIL }),
       getSettings(companyId),
+      getFx(companyId),
     ]);
-    res.json(clients.map((c) => boardRow(c, settings.defaultAdSpendCapCents)));
+    res.json(clients.map((c) => boardRow(c, settings.defaultAdSpendCapCents, fx)));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to load clients" });
@@ -192,8 +201,8 @@ router.get("/service-clients/:id/summary", ...view, async (req: Request, res: Re
   try {
     const client = await ownedClient(req);
     if (!client) return res.status(404).json({ message: "Client not found" });
-    const settings = await getSettings(client.companyId);
-    const row = boardRow(client, settings.defaultAdSpendCapCents);
+    const [settings, fx] = await Promise.all([getSettings(client.companyId), getFx(client.companyId)]);
+    const row = boardRow(client, settings.defaultAdSpendCapCents, fx);
     const highlights = client.connections
       .filter((c) => c.cacheJson)
       .flatMap((c) => ((c.cacheJson as unknown as SectionSummary).kpis ?? []).slice(0, 2).map((k) => ({ ...k, service: c.service })));
@@ -457,16 +466,27 @@ router.post("/service-clients/:id/ads/actions", ...manage, async (req: Request, 
     if (action !== "create_campaign" && !campaignId) return res.status(400).json({ message: "campaignId is required." });
     if (action === "create_campaign" && !name) return res.status(400).json({ message: "A campaign name is required." });
 
-    // Spending cap. Compared as plain numbers, so it assumes the ad account bills in the cap's currency (USD).
-    const cap = capFor(client, settings.defaultAdSpendCapCents);
-    const spent = monthSpend(client);
-    if (needsBudget && dailyBudget * DAYS_PER_MONTH > cap) {
-      return res.status(403).json({
-        message: `Refused: ${money(dailyBudget)} a day is about ${money(dailyBudget * DAYS_PER_MONTH)} a month, above ${client.name}'s ${money(cap)} cap.`,
-      });
+    // Spending cap, in the client's currency. The budget is in the ad account's currency, so convert it first.
+    const fx = await getFx(client.companyId);
+    const capCurrency = clientCurrency(client);
+    const accountCurrency = (account.cacheJson as unknown as SectionSummary | null)?.currency || capCurrency;
+    const cap = capFor(client, settings.defaultAdSpendCapCents, fx);
+    const spent = monthSpend(client, fx);
+    if (needsBudget) {
+      const monthly = convert(dailyBudget * DAYS_PER_MONTH, accountCurrency, capCurrency, fx);
+      if (monthly === null) {
+        return res.status(403).json({ message: `Refused: no exchange rate is available to check a ${accountCurrency} budget against the ${capCurrency} cap.` });
+      }
+      if (monthly > cap) {
+        return res.status(403).json({
+          message: `Refused: ${money(dailyBudget, accountCurrency)} a day is about ${money(monthly, capCurrency)} a month, above ${client.name}'s ${money(cap, capCurrency)} cap.`,
+        });
+      }
     }
     if ((action === "resume" || action === "create_campaign") && spent >= cap) {
-      return res.status(403).json({ message: `Refused: ${client.name} has already spent ${money(spent)} this month, at or above the ${money(cap)} cap.` });
+      return res.status(403).json({
+        message: `Refused: ${client.name} has already spent ${money(spent, capCurrency)} this month, at or above the ${money(cap, capCurrency)} cap.`,
+      });
     }
 
     const where = platform === "google" ? "Google Ads" : "Meta";
@@ -479,11 +499,11 @@ router.post("/service-clients/:id/ads/actions", ...manage, async (req: Request, 
         summary = `${action === "resume" ? "Resumed" : "Paused"} ${where} campaign ${campaignId}`;
       } else if (action === "set_budget") {
         const { previous } = await googleSetDailyBudget(creds, account.externalId, campaignId, dailyBudget);
-        summary = `Changed ${where} campaign ${campaignId} daily budget from ${money(previous)} to ${money(dailyBudget)}`;
+        summary = `Changed ${where} campaign ${campaignId} daily budget from ${money(previous, accountCurrency)} to ${money(dailyBudget, accountCurrency)}`;
         result = { previousDailyBudget: previous };
       } else {
         result = await googleCreateCampaign(creds, account.externalId, name, dailyBudget);
-        summary = `Created ${where} campaign "${name}" at ${money(dailyBudget)} a day — paused, waiting to be switched on`;
+        summary = `Created ${where} campaign "${name}" at ${money(dailyBudget, accountCurrency)} a day — paused, waiting to be switched on`;
       }
     } else {
       const token = await metaToken(client.companyId);
@@ -492,11 +512,11 @@ router.post("/service-clients/:id/ads/actions", ...manage, async (req: Request, 
         summary = `${action === "resume" ? "Resumed" : "Paused"} ${where} campaign ${campaignId}`;
       } else if (action === "set_budget") {
         const { previous } = await metaSetDailyBudget(token, campaignId, dailyBudget);
-        summary = `Changed ${where} campaign ${campaignId} daily budget from ${money(previous)} to ${money(dailyBudget)}`;
+        summary = `Changed ${where} campaign ${campaignId} daily budget from ${money(previous, accountCurrency)} to ${money(dailyBudget, accountCurrency)}`;
         result = { previousDailyBudget: previous };
       } else {
         result = await metaCreateCampaign(token, account.externalId, name, dailyBudget, String(body.objective || "OUTCOME_LEADS"));
-        summary = `Created ${where} campaign "${name}" at ${money(dailyBudget)} a day — paused, waiting to be switched on`;
+        summary = `Created ${where} campaign "${name}" at ${money(dailyBudget, accountCurrency)} a day — paused, waiting to be switched on`;
       }
     }
 
