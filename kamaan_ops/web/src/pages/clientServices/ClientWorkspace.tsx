@@ -33,6 +33,7 @@ import {
 import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
 import { CS_DATA_SECTIONS, CS_SECTIONS, CS_SERVICES, csPath, csServiceLabel, errorMessage, moneyLabel, type SectionProps } from "./sections";
 import CsDataSection from "./CsDataSection";
+import { ChartCard, ChartGrid, StatTile, TileGrid } from "./CsCharts";
 import { BrandKit, Files, Vault } from "./CsLibrary";
 import { Activity, Reports } from "./CsRecord";
 import Money from "./CsMoney";
@@ -84,7 +85,7 @@ function AtAGlance({ client, canManage }: { client: ServiceClientRow; canManage:
   const health = HEALTH[summary.health];
   const used = summary.cap > 0 ? Math.min(100, (summary.spendMonth / summary.cap) * 100) : 0;
 
-  return (
+  const glance = (
     <Card>
       <CardContent>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -137,18 +138,24 @@ function AtAGlance({ client, canManage }: { client: ServiceClientRow; canManage:
           )}
         </Box>
 
-        {summary.highlights.length > 0 && (
-          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 1.5, mt: 2.5 }}>
-            {summary.highlights.map((h, i) => (
-              <Box key={i} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.5 }}>
-                <Typography variant="caption" color="text.secondary">{csServiceLabel(h.service)} · {h.label}</Typography>
-                <Typography variant="h6" fontWeight={700} sx={{ wordBreak: "break-word" }}>{h.value}</Typography>
-              </Box>
-            ))}
-          </Box>
-        )}
       </CardContent>
     </Card>
+  );
+
+  return (
+    <Stack spacing={2.5}>
+      {glance}
+      {summary.highlights.length > 0 && (
+        <TileGrid>
+          {summary.highlights.map((h, i) => <StatTile key={i} kpi={h} caption={csServiceLabel(h.service)} />)}
+        </TileGrid>
+      )}
+      {summary.trends.length > 0 && (
+        <ChartGrid>
+          {summary.trends.map((t, i) => <ChartCard key={i} chart={t} caption={csServiceLabel(t.service)} />)}
+        </ChartGrid>
+      )}
+    </Stack>
   );
 }
 
