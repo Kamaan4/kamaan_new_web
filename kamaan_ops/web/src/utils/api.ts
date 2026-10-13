@@ -456,6 +456,8 @@ export type ProspectImportResult = {
   created: number;
   updated: number;
   skipped: number;
+  /** People in this file who already exist under a different source. */
+  inOtherSources: number;
 };
 
 export const prospectsApi = {

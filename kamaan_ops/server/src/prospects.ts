@@ -49,6 +49,12 @@ function presence(v: unknown): Record<string, boolean> | undefined {
   return out;
 }
 
+/** Last 10 digits of a phone number, for matching the same number written differently. */
+function phoneKey(v: unknown): string {
+  const digits = typeof v === "string" ? v.replace(/\D/g, "") : "";
+  return digits.length >= 10 ? digits.slice(-10) : "";
+}
+
 /** YYYY-MM-DD or "" (clears it). */
 function day(v: unknown): string {
   const s = typeof v === "string" ? v.trim() : "";
@@ -167,7 +173,11 @@ router.get("/prospects", ...manageSales, async (req: Request, res: Response) => 
  * Bulk import a prospect file: { source: { name, kind?, notes? }, prospects: [...] }.
  * The source is matched by name (created if new) and prospects are matched by
  * externalKey, so importing an improved file again updates rows in place.
- * Status, follow-up date, the user's own notes and the contacts link are never overwritten.
+ * Status, follow-up date and the user's own notes are never overwritten.
+ *
+ * People who already exist under a DIFFERENT source (same email or phone) are
+ * counted in `inOtherSources`; pass `skipKnown: true` to leave those out
+ * instead of adding them a second time.
  */
 router.post("/prospects/import", ...manageSales, async (req: Request, res: Response) => {
   try {
@@ -198,6 +208,15 @@ router.post("/prospects/import", ...manageSales, async (req: Request, res: Respo
     });
     const idByKey = new Map(existing.map((p) => [p.externalKey, p.id]));
 
+    const elsewhere = await prisma.prospect.findMany({
+      where: { companyId: user.companyId, NOT: { sourceId: source.id } },
+      select: { email: true, phone: true },
+    });
+    const knownEmails = new Set(elsewhere.map((p) => p.email).filter(Boolean));
+    const knownPhones = new Set(elsewhere.map((p) => phoneKey(p.phone)).filter(Boolean));
+    const skipKnown = body.skipKnown === true;
+    let inOtherSources = 0;
+
     let created = 0;
     let updated = 0;
     let skipped = 0;
@@ -217,6 +236,13 @@ router.post("/prospects/import", ...manageSales, async (req: Request, res: Respo
       }
       seen.add(externalKey);
       const id = idByKey.get(externalKey);
+      const known =
+        (fields.email && knownEmails.has(fields.email)) || (phoneKey(fields.phone) && knownPhones.has(phoneKey(fields.phone)));
+      if (known) inOtherSources++;
+      if (known && skipKnown && !id) {
+        skipped++;
+        continue;
+      }
       if (id) {
         toUpdate.push({ id, data: fields });
         updated++;
@@ -233,10 +259,122 @@ router.post("/prospects/import", ...manageSales, async (req: Request, res: Respo
       );
     }
 
-    res.json({ sourceId: source.id, sourceName: source.name, created, updated, skipped });
+    res.json({ sourceId: source.id, sourceName: source.name, created, updated, skipped, inOtherSources });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Failed to import prospects" });
+  }
+});
+
+/** Counts for a quick picture of the whole cockpit. `today` (YYYY-MM-DD) is the caller's local day. */
+router.get("/prospects/summary", ...manageSales, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const today = day(req.query.today) || new Date().toISOString().slice(0, 10);
+    const where = { companyId: user.companyId };
+    const open = { notIn: ["WON", "NOT_INTERESTED", "DO_NOT_CONTACT"] };
+    const [sources, byStatus, byKind, due, overdue, reviewed] = await Promise.all([
+      prisma.leadSource.findMany({ where, orderBy: { createdAt: "desc" }, include: { _count: { select: { prospects: true } } } }),
+      prisma.prospect.groupBy({ by: ["status"], where, _count: true }),
+      prisma.prospect.groupBy({ by: ["kind"], where, _count: true }),
+      prisma.prospect.count({ where: { ...where, followUpAt: today, status: open } }),
+      prisma.prospect.count({ where: { ...where, followUpAt: { lt: today, not: "" }, status: open } }),
+      prisma.prospect.count({ where: { ...where, NOT: { ownerNote: null } } }),
+    ]);
+    res.json({
+      sources: sources.map((s) => ({ id: s.id, name: s.name, kind: s.kind, leads: s._count.prospects })),
+      total: byStatus.reduce((n, r) => n + r._count, 0),
+      byStage: Object.fromEntries(byStatus.map((r) => [r.status, r._count])),
+      byKind: Object.fromEntries(byKind.map((r) => [r.kind, r._count])),
+      followUpsDueToday: due,
+      followUpsOverdue: overdue,
+      withWrittenProfile: reviewed,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to summarise prospects" });
+  }
+});
+
+/** Find leads by text and filters. Returns a short row per lead, strongest first. */
+router.get("/prospects/search", ...manageSales, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const q = str(req.query.q, 100);
+    const limit = Math.max(1, Math.min(100, parseInt(String(req.query.limit ?? "25"), 10) || 25));
+    const where: any = { companyId: user.companyId };
+    if (typeof req.query.sourceId === "string" && req.query.sourceId) where.sourceId = req.query.sourceId;
+    if (req.query.status) where.status = oneOf(req.query.status, STATUSES, "NEW");
+    if (req.query.kind) where.kind = oneOf(req.query.kind, KINDS, "UNKNOWN");
+    const minScore = parseInt(String(req.query.minScore ?? ""), 10);
+    if (Number.isFinite(minScore)) where.score = { gte: minScore };
+    if (q) {
+      where.OR = ["name", "businessName", "businessType", "email", "phone", "interest", "location"].map((field) => ({
+        [field]: { contains: q, mode: "insensitive" },
+      }));
+    }
+    const [total, rows] = await Promise.all([
+      prisma.prospect.count({ where }),
+      prisma.prospect.findMany({
+        where,
+        orderBy: [{ score: "desc" }, { lastSeen: "desc" }],
+        take: limit,
+        select: {
+          id: true, name: true, businessName: true, businessType: true, email: true, phone: true, kind: true,
+          status: true, score: true, interest: true, needs: true, followUpAt: true, lastSeen: true,
+          source: { select: { name: true } },
+        },
+      }),
+    ]);
+    res.json({ total, shown: rows.length, leads: rows.map(({ source, ...r }) => ({ ...r, source: source.name })) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to search prospects" });
+  }
+});
+
+/**
+ * Cross-check before adding people: which of these emails / phone numbers are
+ * already in the cockpit, under any source? Body: { emails?: string[], phones?: string[] }.
+ */
+router.post("/prospects/known", ...manageSales, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const emails: string[] = (Array.isArray(req.body?.emails) ? req.body.emails : [])
+      .slice(0, MAX_IMPORT_ROWS)
+      .map((e: unknown) => str(e, 200).toLowerCase())
+      .filter(Boolean);
+    const phones = new Set<string>(
+      (Array.isArray(req.body?.phones) ? req.body.phones : []).slice(0, MAX_IMPORT_ROWS).map(phoneKey).filter(Boolean)
+    );
+    const all = await prisma.prospect.findMany({
+      where: { companyId: user.companyId },
+      select: { id: true, name: true, businessName: true, email: true, phone: true, status: true, source: { select: { name: true } } },
+    });
+    const wanted = new Set(emails);
+    const matches = all
+      .filter((p) => (p.email && wanted.has(p.email)) || (phoneKey(p.phone) && phones.has(phoneKey(p.phone))))
+      .map(({ source, ...p }) => ({ ...p, source: source.name }));
+    res.json({ checked: wanted.size + phones.size, alreadyKnown: matches.length, matches });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to check prospects" });
+  }
+});
+
+/** One lead in full, with its source and history. */
+router.get("/prospects/:id", ...manageSales, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    const prospect = await prisma.prospect.findFirst({
+      where: { id: String(req.params.id), companyId: user.companyId },
+      include: { source: { select: { name: true } }, activities: { orderBy: { createdAt: "desc" }, take: 50 } },
+    });
+    if (!prospect) return res.status(404).json({ message: "Prospect not found" });
+    res.json(prospect);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load prospect" });
   }
 });
 

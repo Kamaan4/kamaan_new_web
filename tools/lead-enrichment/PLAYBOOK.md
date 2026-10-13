@@ -53,8 +53,10 @@ Run every script with `python -I` (isolated mode), from anywhere. `<S>` is
 | 4 | Read and write profiles | add `<D>/notes/batch-NN.json` | **the assistant** |
 | 5 | Produce the import file | `python -I <S>/finalize.py <D>/work <D>/notes <D>/config.json <output.json>` | script |
 
-Then the owner clicks **Import source** in the Sales cockpit and picks the
-output file. Importing the same source again updates people in place and never
+Then get the file into the cockpit. If the Kamaan connector is available (tools
+named `kamaan_sales_*`), import it yourself with `kamaan_sales_import_file` and
+report the counts it returns. Otherwise the owner clicks **Import source** in
+the Sales cockpit and picks the output file. Importing the same source again updates people in place and never
 overwrites their stage, follow-up date or the owner's own notes, so it is safe
 to re-import after every batch.
 
@@ -171,6 +173,21 @@ appears in their email.
 is not in the lead list or uses a service name outside the allowed five. Fix
 the notes and run it again. Then tell the owner how many leads are in the file,
 how many are hand-reviewed, and where the file is.
+
+## Checking what is already in the cockpit
+
+Before adding a new source, check for people who are already there so nobody is
+called twice:
+
+- `kamaan_sales_overview` shows every source and how many leads each holds.
+- `kamaan_sales_check_known` takes a list of emails and phone numbers and
+  returns the ones already in the cockpit, with their source and stage.
+- `kamaan_sales_export_file` saves everything to a file for larger comparisons.
+- The import itself reports how many people in the file already exist under a
+  different source, and `skipKnown: true` leaves those out.
+
+The cockpit also matches on its own: within one source a person is matched by
+email, so re-importing never creates a second copy.
 
 ## Starting a new source
 
