@@ -7,16 +7,22 @@ import {
   type ProspectStatus,
 } from '../../utils/api';
 import {
+  LEAD_TYPES,
   PRESENCE,
   STAGES,
   TEMPLATES,
   addDays,
+  detailText,
   displayName,
   fitColor,
   followState,
   followText,
   initials,
+  isCompanyMailbox,
+  leadType,
+  leadTypeLabel,
   outcomeLabel,
+  telHref,
   template,
   type TemplateKind,
 } from './logic';
@@ -249,6 +255,78 @@ function Block({ label, accent, children }: { label: string; accent?: boolean; c
   );
 }
 
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="sc-field">
+      <span className="sc-label">{label}</span>
+      <span className="sc-field-value">{children}</span>
+    </div>
+  );
+}
+
+/**
+ * Who to contact, split into the company and the person. A shared mailbox
+ * (info@, sales@...) belongs to the company; a named address belongs to the
+ * person. A person lead has no company card at all.
+ */
+export function ContactCards({ p }: { p: ProspectRow }) {
+  const type = leadType(p);
+  const sharedMailbox = !!p.email && isCompanyMailbox(p.email);
+  const companyEmail = detailText(p, 'companyEmail') || (sharedMailbox ? p.email : '');
+  const personEmail = sharedMailbox ? '' : p.email;
+  const companyPhone = detailText(p, 'companyPhone');
+  const role = detailText(p, 'contactRole');
+  const call = (phone: string) => (
+    <a className="sc-btn is-primary is-small" href={telHref(phone)}><PhoneIcon size={14} /> {phone}</a>
+  );
+
+  const person = (
+    <section className="sc-contact" aria-label={type === 'PERSON' ? 'Person' : 'Contact person'}>
+      <div className="sc-label is-accent">{type === 'PERSON' ? 'Person' : 'Contact person'}</div>
+      <div className="sc-contact-name">{p.name}</div>
+      {role && <div className="sc-muted">{role}</div>}
+      <Field label="Phone">{p.phone ? call(p.phone) : 'Not known'}</Field>
+      <Field label={type === 'PERSON' ? 'Email' : 'Direct email'}>{personEmail || 'Not known'}</Field>
+      <Field label="Best time to call">{p.bestTime || 'Not known yet'}</Field>
+    </section>
+  );
+
+  if (type === 'PERSON') {
+    return (
+      <>
+        {person}
+        <div className="sc-dim" style={{ fontSize: 13 }}>
+          Personal enquiry. No company is attached to this lead.
+        </div>
+      </>
+    );
+  }
+
+  const hasCompany = !!(p.businessName || p.businessType || p.website || p.location || companyEmail || companyPhone);
+  return (
+    <>
+      <section className="sc-contact" aria-label="Company">
+        <div className="sc-label is-accent">Company</div>
+        {hasCompany ? (
+          <>
+            <div className="sc-contact-name">{p.businessName || 'Name not known yet'}</div>
+            {p.businessType && <div className="sc-muted">{p.businessType}</div>}
+            <Field label="Business phone">{companyPhone ? call(companyPhone) : 'Not known'}</Field>
+            <Field label="Company email">{companyEmail || 'Not known'}</Field>
+            <Field label="Website">{p.website || 'Not known'}</Field>
+            <Field label="Location">{p.location || 'Not known'}</Field>
+          </>
+        ) : (
+          <div className="sc-muted" style={{ marginTop: 6 }}>
+            {type === 'UNSURE' ? 'Not clear yet whether there is a company behind this enquiry.' : 'No company details found yet.'}
+          </div>
+        )}
+      </section>
+      {person}
+    </>
+  );
+}
+
 type ProfileProps = {
   p: ProspectRow;
   cockpit: Cockpit;
@@ -294,9 +372,12 @@ export function Dossier({ p, cockpit, onClose, onPrev, onNext, position }: Profi
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2>{displayName(p)}</h2>
             <div className="sc-muted">
-              {[p.businessName ? p.name : '', p.businessType, p.location].filter(Boolean).join(' · ') || 'No business details yet'}
+              {leadType(p) === 'PERSON'
+                ? 'Personal enquiry'
+                : [p.businessName ? p.name : '', p.businessType, p.location].filter(Boolean).join(' · ') || 'No company details yet'}
             </div>
             <div className="sc-chips" style={{ marginTop: 8 }}>
+              <span className={`sc-tag is-type is-${leadType(p).toLowerCase()}`}>{leadTypeLabel(p)}</span>
               <SourceTags p={p} cockpit={cockpit} />
             </div>
           </div>
@@ -336,20 +417,22 @@ export function Dossier({ p, cockpit, onClose, onPrev, onNext, position }: Profi
           </div>
 
           <div className="sc-stack">
-            <div className="sc-grid2">
-              {p.phone ? (
-                <a className="sc-btn is-primary" href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>
-                  <PhoneIcon /> {p.phone}
-                </a>
-              ) : (
-                <span className="sc-btn" aria-disabled="true">No phone number</span>
-              )}
-              <div className="sc-kv">
-                <span className="sc-label" style={{ fontSize: 10 }}>Best time to call</span>
-                <span style={{ fontWeight: 600 }}>{p.bestTime || 'Not known yet'}</span>
+            <ContactCards p={p} />
+            <Block label="Lead type">
+              <div className="sc-chips" style={{ marginTop: 6 }}>
+                {LEAD_TYPES.map((t) => (
+                  <button
+                    key={t.kind}
+                    type="button"
+                    className={`sc-btn is-small${p.kind === t.kind ? ' is-on' : ''}`}
+                    aria-pressed={p.kind === t.kind}
+                    onClick={() => p.kind !== t.kind && cockpit.patch(p.id, { kind: t.kind })}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
-            </div>
-            {p.email && <div className="sc-muted" style={{ overflowWrap: 'anywhere' }}>{p.email}{p.website ? ` · ${p.website}` : ''}</div>}
+            </Block>
 
             {!!p.needs?.length && (
               <Block label="What to offer">

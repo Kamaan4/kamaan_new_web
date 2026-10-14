@@ -109,19 +109,50 @@ export function initials(p: ProspectRow): string {
   return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')).toUpperCase() || '?';
 }
 
-export const displayName = (p: ProspectRow) => p.businessName || p.name;
+export type LeadType = 'COMPANY' | 'PERSON' | 'UNSURE';
+
+/** A company lead has a business behind it; a person lead is a private enquiry with no company details. */
+export const leadType = (p: ProspectRow): LeadType => (p.kind === 'BUSINESS' ? 'COMPANY' : p.kind === 'PERSONAL' ? 'PERSON' : 'UNSURE');
+
+export const LEAD_TYPES: { kind: ProspectRow['kind']; type: LeadType; label: string }[] = [
+  { kind: 'BUSINESS', type: 'COMPANY', label: 'Company lead' },
+  { kind: 'PERSONAL', type: 'PERSON', label: 'Person lead' },
+  { kind: 'UNKNOWN', type: 'UNSURE', label: 'Not sure yet' },
+];
+
+export const leadTypeLabel = (p: ProspectRow) => LEAD_TYPES.find((t) => t.kind === p.kind)!.label;
+
+export const displayName = (p: ProspectRow) => (leadType(p) === 'PERSON' ? p.name : p.businessName || p.name);
+
+const SHARED_MAILBOX =
+  /^(info|sales|admin|hello|hi|contact|contactus|office|team|support|help|front\.?desk|reception|corporate|purchasing|manager|accounts?|billing|enquir(y|ies)|inquir(y|ies)|orders?|service|services|mail|bookings?|hr|marketing\w*|program\w*)$/i;
+
+/** True for shared company mailboxes (info@, sales@...), which belong to the company, not to one person. */
+export function isCompanyMailbox(email: string): boolean {
+  const local = (email.split('@')[0] ?? '').replace(/[\d._-]+$/, '');
+  return SHARED_MAILBOX.test(local);
+}
+
+/** An optional extra fact carried in the import file's `details`, as text. */
+export function detailText(p: ProspectRow, key: string): string {
+  const v = p.details?.[key];
+  return typeof v === 'string' ? v : '';
+}
+
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 export const isRecent = (p: ProspectRow, days: number) => !!p.lastSeen && daysBetween(p.lastSeen, dayStr()) <= days;
 
-export type SmartListId = 'hot' | 'due' | 'overdue' | 'biz' | 'review' | 'out' | 'all';
+export type SmartListId = 'hot' | 'due' | 'overdue' | 'biz' | 'person' | 'review' | 'out' | 'all';
 
 export const SMART_LISTS: { id: SmartListId; label: string; test: (p: ProspectRow) => boolean }[] = [
   { id: 'hot', label: 'Call today', test: (p) => p.kind === 'BUSINESS' && p.status === 'NEW' && p.score >= 70 },
   { id: 'due', label: 'Follow-ups due', test: (p) => followState(p) === 'due' },
   { id: 'overdue', label: 'Overdue', test: (p) => followState(p) === 'overdue' },
-  { id: 'biz', label: 'All businesses', test: (p) => p.kind === 'BUSINESS' && p.status !== 'DO_NOT_CONTACT' },
-  { id: 'review', label: 'Needs my review', test: (p) => p.kind === 'UNKNOWN' && p.status !== 'DO_NOT_CONTACT' },
-  { id: 'out', label: 'Left out', test: (p) => p.kind === 'PERSONAL' || p.status === 'DO_NOT_CONTACT' },
+  { id: 'biz', label: 'Company leads', test: (p) => p.kind === 'BUSINESS' && p.status !== 'DO_NOT_CONTACT' },
+  { id: 'person', label: 'Person leads', test: (p) => p.kind === 'PERSONAL' && p.status !== 'DO_NOT_CONTACT' },
+  { id: 'review', label: 'Not sure yet', test: (p) => p.kind === 'UNKNOWN' && p.status !== 'DO_NOT_CONTACT' },
+  { id: 'out', label: 'Do not contact', test: (p) => p.status === 'DO_NOT_CONTACT' },
   { id: 'all', label: 'Everyone', test: () => true },
 ];
 
