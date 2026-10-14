@@ -10,8 +10,12 @@ import {
 } from "./task-attachment-uploads";
 import { TaskStatus, ALL_TASK_STATUSES, parseDateOrNull } from "./task-workflow";
 import { timeStatsForTasks } from "./time-tracking";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/tasks", ...guardArea(["tasks.view"]));
 
 type TaskCounts = { comments: number; subtasks: number; attachments: number };
 

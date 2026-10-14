@@ -3,8 +3,12 @@ import bcrypt from "bcryptjs";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
 import { getUserDisplayId } from "./user-display-id";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/users/colleagues", ...guardArea(["tasks.chat", "tasks.view", "projects.view"]));
 
 function isAdminOrOwner(role: string | undefined): boolean {
   return role === "ADMIN" || role === "OWNER";
@@ -94,6 +98,8 @@ router.post("/users", requireAuth, async (req: Request, res: Response) => {
     const roleRaw = typeof req.body?.role === "string" ? req.body.role.trim().toUpperCase() : "USER";
     const teamId = typeof req.body?.teamId === "string" ? req.body.teamId.trim() : "";
     const teamRole = typeof req.body?.teamRole === "string" ? req.body.teamRole.trim() : "USER";
+    const accessRoleId =
+      typeof req.body?.companyCustomRoleId === "string" ? req.body.companyCustomRoleId.trim() : "";
 
     if (!email || !password || !teamId) {
       return res.status(400).json({ message: "email, password and teamId are required" });
@@ -110,6 +116,18 @@ router.post("/users", requireAuth, async (req: Request, res: Response) => {
     });
     if (!team) return res.status(404).json({ message: "Team not found in your company" });
 
+    // Set the access role in the same step, so the account never exists with the default employee access.
+    if (accessRoleId) {
+      if (role !== "USER") {
+        return res.status(400).json({ message: "Access roles apply only to USER accounts" });
+      }
+      const accessRole = await prisma.companyCustomRole.findFirst({
+        where: { id: accessRoleId, companyId: authUser.companyId },
+        select: { id: true },
+      });
+      if (!accessRole) return res.status(404).json({ message: "Access role not found in your company" });
+    }
+
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) return res.status(409).json({ message: "Email already in use" });
 
@@ -122,6 +140,7 @@ router.post("/users", requireAuth, async (req: Request, res: Response) => {
         role: role as any,
         companyId: authUser.companyId,
         createdByUserId: authUser.id,
+        companyCustomRoleId: accessRoleId || null,
       },
     });
 

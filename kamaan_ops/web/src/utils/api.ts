@@ -747,7 +747,7 @@ export const workspaceNotificationsApi = {
 export const usersApi = {
   colleagues: () => apiRequest<ColleagueRow[]>('/users/colleagues'),
   list: () => apiRequest<any[]>('/users'),
-  create: (data: { name?: string; email: string; password: string; role?: string; teamId: string; teamRole?: string }) =>
+  create: (data: { name?: string; email: string; password: string; role?: string; teamId: string; teamRole?: string; companyCustomRoleId?: string }) =>
     apiRequest<any>('/users', {
       method: 'POST',
       body: JSON.stringify(data),

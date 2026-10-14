@@ -2,8 +2,13 @@ import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
 import { getUserDisplayId } from "./user-display-id";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/teams", ...guardArea(["tasks.chat"]));
+router.use("/users/search", ...guardArea(["tasks.chat", "tasks.view", "projects.view"]));
 
 function isOwner(role: string | undefined): boolean {
   return role === "OWNER";
