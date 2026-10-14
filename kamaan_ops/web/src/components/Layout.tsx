@@ -142,10 +142,17 @@ export default function Layout() {
         { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
       ],
     };
+    // Cold outreach lives on its own, apart from clients and the CRM pipeline.
+    const sales: RailSection = {
+      key: "sales", label: "Sales", icon: <PersonSearch />, items: [
+        { key: "cockpit", text: "Sales cockpit", path: "/app/sales", icon: <PersonSearch fontSize="small" />, perm: "sales.cockpit" },
+      ],
+    };
     if (isSlimEmployee) {
       return [
         { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems.filter((i) => i.key !== "departments" && i.key !== "requests") },
         schedule,
+        sales,
       ];
     }
     return [
@@ -155,10 +162,7 @@ export default function Layout() {
         { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
         { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
       ] },
-      // Cold outreach lives on its own, apart from clients and the CRM pipeline.
-      { key: "sales", label: "Sales", icon: <PersonSearch />, items: [
-        { key: "cockpit", text: "Sales cockpit", path: "/app/sales", icon: <PersonSearch fontSize="small" />, perm: "sales.cockpit" },
-      ] },
+      sales,
       { key: "billing", label: "Billing", icon: <Receipt />, items: [
         { key: "bill-overview", text: "Overview", path: "/app/dashboard", icon: <DashboardIcon fontSize="small" />, perm: "invoices.view" },
         { key: "invoices", text: "Invoices", path: "/app/invoices", icon: <Receipt fontSize="small" />, perm: "invoices.view" },
@@ -416,7 +420,7 @@ export default function Layout() {
           <IconButton sx={{ display: { md: "none" } }} onClick={() => setMobileOpen(true)} edge="start">
             <MenuIcon />
           </IconButton>
-          {!isClientMode && (<>
+          {!isClientMode && !isSlimEmployee && (<>
           <Button
             variant="outlined"
             color="inherit"

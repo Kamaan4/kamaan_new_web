@@ -1,8 +1,12 @@
 import { Router, Response } from "express";
 import prisma from "./prisma";
 import { AuthRequest, requireAuth } from "./auth";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/time", ...guardArea(["tasks.view"]));
 
 function str(v: unknown, fb = ""): string {
   return typeof v === "string" ? v : fb;

@@ -9,8 +9,12 @@ import {
   relativeGroupAttachmentPath,
   safeBaseName,
 } from "./group-message-uploads";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/group-messages", ...guardArea(["tasks.chat"]));
 const companyStreams = new Map<string, Set<Response>>();
 
 type GroupRow = {

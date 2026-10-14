@@ -7,6 +7,7 @@ import {
   searchAnalyticsQuery,
   type GscRow,
 } from "./gsc";
+import { guardArea } from "./permission-middleware";
 
 /**
  * Marketing › SEO.
@@ -18,6 +19,9 @@ import {
  *     on the connection row, and stamp live positions onto each tracked keyword.
  */
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/seo", ...guardArea(["marketing.view"], ["marketing.manage"]));
 
 type SeoSummary = {
   connected: boolean;

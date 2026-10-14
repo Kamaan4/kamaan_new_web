@@ -1,8 +1,12 @@
 import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/home-spaces", ...guardArea(["tasks.view"]));
 
 type AuthUser = { id: string; companyId: string; role: string };
 

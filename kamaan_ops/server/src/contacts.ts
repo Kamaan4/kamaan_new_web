@@ -2,8 +2,12 @@ import { Router, Request, Response } from "express";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
 import { activityLogData } from "./client-activity";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/contacts", ...guardArea(["clients.edit"]));
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();

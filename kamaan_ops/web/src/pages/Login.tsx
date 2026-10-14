@@ -18,6 +18,13 @@ import ThemeModeToggle from '../components/ThemeModeToggle';
 
 const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
+/** Accounts that can see clients start there; everyone else goes to /app, which picks their home. */
+function landingPath(user: { role: string; permissions?: string[] }): string {
+  const canSeeClients =
+    user.role === 'OWNER' || user.role === 'ADMIN' || (user.permissions ?? []).includes('clients.view');
+  return canSeeClients ? '/app/clients' : '/app';
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -36,7 +43,7 @@ export default function Login() {
     try {
       const result = await authApi.login(formData);
       login(result.token, result.user, result.company);
-      navigate('/app/clients');
+      navigate(landingPath(result.user));
     } catch (err: any) {
       setError(err.message || 'Login failed');
     } finally {
@@ -167,7 +174,7 @@ export default function Login() {
                     try {
                       const result = await authApi.googleLogin(cred.credential);
                       login(result.token, result.user, result.company);
-                      navigate('/app/clients');
+                      navigate(landingPath(result.user));
                     } catch (err: unknown) {
                       setError(err instanceof Error ? err.message : 'Google sign-in failed');
                     } finally {

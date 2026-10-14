@@ -2,8 +2,12 @@ import { Router, Request, Response } from "express";
 import multer from "multer";
 import prisma from "./prisma";
 import { requireAuth } from "./auth";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/company", ...guardArea([], ["settings.company"]));
 
 const upload = multer({
   storage: multer.memoryStorage(),

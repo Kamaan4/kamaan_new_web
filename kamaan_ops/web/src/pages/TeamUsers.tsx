@@ -42,6 +42,7 @@ export default function TeamUsers() {
   const [role, setRole] = React.useState("USER");
   const [teamId, setTeamId] = React.useState("");
   const [teamRole, setTeamRole] = React.useState("USER");
+  const [accessRoleId, setAccessRoleId] = React.useState("");
 
   const loadData = React.useCallback(async () => {
     try {
@@ -90,6 +91,7 @@ export default function TeamUsers() {
         role,
         teamId,
         teamRole,
+        companyCustomRoleId: role === "USER" && accessRoleId ? accessRoleId : undefined,
       });
       setSuccess("User created successfully");
       setName("");
@@ -97,6 +99,7 @@ export default function TeamUsers() {
       setPassword("");
       setRole("USER");
       setTeamRole("USER");
+      setAccessRoleId("");
       await loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to create user");
@@ -175,6 +178,24 @@ export default function TeamUsers() {
               </Select>
             </FormControl>
           </Stack>
+          {role === "USER" ? (
+            <FormControl size="small" fullWidth>
+              <InputLabel id="new-user-access-role-label">Access role</InputLabel>
+              <Select
+                labelId="new-user-access-role-label"
+                label="Access role"
+                value={accessRoleId}
+                onChange={(e) => setAccessRoleId(String(e.target.value))}
+              >
+                <MenuItem value="">Default employee access</MenuItem>
+                {customRoles.map((r) => (
+                  <MenuItem key={r.id} value={r.id}>
+                    {r.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          ) : null}
           <Box>
             <Button variant="contained" onClick={onCreate} disabled={saving || !email.trim() || !password.trim() || !teamId}>
               {saving ? "Creating..." : "Create User"}

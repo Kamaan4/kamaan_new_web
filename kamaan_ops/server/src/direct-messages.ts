@@ -9,8 +9,12 @@ import {
   relativeAttachmentPath,
   safeBaseName,
 } from "./direct-message-uploads";
+import { guardArea } from "./permission-middleware";
 
 const router = Router();
+
+// Signed-in is not enough: each area needs its permission (see permission-catalog.ts).
+router.use("/direct-messages", ...guardArea(["tasks.chat"]));
 
 const DIRECT_MESSAGE = "DIRECT_MESSAGE";
 
