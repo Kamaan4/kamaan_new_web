@@ -117,6 +117,9 @@ does). Then add an entry to the batch notes file, keyed by their email address.
     "summary": "What happened in the conversation, and a possible angle.",
     "opener": "One line to open a call with.",
     "watchOut": "Anything to be careful about.",
+    "role": "Owner",
+    "companyPhone": "(713) 555-0100",
+    "companyEmail": "orders@examplebakery.com",
     "needs": ["Local search", "Social"],
     "presence": { "web": true, "insta": true },
     "score": 85
@@ -140,6 +143,21 @@ A conversation sometimes contains another customer's enquiry (the mailbox
 groups emails with the same subject line). Only use the parts that belong to
 the lead you are writing about.
 
+- **Company lead or person lead.** The cockpit shows the company and the
+  contact person as two separate cards. `kind: "BUSINESS"` is a company lead,
+  `kind: "PERSONAL"` is a person lead (a private enquiry, such as a parent
+  ordering a party banner: no company details at all), and `"UNKNOWN"` means
+  not sure yet. For a person lead leave `businessName`, `businessType`,
+  `website` and the three fields below empty.
+- **`role`:** the contact's job title as they state it ("Owner", "Operations
+  Manager"). **`companyPhone`** and **`companyEmail`:** the business's own
+  number and shared mailbox when they differ from what the person typed on the
+  form, for example from a business card or sign. The person's own phone and
+  email stay as they are. The cockpit already treats shared mailboxes (info@,
+  sales@, admin@...) as the company's and named addresses as the person's. If
+  you leave `role` or `companyPhone` out, the final step reads them from
+  `ownerNote` when it states them plainly, so write "X is Owner of Y" and quote
+  business numbers in full.
 - **`ownerNote` (Who they are):** their role and whether they are the decision
   maker (signatures often say "Owner", "Operations Manager"; phrases like "my
   boss" tell you they are not), what the business does, and anything their

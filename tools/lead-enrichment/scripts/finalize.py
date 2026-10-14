@@ -6,7 +6,7 @@ Sales cockpit's "Import source" button accepts.
 
 Usage:  python -I finalize.py <work_dir> <notes_dir> <config.json> <output.json>
 """
-import sys, json, os, glob, collections
+import sys, json, os, glob, re, collections
 
 sys.stdout.reconfigure(encoding='utf-8')
 WORK, NOTES, CONFIG, OUT = sys.argv[1:5]
@@ -18,6 +18,32 @@ TEXT = ('businessName', 'businessType', 'website', 'location', 'kind', 'ownerNot
 KINDS = ('BUSINESS', 'PERSONAL', 'UNKNOWN')
 SERVICES = ('Website', 'Local search', 'Social', 'Ads', 'Branding')
 PRESENCE = ('web', 'google', 'ads', 'insta')
+
+ROLE_WORDS = r'(?:co-?founder|founder|owner|operator|ceo|president|partner|director|manager|coordinator|administrator|admin|chef|realtor|agent|attorney|officer|commissioner|accountant|specialist|designer|scientist|chair|lead)'
+ROLE_RX = re.compile(r'\b(?:is|signs as|as)\s+(?:the |an? )?([A-Za-z][A-Za-z&,/|\- ]{2,70}?)\s+(?:of|at|with|for)\b')
+PHONE_RX = re.compile(r'\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b')
+
+
+def digits(v):
+    return re.sub(r'\D', '', v or '')[-10:]
+
+
+def guess_role(text):
+    """The contact's job title, when the profile states it plainly ("X is Owner of Y")."""
+    for m in ROLE_RX.finditer(text or ''):
+        role = m.group(1).strip(' ,')
+        if re.search(ROLE_WORDS, role, re.I) and len(role.split()) <= 8 and not re.match(r'(?i)(for|in|on|to|from)', role):
+            return role[0].upper() + role[1:]
+    return ''
+
+
+def guess_company_phone(text, own_phone):
+    """A business number quoted in the profile (from a card or sign) that differs from the one on the form."""
+    for m in PHONE_RX.finditer(text or ''):
+        if digits(m.group(0)) != digits(own_phone):
+            d = digits(m.group(0))
+            return '(%s) %s-%s' % (d[:3], d[3:6], d[6:])
+    return ''
 
 reviewed, problems = set(), []
 for path in sorted(glob.glob(os.path.join(NOTES, '*.json'))):
@@ -43,6 +69,12 @@ for path in sorted(glob.glob(os.path.join(NOTES, '*.json'))):
         for k, v in (note.get('presence') or {}).items():
             if k in PRESENCE and isinstance(v, bool):
                 p['presence'][k] = v
+        # Company / person split: explicit note keys win, otherwise read them from the profile text.
+        role = note.get('role') or guess_role(p.get('ownerNote'))
+        company_phone = note.get('companyPhone') or guess_company_phone((p.get('ownerNote') or '') + ' ' + (p.get('summary') or ''), p['phone'])
+        for key, value in (('contactRole', role), ('companyPhone', company_phone), ('companyEmail', note.get('companyEmail', ''))):
+            if value and p['kind'] != 'PERSONAL':
+                p['details'][key] = value
         p['details']['basis'] = note.get('basis', 'Hand-reviewed: written from reading the full conversation and the attached files.')
         reviewed.add(p['email'])
 

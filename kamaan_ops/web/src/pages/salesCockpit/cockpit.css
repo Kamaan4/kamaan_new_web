@@ -139,6 +139,14 @@
 .sc-input { min-height: 44px; color-scheme: dark; }
 .sc-template { white-space: pre-wrap; line-height: 1.5; font-size: 13px; }
 
+.sc-contact { background: var(--sc-inset); border: 1px solid var(--sc-line-strong); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.sc-contact-name { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.sc-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; border-top: 1px solid var(--sc-line); padding-top: 8px; }
+.sc-field-value { font-weight: 600; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.sc-tag.is-type { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; background: transparent; border: 1px solid var(--sc-line-strong); }
+.sc-tag.is-type.is-company { background: #ffffff; border-color: #ffffff; color: #141414; }
+.sc-tag.is-type.is-person { border-color: var(--sc-orange); color: var(--sc-orange); }
+
 /* Board */
 .sc-board-wrap { overflow-x: auto; padding: 16px 24px 24px; }
 .sc-board { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 14px; min-width: 1210px; }

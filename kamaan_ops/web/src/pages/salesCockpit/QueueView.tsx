@@ -6,6 +6,8 @@ import {
   STAGES,
   displayName,
   fitColor,
+  leadType,
+  leadTypeLabel,
   lastSeenText,
   stageLabel,
   suggestion,
@@ -194,7 +196,10 @@ export default function QueueView({ cockpit, search, selectedId, onSelect, profi
                   {displayName(p)}
                   <SourceTags p={p} cockpit={cockpit} dotsOnly />
                 </span>
-                <span className="sc-muted">{[p.businessName ? p.name : '', p.businessType || p.interest].filter(Boolean).join(' · ')}</span>
+                <span className="sc-muted">
+                  <span className={`sc-tag is-type is-${leadType(p).toLowerCase()}`}>{leadTypeLabel(p)}</span>{' '}
+                  {[leadType(p) !== 'PERSON' && p.businessName ? p.name : '', (leadType(p) !== 'PERSON' && p.businessType) || p.interest].filter(Boolean).join(' · ')}
+                </span>
                 {!!p.why?.length && <span className="sc-row-why">{p.why.slice(0, 2).join(' · ')}</span>}
                 {!!p.needs?.length && (
                   <span className="sc-chips" style={{ marginTop: 4 }}>
