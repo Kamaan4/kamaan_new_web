@@ -148,20 +148,25 @@ export default function Layout() {
         { key: "cockpit", text: "Sales cockpit", path: "/app/sales", icon: <PersonSearch fontSize="small" />, perm: "sales.cockpit" },
       ],
     };
+    const clients: RailSection = {
+      key: "clients", label: "Clients", icon: <People />, items: [
+        { key: "clients", text: "Clients", path: "/app/clients", icon: <People fontSize="small" />, perm: "clients.view" },
+        { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
+        { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
+      ],
+    };
+    // Each section only shows when the account's role grants at least one of its pages.
     if (isSlimEmployee) {
       return [
         { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems.filter((i) => i.key !== "departments" && i.key !== "requests") },
         schedule,
+        clients,
         sales,
       ];
     }
     return [
       { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems },
-      { key: "clients", label: "Clients", icon: <People />, items: [
-        { key: "clients", text: "Clients", path: "/app/clients", icon: <People fontSize="small" />, perm: "clients.view" },
-        { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
-        { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
-      ] },
+      clients,
       sales,
       { key: "billing", label: "Billing", icon: <Receipt />, items: [
         { key: "bill-overview", text: "Overview", path: "/app/dashboard", icon: <DashboardIcon fontSize="small" />, perm: "invoices.view" },
