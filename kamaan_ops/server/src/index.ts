@@ -40,6 +40,7 @@ import departmentsRouter from "./departments";
 import serviceClientsRouter from "./service-clients";
 import csRoutesRouter from "./cs-routes";
 import csLibraryRouter from "./cs-library";
+import { createMcpOAuthRouter } from "./mcp-oauth";
 import { startClientServicesScheduler } from "./cs-sync";
 import { runMigrationsOnStartup } from "./ensure-migrations";
 import { startBillingJobScheduler } from "./billing-jobs";
@@ -129,6 +130,10 @@ app.use("/api", departmentsRouter);
 app.use("/api", serviceClientsRouter);
 app.use("/api", csRoutesRouter);
 app.use("/api", csLibraryRouter);
+
+// Online Claude connector sign-in (OAuth). Must sit at the root, before the SPA catch-all.
+const mcpOAuthRouter = createMcpOAuthRouter();
+if (mcpOAuthRouter) app.use(mcpOAuthRouter);
 
 app.get("/health", async (_req, res) => {
   try {

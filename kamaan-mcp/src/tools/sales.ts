@@ -18,7 +18,7 @@ function localDay(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export function registerSalesTools(server: McpServer): void {
+export function registerSalesTools(server: McpServer, { localFiles }: { localFiles: boolean }): void {
   registerKamaanTool(server, {
     name: "kamaan_sales_overview",
     title: "Sales Cockpit Overview",
@@ -125,6 +125,39 @@ export function registerSalesTools(server: McpServer): void {
       }),
   });
 
+  if (localFiles) registerLocalFileTools(server);
+
+  registerKamaanTool(server, {
+    name: "kamaan_sales_delete_lead",
+    title: "Delete Sales Lead",
+    description: "Permanently remove one lead and its history. High-risk: irreversible. Args: id.",
+    inputSchema: { id: z.string() },
+    risk: "high",
+    previewLabel: "delete a sales lead and its history",
+    handler: async (a) => {
+      await apiRequest("DELETE", `prospects/${a.id}`);
+      return { deleted: a.id };
+    },
+  });
+
+  registerKamaanTool(server, {
+    name: "kamaan_sales_delete_source",
+    title: "Delete Sales Lead Source",
+    description:
+      "Permanently remove a source and EVERY lead that came from it, with their history. High-risk: irreversible. " +
+      "Args: sourceId (from kamaan_sales_overview).",
+    inputSchema: { sourceId: z.string() },
+    risk: "high",
+    previewLabel: "delete a lead source and all of its leads",
+    handler: async (a) => {
+      await apiRequest("DELETE", `lead-sources/${a.sourceId}`);
+      return { deleted: a.sourceId };
+    },
+  });
+}
+
+/** Tools that read or write files on the machine running the server — local (stdio) mode only. */
+function registerLocalFileTools(server: McpServer): void {
   registerKamaanTool(server, {
     name: "kamaan_sales_import_file",
     title: "Import Sales Lead File",
@@ -164,34 +197,6 @@ export function registerSalesTools(server: McpServer): void {
       ]);
       await writeFile(String(a.filePath), JSON.stringify({ exportedAt: new Date().toISOString(), sources, prospects }, null, 1), "utf8");
       return { written: String(a.filePath), sources: sources.length, leads: prospects.length };
-    },
-  });
-
-  registerKamaanTool(server, {
-    name: "kamaan_sales_delete_lead",
-    title: "Delete Sales Lead",
-    description: "Permanently remove one lead and its history. High-risk: irreversible. Args: id.",
-    inputSchema: { id: z.string() },
-    risk: "high",
-    previewLabel: "delete a sales lead and its history",
-    handler: async (a) => {
-      await apiRequest("DELETE", `prospects/${a.id}`);
-      return { deleted: a.id };
-    },
-  });
-
-  registerKamaanTool(server, {
-    name: "kamaan_sales_delete_source",
-    title: "Delete Sales Lead Source",
-    description:
-      "Permanently remove a source and EVERY lead that came from it, with their history. High-risk: irreversible. " +
-      "Args: sourceId (from kamaan_sales_overview).",
-    inputSchema: { sourceId: z.string() },
-    risk: "high",
-    previewLabel: "delete a lead source and all of its leads",
-    handler: async (a) => {
-      await apiRequest("DELETE", `lead-sources/${a.sourceId}`);
-      return { deleted: a.sourceId };
     },
   });
 }
