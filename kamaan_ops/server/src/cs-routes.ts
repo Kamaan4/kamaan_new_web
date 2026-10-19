@@ -31,6 +31,7 @@ import {
   metaSetCampaignStatus,
   metaSetDailyBudget,
 } from "./cs-ads-actions";
+import { googleDiagnostics } from "./cs-google-diagnostics";
 
 /**
  * Client services — settings, the All clients board, live data sections,
@@ -305,6 +306,22 @@ router.post("/service-clients/:id/sync", ...view, async (req: Request, res: Resp
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Refresh failed" });
+  }
+});
+
+/** Read-only Google Ads health check (impression share, statuses, quality scores, targeting). Used by Claude. */
+router.get("/service-clients/:id/google-ads/diagnostics", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    const accounts = client.connections.filter((c) => c.service === "GOOGLE_ADS");
+    const account = req.query.accountId ? accounts.find((c) => c.externalId === String(req.query.accountId)) : accounts[0];
+    if (!account) return res.status(400).json({ message: `${client.name} has no Google Ads account linked.` });
+    const creds = await googleAdsCredentials(client.companyId);
+    res.json({ client: client.name, account: account.label || account.externalId, ...(await googleDiagnostics(creds, account.externalId)) });
+  } catch (err: any) {
+    console.error(err);
+    res.status(502).json({ message: err?.message || "Google Ads check failed" });
   }
 });
 

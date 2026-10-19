@@ -74,6 +74,26 @@ export function registerClientServicesTools(server: McpServer): void {
   });
 
   registerKamaanTool(server, {
+    name: "kamaan_google_ads_diagnostics",
+    title: "Google Ads Health Check",
+    description:
+      "Live, read-only Google Ads health check for a service client — use it to explain low impressions, no spend " +
+      "or poor results. Returns per campaign: Google's status and reasons, bidding strategy, daily budget, networks, " +
+      "and last-30-day impression share with the share lost to budget vs. ad rank; daily impressions for 14 days; " +
+      "ad groups; every keyword with status, quality score (expected CTR, ad relevance, landing page), current bid vs. " +
+      "first-page and top-of-page bid estimates and results; ads with approval and ad strength; top 30 search terms; " +
+      "location, radius and schedule targeting. `errors` lists any part Google refused. Money is in the account " +
+      "currency; percentages are 0-100. Args: client_id; optional account_id (Google Ads customer ID) if the client " +
+      "has several.",
+    inputSchema: { client_id: clientId, account_id: z.string().optional() },
+    risk: "read",
+    handler: (a) =>
+      apiRequest("GET", `service-clients/${a.client_id}/google-ads/diagnostics`, {
+        params: a.account_id ? { accountId: a.account_id } : {},
+      }),
+  });
+
+  registerKamaanTool(server, {
     name: "kamaan_get_service_client_report",
     title: "Service Client Monthly Report",
     description:
