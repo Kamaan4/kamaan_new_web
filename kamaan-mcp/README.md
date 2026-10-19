@@ -39,7 +39,31 @@ This gate is structural (server-side), so it holds regardless of which client UI
 
 ---
 
-## Setup
+## Online connector (recommended): any device, no install
+
+The same tools run on the live site at **`https://kamaansolutions.com/mcp`**
+(`src/http.ts`, started by `npm run render:start` next to the other services).
+Add it once in **claude.ai → Settings → Connectors → Add custom connector** with that
+address. Claude then opens a Kamaan "Connect Claude" page where you sign in with your
+own Ops email and password, and it works in Claude on the web, desktop and phone.
+
+- **No shared password.** Each person signs in as themselves; Claude acts with that
+  account's Ops permissions. Only `OWNER` and `ADMIN` accounts may connect.
+- **Sign-in server** lives in the Ops API: `kamaan_ops/server/src/mcp-oauth.ts`
+  (OAuth 2.1 + PKCE via the MCP SDK). Access tokens last 1 hour; refresh tokens last
+  90 days, are stored only as hashes, rotate on every use, and reusing an old one
+  cancels the sign-in. Only Claude's own return addresses (and loopback, for
+  Claude Code) can register.
+- **Gateway** (`gateway.cjs`) forwards `/mcp` to this server and the OAuth paths
+  (`/.well-known/oauth-*`, `/authorize`, `/token`, `/register`, `/revoke`,
+  `/oauth/approve`) to the Ops API.
+- **Not available online:** `kamaan_sales_import_file` / `kamaan_sales_export_file`
+  (they read and write files on the machine running the server, which online would
+  be the web server). Use the local setup below for those.
+- **Config:** `MCP_PUBLIC_URL` (default `https://kamaansolutions.com` in production; must
+  match in Ops and here), `MCP_HTTP_PORT` (4101), `KAMAAN_API_URL` (`http://127.0.0.1:4001`).
+
+## Local setup (stdio)
 
 ### 1. Create the scoped "Claude" service account
 

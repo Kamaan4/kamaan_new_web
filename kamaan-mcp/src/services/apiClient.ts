@@ -1,11 +1,17 @@
 /**
  * HTTP client for the Kamaan Billing/Ops API.
  *
- * Authenticates as the scoped "Claude" service account: either a pre-issued
- * JWT (KAMAAN_SERVICE_TOKEN) or email/password that we exchange for a JWT and
- * refresh automatically on 401 (tokens expire after 7 days server-side).
+ * Local (stdio) mode authenticates as the scoped "Claude" service account:
+ * either a pre-issued JWT (KAMAAN_SERVICE_TOKEN) or email/password that we
+ * exchange for a JWT and refresh automatically on 401 (tokens expire after 7
+ * days server-side).
+ *
+ * Online (HTTP) mode runs each request inside `withRequestToken`, so calls use
+ * the signed-in person's own token instead. That token is never refreshed
+ * here: Claude refreshes it through the sign-in server when it expires.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import axios, { AxiosError, type AxiosInstance, type Method } from "axios";
 import {
   API_BASE_URL,
@@ -24,6 +30,13 @@ const http: AxiosInstance = axios.create({
 });
 
 let cachedToken: string | null = SERVICE_TOKEN || null;
+
+const requestToken = new AsyncLocalStorage<string>();
+
+/** Run `fn` so every API call made inside it uses `token` (online mode). */
+export function withRequestToken<T>(token: string, fn: () => T): T {
+  return requestToken.run(token, fn);
+}
 
 /** True when we can re-authenticate without operator intervention. */
 function canRefresh(): boolean {
@@ -94,10 +107,11 @@ export async function apiRequest<T = unknown>(
       headers: { Authorization: `Bearer ${token}` },
     });
 
-  let token = await ensureToken();
+  const perRequest = requestToken.getStore();
+  let token = perRequest ?? (await ensureToken());
   let res = await send(token);
 
-  if (res.status === 401 && canRefresh()) {
+  if (res.status === 401 && !perRequest && canRefresh()) {
     cachedToken = null;
     token = await login();
     res = await send(token);

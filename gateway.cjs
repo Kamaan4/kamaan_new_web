@@ -23,6 +23,7 @@ const uploadMediaDir = path.join(kamaanWebRoot, 'media');
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 const kamaanTarget = process.env.KAMAAN_INTERNAL_URL || 'http://127.0.0.1:3001';
 const opsTarget = process.env.BILLING_INTERNAL_URL || process.env.OPS_INTERNAL_URL || 'http://127.0.0.1:4001';
+const mcpTarget = process.env.MCP_INTERNAL_URL || 'http://127.0.0.1:4101';
 
 // --- Per-page SEO / social meta (rendered at the edge for crawlers) -----------
 // The SPA sets <title>/description/OG tags with JS after load, but social
@@ -381,6 +382,32 @@ function opsProxy() {
 app.use(`${OPS_PUBLIC_PATH}/api/crm/intake`, (_req, res) => {
   res.status(404).type('text/plain').send('Not found');
 });
+
+// Online Claude connector (kamaan-mcp/src/http.ts) and its OAuth sign-in, which
+// lives in the ops server (kamaan_ops/server/src/mcp-oauth.ts). OAuth discovery
+// expects these at the site root, so they are forwarded as-is (http-proxy-middleware
+// v2 sends req.originalUrl, i.e. the full path, not the mount-stripped one).
+app.use(
+  '/mcp',
+  createProxyMiddleware({
+    target: mcpTarget,
+    changeOrigin: true,
+    proxyTimeout: 120000,
+    timeout: 120000,
+  })
+);
+const opsOAuthProxy = createProxyMiddleware({ target: opsTarget, changeOrigin: true });
+for (const p of [
+  '/.well-known/oauth-authorization-server',
+  '/.well-known/oauth-protected-resource',
+  '/authorize',
+  '/token',
+  '/register',
+  '/revoke',
+  '/oauth/approve',
+]) {
+  app.use(p, opsOAuthProxy);
+}
 
 app.use(`${OPS_PUBLIC_PATH}/api`, opsProxy());
 app.use(OPS_PUBLIC_PATH, opsProxy());

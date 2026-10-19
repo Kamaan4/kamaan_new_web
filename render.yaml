@@ -1,7 +1,8 @@
 # Render Blueprint for the Kamaan platform.
-# One web service runs all three processes via `npm run render:start`:
+# One web service runs all four processes via `npm run render:start`:
 #   - Kamaan content API  (127.0.0.1:3001)
 #   - Ops API             (127.0.0.1:4001)   ← what kamaan-mcp talks to, under /kamaan_ops
+#   - Claude connector    (127.0.0.1:4101)   ← kamaan-mcp online, served at /mcp
 #   - Gateway             (Render's $PORT)   ← serves the SPA + proxies /api and /kamaan_ops
 #
 # Deploy: push this repo, then in Render "New +" → "Blueprint" and pick this file.
@@ -74,6 +75,12 @@ services:
         sync: false
       # Supabase → Settings → API Keys → Secret keys → default (sb_secret_…).
       - key: SUPABASE_SECRET_KEY
+        sync: false
+
+      # Online Claude connector (https://<site>/mcp, kamaan-mcp/src/http.ts) and its
+      # sign-in pages (kamaan_ops/server/src/mcp-oauth.ts). Optional: both default to
+      # https://kamaansolutions.com in production. Set only if the public address changes.
+      - key: MCP_PUBLIC_URL
         sync: false
 
       # Optional Google OAuth (leave blank to disable).

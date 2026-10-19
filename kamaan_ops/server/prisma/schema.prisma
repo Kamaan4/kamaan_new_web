@@ -126,9 +126,35 @@ model User {
   projectMessagesSent            ProjectMessage[]        @relation("ProjectMessageStaffSender")
   taskTimeEntries                TaskTimeEntry[]
   taskAssignments                TaskAssignee[]
+  oauthRefreshTokens             OAuthRefreshToken[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Apps (Claude) that registered to sign in to Ops through the online connector (src/mcp-oauth.ts).
+model OAuthClient {
+  /// The OAuth client_id.
+  id            String              @id
+  /// Full registration as returned to the app: redirect URIs, name, secret.
+  data          Json
+  createdAt     DateTime            @default(now())
+  refreshTokens OAuthRefreshToken[]
+}
+
+/// Long-lived connector sign-ins. Only a SHA-256 hash of each token is stored; rotated on every use.
+model OAuthRefreshToken {
+  id        String      @id @default(cuid())
+  tokenHash String      @unique
+  client    OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId  String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([userId, clientId])
 }
 
 /// In-app alerts (e.g. task assigned by a teammate). Recipient is `userId`.
