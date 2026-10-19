@@ -57,6 +57,15 @@ own Ops email and password, and it works in Claude on the web, desktop and phone
 - **Gateway** (`gateway.cjs`) forwards `/mcp` to this server and the OAuth paths
   (`/.well-known/oauth-*`, `/authorize`, `/token`, `/register`, `/revoke`,
   `/oauth/approve`) to the Ops API.
+- **Full ad account control:** `kamaan_google_ads_query` (any GAQL read), `kamaan_google_ads_change`
+  (any create / edit / remove via GoogleAdsService.Mutate), `kamaan_google_ads_keyword_ideas`,
+  `kamaan_google_ads_diagnostics`, `kamaan_meta_ads_read` / `kamaan_meta_ads_change` (Marketing API),
+  `kamaan_upload_ad_image`, `kamaan_analytics_report` (GA4) and `kamaan_search_console_query`.
+  **Standing rule, enforced in Ops (`kamaan_ops/server/src/cs-ads-control.ts`): Claude never makes a campaign
+  go live.** Campaigns are created paused and can't be switched on; ad groups / ad sets and ads can be switched
+  on only inside a paused campaign; a running campaign's schedule can't be moved; there is no resume tool.
+  Removals need an explicit confirm, budgets are checked against the client's cap, only accounts linked to the
+  client can be touched, account / billing / access changes are impossible, and every change is logged.
 - **Not available online:** `kamaan_sales_import_file` / `kamaan_sales_export_file`
   (they read and write files on the machine running the server, which online would
   be the web server). Use the local setup below for those.
