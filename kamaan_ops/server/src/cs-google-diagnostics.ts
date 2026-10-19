@@ -41,7 +41,7 @@ export async function googleDiagnostics(creds: GoogleAdsCredentials, rawCustomer
           "campaign.target_cpa.target_cpa_micros, campaign.maximize_conversions.target_cpa_micros, " +
           "campaign.target_spend.cpc_bid_ceiling_micros, campaign.network_settings.target_google_search, " +
           "campaign.network_settings.target_search_network, campaign.network_settings.target_content_network, " +
-          "campaign.geo_target_type_setting.positive_geo_target_type, campaign.start_date, campaign.end_date, " +
+          "campaign.geo_target_type_setting.positive_geo_target_type, " +
           "campaign_budget.amount_micros, campaign_budget.delivery_method " +
           "FROM campaign WHERE campaign.status != 'REMOVED'"
       ),
@@ -138,8 +138,6 @@ export async function googleDiagnostics(creds: GoogleAdsCredentials, rawCustomer
         display: c.networkSettings?.targetContentNetwork ?? null,
       },
       locationOption: c.geoTargetTypeSetting?.positiveGeoTargetType,
-      startDate: c.startDate,
-      endDate: c.endDate,
       last30Days: {
         impressions: num(m.impressions) ?? 0,
         clicks: num(m.clicks) ?? 0,
