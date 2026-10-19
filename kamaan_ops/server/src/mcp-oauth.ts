@@ -454,6 +454,11 @@ export function createMcpOAuthRouter(): Router | null {
       sendSignInPage(res, { message: "Something went wrong signing in. Go back to Claude and try again." }, 500);
     });
   });
+  // Any other discovery address Claude probes (e.g. the root protected-resource document) must be a
+  // real 404, not the Ops app's HTML page, which would read as a broken 200 response.
+  router.use("/.well-known", (_req, res) => {
+    res.status(404).json({ error: "not_found" });
+  });
   console.info(`[mcp-oauth] Claude connector sign-in enabled for ${base}/mcp`);
   return router;
 }
