@@ -1,5 +1,6 @@
 import '@/css/checklist.css';
 import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Seo } from '@/components/Seo';
 import { JsonLd } from '@/components/JsonLd';
 import { breadcrumbJsonLd } from '@/lib/structuredData';
@@ -105,7 +106,8 @@ export function ChecklistPage() {
               </form>
               <p className="checklist-privacy">
                 We store your email to send the download and the occasional genuinely useful note.
-                Unsubscribe any time.
+                Unsubscribe any time.{' '}
+                <Link to="/privacy">Privacy Policy</Link>
               </p>
             </>
           )}

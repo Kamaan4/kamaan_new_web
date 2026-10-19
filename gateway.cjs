@@ -80,6 +80,15 @@ const STATIC_META = {
       { name: 'Website Launch Checklist', path: '/resources/website-launch-checklist' },
     ],
   },
+  '/privacy': {
+    title: 'Privacy Policy · Kamaan',
+    description:
+      'How Kamaan Solutions collects, uses, and protects personal data on kamaansolutions.com, our forms, and connected client tools.',
+    breadcrumb: [
+      { name: 'Home', path: '/' },
+      { name: 'Privacy Policy', path: '/privacy' },
+    ],
+  },
 };
 
 /** Real SPA routes that intentionally have no custom per-page meta above. */
@@ -106,6 +115,7 @@ const EXACT_REDIRECTS = {
   '/services/management/project-management': '/services',
   '/services/development': '/services',
   '/services/digital-marketing': '/services',
+  '/privacy-policy': '/privacy',
 };
 
 function resolveLegacyRedirect(pathname, search) {

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Seo } from '@/components/Seo';
 import { BOOKING_URL } from '@/lib/booking';
 import { submitSiteForm } from '@/lib/submitSiteForm';
@@ -344,6 +345,8 @@ export function WhiteLabelPage() {
 
         <p className="wl-apply-foot">
           Prefer email? <a href="mailto:info@kamaansolutions.com">info@kamaansolutions.com</a>
+          {' · '}
+          <Link to="/privacy">Privacy Policy</Link>
         </p>
       </section>
 

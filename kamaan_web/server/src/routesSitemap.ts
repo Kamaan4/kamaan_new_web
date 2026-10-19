@@ -16,6 +16,7 @@ const STATIC_PATHS = [
   '/team/aubi',
   '/white-label',
   '/resources/website-launch-checklist',
+  '/privacy',
 ];
 
 function xmlEscape(s: string): string {

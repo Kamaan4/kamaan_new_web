@@ -113,6 +113,13 @@
   margin: 14px 0 0 !important;
 }
 
+.checklist-privacy a {
+  color: var(--brand-mint);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .checklist-success {
   border-radius: 10px;
   background: rgba(116, 249, 213, 0.12);

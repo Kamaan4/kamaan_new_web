@@ -96,6 +96,8 @@ export function ContactPage() {
         <p className="contact-extra reveal">
           Prefer to talk?{' '}
           <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a> · {settings.contact_reply_sla}.
+          {' '}
+          <Link to="/privacy">Privacy Policy</Link>.
         </p>
         <p className="contact-extra reveal">
           Not ready to start yet? Grab our free{' '}

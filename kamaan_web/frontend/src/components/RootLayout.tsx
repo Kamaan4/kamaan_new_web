@@ -34,6 +34,7 @@ function shouldSkipKamaanMain(pathname: string) {
   if (pathname.startsWith('/white-label')) return true;
   if (pathname.startsWith('/services')) return true;
   if (pathname.startsWith('/free-audit')) return true;
+  if (pathname === '/privacy' || pathname === '/privacy-policy') return true;
   return false;
 }
 

@@ -1,5 +1,6 @@
 import '@/css/free-audit.css';
 import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Seo } from '@/components/Seo';
 import { BrandTicker } from '@/components/BrandTicker';
 import { apiFetch } from '@/lib/api';
@@ -255,7 +256,8 @@ export function AuditPage() {
                   </button>
                 </form>
                 <p className="audit-privacy">
-                  We only use this to send your audit and follow up if you&apos;d like help acting on it. No spam.
+                  We only use this to send your audit and follow up if you&apos;d like help acting on it. No spam.{' '}
+                  <Link to="/privacy">Privacy Policy</Link>
                 </p>
               </>
             )}

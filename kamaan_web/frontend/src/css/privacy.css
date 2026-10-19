@@ -1,0 +1,502 @@
+/* Privacy Policy — follows the inner-page system in main.css (page-hero, service-detail, services-cta). */
+
+/* body's overflow-x:hidden makes it a scroll container, which breaks the sticky block titles.
+   html already clips horizontal overflow, so body can stay visible here. */
+html[data-kamaan-route='/privacy'] body {
+  overflow-x: visible;
+}
+
+.privacy-page {
+  font-family: 'DM Sans', sans-serif;
+  color: var(--black);
+}
+
+/* ---- Hero (mirrors .page-hero) ---- */
+
+.privacy-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 140px 40px 40px;
+}
+
+.privacy-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--gray-mid);
+  margin-bottom: 18px;
+}
+
+.privacy-hero h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(40px, 6vw, 80px);
+  font-weight: 900;
+  letter-spacing: -2px;
+  line-height: 1.1;
+  color: var(--black);
+  max-width: 720px;
+}
+
+.privacy-hero-sub {
+  margin-top: 20px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--gray-mid);
+  max-width: 460px;
+}
+
+/* ---- Jump links ---- */
+
+.privacy-jump {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 40px 56px;
+}
+
+.privacy-jump ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.privacy-jump a {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 100px;
+  background: white;
+  color: var(--gray-dark);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.privacy-jump a:hover {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--cream);
+}
+
+/* ---- At a glance ---- */
+
+.privacy-glance {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 40px 72px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.privacy-glance-card {
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 20px;
+  padding: 36px;
+}
+
+.privacy-glance-card--dark {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--cream);
+}
+
+.privacy-glance-label {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-orange);
+  margin-bottom: 10px;
+}
+
+.privacy-glance-card h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+  margin-bottom: 20px;
+}
+
+.privacy-glance-card ul,
+.privacy-block-content ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.privacy-glance-card li,
+.privacy-block-content li {
+  position: relative;
+  padding-left: 20px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.privacy-glance-card li {
+  color: var(--gray-dark);
+}
+
+.privacy-glance-card--dark li {
+  color: rgba(245, 240, 232, 0.72);
+}
+
+.privacy-glance-card li::before,
+.privacy-block-content li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.7em;
+  width: 6px;
+  height: 6px;
+  background: var(--accent-orange);
+  border-radius: 50%;
+}
+
+.privacy-glance-card li:last-child,
+.privacy-block-content li:last-child {
+  margin-bottom: 0;
+}
+
+/* ---- Policy blocks (mirrors .service-detail-block) ---- */
+
+.privacy-blocks {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 40px 100px;
+}
+
+.privacy-block {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 48px;
+  align-items: start;
+  padding: 48px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  scroll-margin-top: calc(var(--site-nav-height, 64px) + 16px);
+}
+
+.privacy-block-head {
+  position: sticky;
+  top: calc(var(--site-nav-height, 64px) + 24px);
+}
+
+.privacy-block-num {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--accent-orange);
+  margin-bottom: 10px;
+}
+
+.privacy-block-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+  color: var(--black);
+}
+
+.privacy-block-content {
+  min-width: 0;
+  max-width: 680px;
+}
+
+.privacy-block-content h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gray-dark);
+  margin: 28px 0 12px;
+}
+
+.privacy-block-content h3:first-child {
+  margin-top: 0;
+}
+
+.privacy-block-content p,
+.privacy-block-content ul {
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--gray-dark);
+  margin-bottom: 16px;
+}
+
+.privacy-block-content > :last-child {
+  margin-bottom: 0;
+}
+
+.privacy-block-content li {
+  color: var(--gray-dark);
+}
+
+.privacy-block-content strong {
+  font-weight: 600;
+  color: var(--black);
+}
+
+.privacy-block-content a {
+  color: var(--black);
+  text-decoration: underline;
+  text-decoration-color: rgba(13, 13, 13, 0.3);
+  text-underline-offset: 3px;
+  transition: color 0.2s, text-decoration-color 0.2s;
+}
+
+.privacy-block-content a:hover {
+  color: var(--accent-orange);
+  text-decoration-color: currentColor;
+}
+
+.privacy-block-content code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  color: var(--black);
+  background: rgba(13, 13, 13, 0.05);
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.privacy-note {
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-left: 3px solid var(--accent-orange);
+  border-radius: 12px;
+  padding: 18px 20px;
+  color: var(--black) !important;
+}
+
+/* ---- Cookie table ---- */
+
+.privacy-table {
+  overflow-x: auto;
+  margin-bottom: 16px;
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.privacy-table:focus-visible {
+  outline: 2px solid var(--black);
+  outline-offset: 2px;
+}
+
+.privacy-table table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.privacy-table th,
+.privacy-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.privacy-table th {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gray-mid);
+}
+
+.privacy-table td {
+  color: var(--gray-dark);
+}
+
+.privacy-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* ---- Closing band (mirrors .services-cta-section) ---- */
+
+.privacy-cta {
+  background: var(--black);
+  padding: 80px 40px;
+  text-align: center;
+}
+
+.privacy-cta h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 900;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  color: var(--cream);
+  margin-bottom: 12px;
+}
+
+.privacy-cta p {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 15px;
+  line-height: 1.7;
+  max-width: 460px;
+  margin: 0 auto 28px;
+}
+
+.privacy-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.privacy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 32px;
+  border-radius: 100px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: opacity 0.2s, transform 0.2s, background 0.2s, color 0.2s;
+}
+
+.privacy-btn:hover {
+  transform: translateY(-1px);
+}
+
+.privacy-btn--accent {
+  background: var(--accent-orange);
+  color: white;
+}
+
+.privacy-btn--accent:hover {
+  opacity: 0.9;
+}
+
+.privacy-btn--ghost {
+  border: 1px solid rgba(245, 240, 232, 0.3);
+  color: var(--cream);
+}
+
+.privacy-btn--ghost:hover {
+  background: var(--cream);
+  color: var(--black);
+}
+
+.privacy-jump a:focus-visible,
+.privacy-block-content a:focus-visible,
+.privacy-btn:focus-visible {
+  outline: 2px solid var(--accent-orange);
+  outline-offset: 3px;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 900px) {
+  .privacy-block {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 40px 0;
+  }
+
+  .privacy-block-head {
+    position: static;
+  }
+
+  .privacy-block-title {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .privacy-hero {
+    padding: 120px 24px 32px;
+  }
+
+  .privacy-jump {
+    padding: 4px 24px 40px;
+  }
+
+  .privacy-jump ul {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -24px;
+    padding: 0 24px 4px;
+  }
+
+  .privacy-jump ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .privacy-jump a {
+    white-space: nowrap;
+  }
+
+  .privacy-glance {
+    grid-template-columns: 1fr;
+    padding: 0 24px 56px;
+    gap: 16px;
+  }
+
+  .privacy-glance-card {
+    padding: 28px 24px;
+  }
+
+  .privacy-glance-card h2 {
+    font-size: 24px;
+  }
+
+  .privacy-blocks {
+    padding: 0 24px 72px;
+  }
+
+  .privacy-cta {
+    padding: 64px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privacy-jump a,
+  .privacy-block-content a,
+  .privacy-btn {
+    transition: none;
+  }
+
+  .privacy-btn:hover {
+    transform: none;
+  }
+}
+
+@media print {
+  .privacy-jump,
+  .privacy-glance,
+  .privacy-cta {
+    display: none;
+  }
+
+  .privacy-block {
+    display: block;
+    break-inside: avoid;
+  }
+
+  .privacy-block-head {
+    position: static;
+    margin-bottom: 12px;
+  }
+}

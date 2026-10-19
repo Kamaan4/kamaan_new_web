@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useCallback } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { RootLayout } from '@/components/RootLayout';
 import { HomePage } from '@/pages/HomePage';
 import { Preloader, shouldShowPreloader } from '@/components/Preloader';
@@ -24,6 +24,7 @@ const LegacyBlogPostRedirect = lazy(() => named(import('@/pages/LegacyBlogPostRe
 const TeamPage = lazy(() => named(import('@/pages/TeamPage'), 'TeamPage'));
 const ChecklistPage = lazy(() => named(import('@/pages/ChecklistPage'), 'ChecklistPage'));
 const AuditPage = lazy(() => named(import('@/pages/AuditPage'), 'AuditPage'));
+const PrivacyPage = lazy(() => named(import('@/pages/PrivacyPage'), 'PrivacyPage'));
 const TeamMarketingPage = lazy(() => named(import('@/pages/team-marketing/TeamMarketingPage'), 'TeamMarketingPage'));
 const NotFoundPage = lazy(() => named(import('@/pages/NotFoundPage'), 'NotFoundPage'));
 
@@ -66,6 +67,8 @@ export default function App() {
           <Route path="team/founder" element={<TeamMarketingPage />} />
           <Route path="booking" element={<BookingPage />} />
           <Route path="resources/website-launch-checklist" element={<ChecklistPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="privacy-policy" element={<Navigate to="/privacy" replace />} />
           <Route
             path="white-label"
             element={
