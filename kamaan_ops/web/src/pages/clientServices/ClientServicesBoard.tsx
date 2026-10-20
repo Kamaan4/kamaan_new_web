@@ -26,6 +26,7 @@ import { useAuth } from "../../context/AuthContext";
 import { clientsApi, csApi, serviceClientsApi, type CsBoardRow } from "../../utils/api";
 import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
 import { CS_SERVICES, csPath, dateTimeLabel, errorMessage, moneyLabel } from "./sections";
+import { GoogleLoginBanners } from "../../components/GoogleLoginBanners";
 
 const HEALTH: Record<CsBoardRow["health"], { label: string; tone: StatusPillTone }> = {
   green: { label: "Healthy", tone: "green" },
@@ -110,6 +111,8 @@ export default function ClientServicesBoard() {
           </Button>
         )}
       </Stack>
+
+      <GoogleLoginBanners />
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

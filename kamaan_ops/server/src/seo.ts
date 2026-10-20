@@ -103,7 +103,7 @@ function pickAgencyGsc(
 /** Client services Google sign-in + the Kamaan Solutions GSC link, if both exist. */
 async function resolveAgencyGsc(companyId: string): Promise<AgencyGsc> {
   const settings = await getSettings(companyId);
-  const signedIn = Boolean(settings.googleRefreshTokenEnc);
+  const signedIn = Boolean(settings.googleRefreshTokenEnc) && !settings.googleLastError;
   const clients = await prisma.serviceClient.findMany({
     where: { companyId, status: "ACTIVE" },
     select: {

@@ -15,6 +15,7 @@ import {
   normalizeCustomerId,
   type GoogleAdsCredentials,
 } from "./google-ads-api";
+import { googleLoginAlerts } from "./google-login-status";
 
 /**
  * Marketing › Google Ads.
@@ -61,6 +62,7 @@ function credentialsFor(conn: ConnectionRow): GoogleAdsCredentials {
     developerToken: decryptSecret(conn.developerTokenEnc),
     refreshToken: decryptSecret(conn.refreshTokenEnc),
     managerCustomerId: conn.managerCustomerId,
+    companyId: conn.companyId,
   };
 }
 
@@ -190,6 +192,17 @@ export function allowedApiBase(raw: unknown, requestOrigin: string | undefined):
   if (!path.endsWith("/api")) return null;
   return `${url.origin}${path}`;
 }
+
+/** GET /google-logins — dead Ads / Client services Google sign-ins for the red banners. */
+router.get("/google-logins", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user: any = (req as any).user;
+    res.json(await googleLoginAlerts(user.companyId));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to load Google login status" });
+  }
+});
 
 /** GET /google-ads/connection — connection status (never includes secrets). */
 router.get("/google-ads/connection", ...viewAds, async (req: Request, res: Response) => {

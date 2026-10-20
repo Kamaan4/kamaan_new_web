@@ -1,7 +1,7 @@
 import dns from "dns/promises";
 import net from "net";
 import { OAuth2Client } from "google-auth-library";
-import { normalizeCustomerId, search, type GoogleAdsCredentials } from "./google-ads-api";
+import { normalizeCustomerId, rememberDeadAdsLogin, search, type GoogleAdsCredentials } from "./google-ads-api";
 import { metaRequest } from "./cs-sources";
 
 /**
@@ -49,6 +49,7 @@ async function googleCall<T>(creds: GoogleAdsCredentials, path: string, data: ob
     });
     return res.data;
   } catch (err: any) {
+    await rememberDeadAdsLogin(creds, err);
     const apiError = err?.response?.data?.error;
     const details = (apiError?.details ?? []).flatMap((d: any) => d?.errors ?? []);
     const msg = details.length

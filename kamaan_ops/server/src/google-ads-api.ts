@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { OAuth2Client } from "google-auth-library";
+import { GOOGLE_ADS_LOGIN_EXPIRED, isInvalidGrant, markGoogleAdsLoginDead } from "./google-login-status";
 
 /**
  * Google Ads access through one manager (MCC) account.
@@ -73,6 +74,8 @@ export type GoogleAdsCredentials = OAuthClientConfig & {
   refreshToken: string;
   /** Manager (MCC) customer ID, digits only. */
   managerCustomerId: string;
+  /** Set by callers so a dead refresh token can be recorded on the company row. */
+  companyId?: string;
 };
 
 /** "123-456-7890" / "1234567890" → "1234567890"; null if it isn't a 10-digit ID. */
@@ -91,8 +94,8 @@ function friendlyError(err: any): Error {
   const detail = apiError?.details?.[0]?.errors?.[0];
   const code = detail?.errorCode ? String(Object.values(detail.errorCode)[0] ?? "") : "";
 
-  if (err?.response?.data?.error === "invalid_grant") {
-    return new Error("Google sign-in has expired or was revoked. Sign in with Google again.");
+  if (isInvalidGrant(err)) {
+    return new Error(GOOGLE_ADS_LOGIN_EXPIRED);
   }
   if (code === "DEVELOPER_TOKEN_NOT_APPROVED") {
     return new Error("The developer token only has test access, so it can't reach real accounts yet.");
@@ -106,11 +109,18 @@ function friendlyError(err: any): Error {
     );
   }
   if (status === 401) {
-    return new Error("Google didn't accept the sign-in. Sign in with Google again.");
+    return new Error(GOOGLE_ADS_LOGIN_EXPIRED);
   }
   // Anything else: pass Google's own explanation through, with its error code.
   const message = detail?.message || apiError?.message || err?.message || "Google Ads request failed.";
   return new Error(code ? `${message} (${code})` : message);
+}
+
+/** Record a dead Ads refresh token when Google says invalid_grant. */
+export async function rememberDeadAdsLogin(creds: GoogleAdsCredentials, err: unknown): Promise<void> {
+  if (isInvalidGrant(err) && creds.companyId) {
+    await markGoogleAdsLoginDead(creds.companyId);
+  }
 }
 
 /** Run a GAQL query against one customer (through the manager account), following pagination. */
@@ -135,6 +145,7 @@ export async function search<T>(creds: GoogleAdsCredentials, customerId: string,
       pageToken = res.data.nextPageToken || undefined;
     } while (pageToken);
   } catch (err) {
+    await rememberDeadAdsLogin(creds, err);
     throw friendlyError(err);
   }
   return out;

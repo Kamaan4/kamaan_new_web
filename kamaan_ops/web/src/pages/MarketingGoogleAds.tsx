@@ -20,7 +20,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { CheckCircle, Insights, Link as LinkIcon, Refresh } from "@mui/icons-material";
+import { Cancel, CheckCircle, Insights, Link as LinkIcon, Refresh } from "@mui/icons-material";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -210,6 +210,7 @@ export default function MarketingGoogleAds() {
   };
 
   const connected = connection?.connected ?? false;
+  const disconnected = connection?.status === "ERROR";
   const saved = connection?.saved ?? false;
   const redirectAddress = `${getAbsoluteApiBase()}/google-ads/oauth/callback`;
 
@@ -240,6 +241,8 @@ export default function MarketingGoogleAds() {
         </Typography>
         {connected ? (
           <Chip size="small" color="success" icon={<CheckCircle />} label="Connected" sx={{ ml: 1 }} />
+        ) : disconnected ? (
+          <Chip size="small" color="error" icon={<Cancel />} label="Disconnected" sx={{ ml: 1 }} />
         ) : (
           !loading && <Chip size="small" label="Not connected yet" sx={{ ml: 1 }} />
         )}
@@ -403,9 +406,15 @@ export default function MarketingGoogleAds() {
                         severity="error"
                         sx={{ mt: 2 }}
                         action={
-                          <Button color="inherit" size="small" onClick={() => void refresh()} disabled={syncing}>
-                            Try again
-                          </Button>
+                          /sign[- ]?in again/i.test(connection.lastError) && canManage ? (
+                            <Button color="inherit" size="small" onClick={() => void signIn()} disabled={signingIn}>
+                              Sign in again
+                            </Button>
+                          ) : (
+                            <Button color="inherit" size="small" onClick={() => void refresh()} disabled={syncing}>
+                              Try again
+                            </Button>
+                          )
                         }
                       >
                         {connection.lastError}

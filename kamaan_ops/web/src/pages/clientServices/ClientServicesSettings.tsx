@@ -82,7 +82,10 @@ export default function ClientServicesSettings() {
           <CardContent>
             <Stack direction="row" alignItems="center" gap={1.5} sx={{ mb: 1 }}>
               <Typography variant="h6" fontWeight={700}>Google</Typography>
-              <StatusPill label={settings.google.connected ? "Connected" : "Not connected"} tone={settings.google.connected ? "green" : "neutral"} />
+              <StatusPill
+                label={settings.google.connected ? "Connected" : settings.google.lastError ? "Disconnected" : "Not connected"}
+                tone={settings.google.connected ? "green" : settings.google.lastError ? "red" : "neutral"}
+              />
             </Stack>
             <Typography color="text.secondary" sx={{ maxWidth: 640 }}>
               One sign-in covers client files in Google Drive, Search Console and Analytics. Google Ads has its own
@@ -94,12 +97,17 @@ export default function ClientServicesSettings() {
                 Save your Google details under Agency → Marketing → Google Ads first. This sign-in reuses them.
               </Alert>
             )}
+            {settings.google.lastError && (
+              <Alert severity="error" sx={{ mt: 2 }}>
+                {settings.google.lastError}
+              </Alert>
+            )}
             {canManage && (
               <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
                 <Button variant="contained" onClick={signIn} disabled={busy || !settings.google.ready}>
-                  {settings.google.connected ? "Sign in again" : "Sign in with Google"}
+                  {settings.google.connected || settings.google.lastError ? "Sign in again" : "Sign in with Google"}
                 </Button>
-                {settings.google.connected && (
+                {(settings.google.connected || settings.google.lastError) && (
                   <Button color="inherit" disabled={busy} onClick={() => window.confirm("Disconnect Google from Client services?") && run(csApi.disconnectGoogle, "Failed to disconnect")}>
                     Disconnect
                   </Button>

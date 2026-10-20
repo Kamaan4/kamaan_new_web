@@ -1,6 +1,7 @@
 import { OAuth2Client } from "google-auth-library";
 import prisma from "./prisma";
 import { decryptSecret, encryptSecret, type OAuthClientConfig } from "./google-ads-api";
+import { CS_GOOGLE_LOGIN_EXPIRED, isInvalidGrant, markCsGoogleLoginDead } from "./google-login-status";
 
 /**
  * Client services — the company's Google sign-in for Drive, Search Console and
@@ -33,7 +34,11 @@ export async function getSettings(companyId: string) {
 export async function oauthClientConfig(companyId: string): Promise<OAuthClientConfig | null> {
   const conn = await prisma.googleAdsConnection.findUnique({ where: { companyId } });
   if (!conn) return null;
-  return { clientId: conn.oauthClientId, clientSecret: decryptSecret(conn.oauthClientSecretEnc) };
+  try {
+    return { clientId: conn.oauthClientId, clientSecret: decryptSecret(conn.oauthClientSecretEnc) };
+  } catch {
+    return null;
+  }
 }
 
 export function csGoogleAuthUrl(cfg: OAuthClientConfig, redirectUri: string, state: string): string {
@@ -85,15 +90,22 @@ export async function googleClient(companyId: string): Promise<OAuth2Client> {
   }
   const client = new OAuth2Client(cfg);
   client.setCredentials({ refresh_token: decryptSecret(settings.googleRefreshTokenEnc) });
+  const rawRequest = client.request.bind(client) as (opts: unknown) => Promise<unknown>;
+  client.request = (async (opts: unknown) => {
+    try {
+      return await rawRequest(opts);
+    } catch (err) {
+      if (isInvalidGrant(err)) await markCsGoogleLoginDead(companyId);
+      throw err;
+    }
+  }) as unknown as typeof client.request;
   return client;
 }
 
 /** Turn a Google API failure into a sentence a person can act on. */
 export function googleErrorMessage(err: any): string {
+  if (isInvalidGrant(err)) return CS_GOOGLE_LOGIN_EXPIRED;
   const data = err?.response?.data;
-  if (data?.error === "invalid_grant") {
-    return "Google sign-in has expired or was revoked. Sign in with Google again under Client services → Settings.";
-  }
   const apiError = data?.error;
   const message = (typeof apiError === "object" && apiError?.message) || err?.message || "Google request failed.";
   if (/has not been used in project|is disabled/i.test(message)) {

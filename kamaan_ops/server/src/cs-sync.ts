@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { decryptSecret, type GoogleAdsCredentials } from "./google-ads-api";
+import { isInvalidGrant, markCsGoogleLoginDead, markGoogleAdsLoginDead } from "./google-login-status";
 import { getSettings, googleClient } from "./cs-google";
 import { convert, type Fx } from "./cs-fx";
 import {
@@ -39,6 +40,7 @@ export async function googleAdsCredentials(companyId: string): Promise<GoogleAds
     developerToken: decryptSecret(conn.developerTokenEnc),
     refreshToken: decryptSecret(conn.refreshTokenEnc),
     managerCustomerId: conn.managerCustomerId,
+    companyId,
   };
 }
 
@@ -91,6 +93,10 @@ export async function syncClient(serviceClientId: string): Promise<void> {
       });
       await saveSnapshot(client.id, conn.service, summary.numbers);
     } catch (err: any) {
+      if (isInvalidGrant(err)) {
+        if (conn.service === "GOOGLE_ADS") await markGoogleAdsLoginDead(client.companyId);
+        if (conn.service === "GSC" || conn.service === "GA4") await markCsGoogleLoginDead(client.companyId);
+      }
       await prisma.serviceClientConnection.update({
         where: { id: conn.id },
         data: { status: "ERROR", lastError: String(err?.message || err).slice(0, 500) },

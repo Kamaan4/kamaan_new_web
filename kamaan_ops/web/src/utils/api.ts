@@ -343,6 +343,15 @@ export function getAbsoluteApiBase(): string {
   return /^https?:\/\//i.test(base) ? base : `${window.location.origin}${base}`;
 }
 
+export type GoogleLoginAlert = {
+  source: 'google-ads' | 'client-services';
+  message: string;
+};
+
+export const googleLoginsApi = {
+  list: () => apiRequest<GoogleLoginAlert[]>('/google-logins'),
+};
+
 export const googleAdsApi = {
   connection: () => apiRequest<GoogleAdsConnection>('/google-ads/connection'),
   saveConnection: (data: {

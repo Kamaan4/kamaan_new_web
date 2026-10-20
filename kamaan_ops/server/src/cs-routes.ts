@@ -78,7 +78,7 @@ async function settingsState(companyId: string) {
     google: {
       /** False until the Google details are saved under Agency → Marketing → Google Ads. */
       ready: Boolean(cfg),
-      connected: Boolean(s.googleRefreshTokenEnc),
+      connected: Boolean(s.googleRefreshTokenEnc) && !s.googleLastError,
       email: s.googleEmail,
       lastError: s.googleLastError,
     },

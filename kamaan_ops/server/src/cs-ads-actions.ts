@@ -1,5 +1,5 @@
 import { OAuth2Client } from "google-auth-library";
-import { normalizeCustomerId, search, type GoogleAdsCredentials } from "./google-ads-api";
+import { normalizeCustomerId, rememberDeadAdsLogin, search, type GoogleAdsCredentials } from "./google-ads-api";
 import { metaRequest, normalizeAdAccountId } from "./cs-sources";
 
 /**
@@ -24,6 +24,7 @@ async function googleMutate(creds: GoogleAdsCredentials, customerId: string, res
     });
     return res.data;
   } catch (err: any) {
+    await rememberDeadAdsLogin(creds, err);
     const apiError = err?.response?.data?.error;
     const detail = apiError?.details?.[0]?.errors?.[0]?.message;
     throw new Error(detail || apiError?.message || err?.message || "Google Ads refused the change.");

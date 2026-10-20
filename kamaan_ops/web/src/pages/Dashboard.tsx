@@ -31,6 +31,7 @@ import { apiRequest } from "../utils/api";
 import { useFlowPage } from "../hooks/useFlowTheme";
 import { flowGradient } from "../theme/flowUpTheme";
 import { StatusPill } from "../components/StatusPill";
+import { GoogleLoginBanners } from "../components/GoogleLoginBanners";
 
 interface DashboardActivityRow {
   id: string;
@@ -745,6 +746,8 @@ export default function Dashboard() {
           </Typography>
         </Box>
       </Stack>
+
+      <GoogleLoginBanners />
 
       {/* Financial KPIs */}
       <Box
