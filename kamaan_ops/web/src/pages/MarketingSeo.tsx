@@ -1,4 +1,5 @@
 import React from "react";
+import { Link as RouterLink } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -23,7 +24,6 @@ import {
   Add,
   Delete,
   TrendingUp,
-  Link as LinkIcon,
   CheckCircle,
   Refresh,
 } from "@mui/icons-material";
@@ -69,9 +69,6 @@ export default function MarketingSeo() {
   const [error, setError] = React.useState<string | null>(null);
   const [newKeyword, setNewKeyword] = React.useState("");
   const [adding, setAdding] = React.useState(false);
-
-  const [propertyInput, setPropertyInput] = React.useState("");
-  const [connecting, setConnecting] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -86,7 +83,6 @@ export default function MarketingSeo() {
       setSummary(s);
       setKeywords(k);
       setConnection(c);
-      if (c.propertyUrl) setPropertyInput(c.propertyUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load SEO data");
     } finally {
@@ -97,26 +93,6 @@ export default function MarketingSeo() {
   React.useEffect(() => {
     void load();
   }, [load]);
-
-  const connect = async () => {
-    const url = propertyInput.trim();
-    if (!url) return;
-    setConnecting(true);
-    setError(null);
-    try {
-      const c = await seoApi.saveConnection(url);
-      setConnection(c);
-      if (c.connected) {
-        const [s, k] = await Promise.all([seoApi.summary(), seoApi.listKeywords()]);
-        setSummary(s);
-        setKeywords(k);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to connect");
-    } finally {
-      setConnecting(false);
-    }
-  };
 
   const refresh = async () => {
     setSyncing(true);
@@ -131,16 +107,6 @@ export default function MarketingSeo() {
       setError(e instanceof Error ? e.message : "Failed to refresh");
     } finally {
       setSyncing(false);
-    }
-  };
-
-  const disconnect = async () => {
-    setError(null);
-    try {
-      await seoApi.disconnect();
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to disconnect");
     }
   };
 
@@ -166,14 +132,15 @@ export default function MarketingSeo() {
     try {
       await seoApi.deleteKeyword(id);
     } catch {
-      setKeywords(prev); // revert on failure
+      setKeywords(prev);
     }
   };
 
   const fmt = (n: number | null, suffix = "") => (n === null || n === undefined ? "—" : `${n}${suffix}`);
   const fmtPct = (n: number | null) => (n === null || n === undefined ? "—" : `${Math.round(n * 100)}%`);
 
-  const connected = connection?.connected ?? false;
+  const connected = summary?.connected ?? connection?.connected ?? false;
+  const setupNote = summary?.note || connection?.lastError || "";
 
   return (
     <Box>
@@ -223,99 +190,16 @@ export default function MarketingSeo() {
         </Box>
       ) : (
         <>
-          {/* Connection panel — shown until live data is flowing */}
           {!connected && (
-            <Card sx={{ mb: 3 }}>
-              <CardContent>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-                  <LinkIcon color="primary" />
-                  <Typography variant="subtitle1" fontWeight={700}>
-                    Connect Google Search Console
-                  </Typography>
-                </Stack>
-
-                {connection && !connection.configured ? (
-                  <Alert severity="warning" sx={{ mb: 1 }}>
-                    Search Console isn't set up on the server yet. The one-time service-account key
-                    needs to be added before you can connect. (This is a setup step for your
-                    administrator.)
-                  </Alert>
-                ) : (
-                  <>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      Two quick steps:
-                      <br />
-                      <strong>1.</strong> In Search Console → <em>Settings → Users and
-                      permissions</em>, add this email as a user:
-                    </Typography>
-
-                    {connection?.serviceAccountEmail && (
-                      <Box
-                        sx={{
-                          mb: 2,
-                          p: 1.25,
-                          borderRadius: 1,
-                          bgcolor: "action.hover",
-                          fontFamily: "var(--brand-font-label, monospace)",
-                          fontSize: 14,
-                          wordBreak: "break-all",
-                        }}
-                      >
-                        {connection.serviceAccountEmail}
-                      </Box>
-                    )}
-
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                      <strong>2.</strong> Paste your property below — either a domain
-                      (<code>sc-domain:yoursite.com</code>) or the full site URL
-                      (<code>https://yoursite.com/</code>). Find it at the top-left of Search Console.
-                    </Typography>
-
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                      <TextField
-                        size="small"
-                        fullWidth
-                        placeholder="https://kamaansolutions.com/  or  sc-domain:kamaansolutions.com"
-                        value={propertyInput}
-                        onChange={(e) => setPropertyInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void connect();
-                        }}
-                      />
-                      <Button
-                        variant="contained"
-                        onClick={() => void connect()}
-                        disabled={connecting || !propertyInput.trim()}
-                        startIcon={connecting ? <CircularProgress size={16} /> : <LinkIcon />}
-                        sx={{ whiteSpace: "nowrap" }}
-                      >
-                        Connect
-                      </Button>
-                    </Stack>
-
-                    {connection?.status === "ERROR" && connection.lastError && (
-                      <Alert severity="error" sx={{ mt: 2 }}>
-                        {connection.lastError}
-                      </Alert>
-                    )}
-
-                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-                      Need the setup steps?{" "}
-                      <Link
-                        href="https://search.google.com/search-console"
-                        target="_blank"
-                        rel="noopener"
-                      >
-                        Open Search Console
-                      </Link>
-                    </Typography>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+            <Alert severity="info" sx={{ mb: 3 }}>
+              {setupNote ||
+                "This tab uses the Client services Google sign-in and the Search Console property linked on the Kamaan Solutions client."}{" "}
+              <Link component={RouterLink} to="/app/cs/settings">
+                Client services → Settings
+              </Link>
+            </Alert>
           )}
 
-          {/* KPI row */}
           <Stack direction="row" spacing={2} sx={{ mb: 3, flexWrap: "wrap", gap: 2 }}>
             <Kpi label="Clicks" value={fmt(summary?.metrics.clicks ?? null)} />
             <Kpi label="Impressions" value={fmt(summary?.metrics.impressions ?? null)} />
@@ -323,7 +207,6 @@ export default function MarketingSeo() {
             <Kpi label="Avg. position" value={fmt(summary?.metrics.avgPosition ?? null)} />
           </Stack>
 
-          {/* Keyword watchlist */}
           <Card sx={{ mb: 3 }}>
             <CardContent>
               <Typography variant="subtitle1" fontWeight={700} gutterBottom>
@@ -333,7 +216,7 @@ export default function MarketingSeo() {
                 The search terms you want to rank for.{" "}
                 {connected
                   ? "Live positions are shown next to each term (from the last 28 days)."
-                  : "Live positions fill in once Google Search Console is connected."}
+                  : "Live positions fill in once Search Console is connected."}
               </Typography>
 
               <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
@@ -386,7 +269,6 @@ export default function MarketingSeo() {
             </CardContent>
           </Card>
 
-          {/* Top queries / pages */}
           <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
@@ -419,7 +301,7 @@ export default function MarketingSeo() {
                   <Typography variant="body2" color="text.secondary">
                     {connected
                       ? "No search-term data yet for the last 28 days."
-                      : "Connect Search Console to see your top search terms."}
+                      : "Connect Search Console in Client services to see your top search terms."}
                   </Typography>
                 )}
               </CardContent>
@@ -454,20 +336,12 @@ export default function MarketingSeo() {
                   <Typography variant="body2" color="text.secondary">
                     {connected
                       ? "No page data yet for the last 28 days."
-                      : "Connect Search Console to see your top pages."}
+                      : "Connect Search Console in Client services to see your top pages."}
                   </Typography>
                 )}
               </CardContent>
             </Card>
           </Stack>
-
-          {connected && (
-            <Box sx={{ mt: 3 }}>
-              <Button size="small" color="inherit" onClick={() => void disconnect()}>
-                Disconnect Search Console
-              </Button>
-            </Box>
-          )}
         </>
       )}
     </Box>

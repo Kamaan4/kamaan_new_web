@@ -10,7 +10,8 @@ export function registerMarketingTools(server: McpServer): void {
     title: "SEO Summary",
     description:
       "Get the SEO channel summary: clicks, impressions, click-through rate, average position, and top " +
-      "queries/pages. Until Google Search Console is connected, returns connected=false with a note.",
+      "queries/pages. Uses the Client services Google sign-in and the Kamaan Solutions Search Console " +
+      "link. Until that is in place, returns connected=false with a note.",
     inputSchema: {},
     risk: "read",
     handler: () => apiRequest("GET", "seo/summary"),

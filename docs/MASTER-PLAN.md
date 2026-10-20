@@ -18,7 +18,7 @@ Five layers, all deployed as **one Render service** on **one Supabase database**
 | **Public website** (kamaansolutions.com) | ✅ Live | Home, 25 story-scroll service pages, works/case studies, blog, team, white-label, booking, contact. GA4 + GTM + Clarity + Meta Pixel installed. Content CMS + Leads list at `/admin`. |
 | **Ops platform** (`/kamaan_ops`) | ✅ Live | Billing (quotes→invoices, partial payments — redesigned July 2026), CRM (pipeline/contacts/deals), **Projects & Tasks keystone — built** (projects, task workflow, time tracking, allocation inbox), EMS (shifts/hiring/supervision + desktop Employee Agent), chat, roles & permissions. |
 | **Client portal** | ✅ Built, unused | Login → overview, my project, quotes (approve), invoices. No real client on it yet. |
-| **Marketing hub** (in ops) | 🟡 Partial | SEO tab pulls live Google Search Console data. Meta / Google Ads tabs exist as screens but no live ad data yet. |
+| **Marketing hub** (in ops) | 🟡 Partial | SEO tab reads Search Console through the Client services Google sign-in (Kamaan Solutions GSC link). Meta / Google Ads tabs exist as screens; Ads needs the manager-account sign-in. |
 | **Claude control layer** (`kamaan-mcp`) | ✅ Built | Tools for billing, clients, CRM, marketing, messaging, people. Risky actions confirm first. |
 
 ### The headline gap
@@ -61,7 +61,7 @@ in ops. Top pain (leads) and best tool (CRM) aren't connected. Phase 1 fixes thi
 - Sales (CRM) — Pipeline · Contacts · Deals · Overview → **[Phase 1] website leads land here**
 - Work — Projects (Client → Project → Task) · Kanban · List · Your Work · Allocation inbox · Time tracking
 - Team (EMS) — Shifts · Calendar · Attendance · Hiring · Supervise (Employee Agent telemetry)
-- Marketing — Overview · SEO (live GSC) · Meta **[Phase 3: live data]** · Google Ads **[Phase 3: live data]**
+- Marketing — Overview · SEO (Search Console via Client services sign-in) · Meta **[Phase 3: live data]** · Google Ads **[Phase 3: live data]**
 - Chat — group + direct messages
 - Admin — users, teams, roles & permissions, company settings
 
@@ -123,10 +123,10 @@ Not a code phase — see the step-by-step runbook in [ACTIVATION-GUIDE.md](ACTIV
 
 ### Phase 3 — Live marketing intelligence _(⏸ blocked on your credentials)_
 The Meta Ads & Google Ads tabs are built as "not connected yet" shells; they go live when API
-access is added (mirroring the already-live SEO/Search Console tab). **Claude can't create these
+access is added. SEO already uses the Client services Google sign-in. **Claude can't create these
 credentials** — they live in your Meta/Google accounts. Exact checklist + build order in
 [ACTIVATION-GUIDE.md](ACTIVATION-GUIDE.md).
-- GA4 reporting (easiest first — service-account key, like GSC)
+- GA4 reporting (Client services Analytics link)
 - Meta Ads + Google Ads live spend & results into their tabs
 - Lead-source join (foundation shipped in Phase 1: every lead carries source + UTM)
 - Claude: "how did Meta do this week vs what those leads are worth?"

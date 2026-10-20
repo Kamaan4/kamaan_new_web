@@ -53,7 +53,6 @@ model Company {
   companyCustomRoles CompanyCustomRole[]
   homeSpaces         HomeSpace[]
   seoKeywords        SeoKeyword[]
-  seoConnection      SeoConnection?
   googleAdsConnection GoogleAdsConnection?
   googleAdsAccounts   GoogleAdsAccount[]
   projects           Project[]
@@ -1088,26 +1087,6 @@ model Deal {
 
   @@index([companyId, boardKey])
   @@index([clientId])
-}
-
-/// Marketing › SEO — a company's link to its Google Search Console property.
-/// One per company. `cacheJson` holds the last synced summary so the dashboard
-/// loads instantly; `status` is PENDING | CONNECTED | ERROR.
-model SeoConnection {
-  id        String   @id @default(cuid())
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  companyId String   @unique
-
-  /// GSC property, e.g. "https://kamaansolutions.com/" or "sc-domain:kamaansolutions.com".
-  propertyUrl  String
-  status       String    @default("PENDING")
-  lastError    String?
-  lastSyncedAt DateTime?
-  /// Cached SeoSummary payload (metrics, topQueries, topPages) from the last sync.
-  cacheJson    Json?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
 
 /// Marketing › Google Ads — the agency's manager (MCC) connection. One per company.

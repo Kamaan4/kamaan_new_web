@@ -275,7 +275,7 @@ export type SeoSummary = {
   connected: boolean;
   configured: boolean;
   provider: string;
-  status: 'PENDING' | 'CONNECTED' | 'ERROR' | 'NOT_CONFIGURED' | 'NOT_CONNECTED';
+  status: 'CONNECTED' | 'ERROR' | 'NOT_CONNECTED';
   range: { from: string | null; to: string | null };
   metrics: {
     clicks: number | null;
@@ -290,7 +290,6 @@ export type SeoSummary = {
 
 export type SeoConnection = {
   configured: boolean;
-  serviceAccountEmail: string | null;
   connected: boolean;
   status: string;
   propertyUrl: string | null;
@@ -309,13 +308,7 @@ export const seoApi = {
   deleteKeyword: (id: string) =>
     apiRequest<void>(`/seo/keywords/${id}`, { method: 'DELETE' }),
   connection: () => apiRequest<SeoConnection>('/seo/connection'),
-  saveConnection: (propertyUrl: string) =>
-    apiRequest<SeoConnection>('/seo/connection', {
-      method: 'PUT',
-      body: JSON.stringify({ propertyUrl }),
-    }),
   sync: () => apiRequest<SeoConnection>('/seo/sync', { method: 'POST' }),
-  disconnect: () => apiRequest<void>('/seo/connection', { method: 'DELETE' }),
 };
 
 export type GoogleAdsConnection = {

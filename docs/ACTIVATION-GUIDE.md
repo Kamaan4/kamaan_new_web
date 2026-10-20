@@ -51,9 +51,9 @@ developer — it's you (and eventually your team) living in the ops platform at
 
 The Marketing hub's **Meta Ads** and **Google Ads** tabs are already built as
 "connection" screens that say *"Not connected yet"* and collect the credentials
-each platform needs. They go live the moment real API access is added — the wiring
-mirrors the **SEO tab**, which already pulls live Google Search Console data via a
-service-account key (`GSC_SERVICE_ACCOUNT_KEY`).
+each platform needs. They go live the moment real API access is added. The **SEO tab**
+already reads Search Console through the Client services Google sign-in and the
+Kamaan Solutions GSC link — there is no separate SEO login.
 
 **Claude cannot create these credentials for you** — they live in your Meta and
 Google accounts and involve app setup, tokens, and consent screens. Here's exactly
@@ -67,8 +67,8 @@ tab's live `/summary` endpoint is wired up (same shape as the SEO summary).
 | **GA4** | A **service-account JSON key** granted Viewer on the GA4 property, and the **Property ID** | Google Cloud console → service account; GA4 Admin → property access | `GA4_SERVICE_ACCOUNT_KEY`, `GA4_PROPERTY_ID` |
 
 ### Build order once credentials arrive (each is small and independent)
-1. **GA4** first — it needs only a service-account key (same auth style as GSC,
-   which already works), and it powers the "traffic & conversions" overview.
+1. **GA4** first — link the Analytics property on the client in Client services
+   (same Google sign-in as Search Console). It powers the "traffic & conversions" overview.
 2. **Meta Ads** — spend, results, ROAS into the Meta tab + the MCP.
 3. **Google Ads** — paid-search spend & results into the Google Ads tab + the MCP.
 4. **Lead-source join** — attribute each CRM lead to its channel. The foundation
