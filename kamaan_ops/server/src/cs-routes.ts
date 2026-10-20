@@ -7,7 +7,7 @@ import { encryptSecret } from "./google-ads-api";
 import { allowedApiBase } from "./google-ads";
 import { getSharedBrowser } from "./pdfChromium";
 import { computeClientFinancialSnapshot } from "./client-financials";
-import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, oauthClientConfig } from "./cs-google";
+import { CS_GOOGLE_STATE_KIND, csGoogleAuthUrl, getSettings, googleClient, googleErrorMessage, oauthClientConfig } from "./cs-google";
 import { metaRequest, money, type ChartMeasure, type SectionChart, type SectionSummary } from "./cs-sources";
 import { uploadToNamedFolder } from "./cs-drive";
 import { convert, getFx, type Fx } from "./cs-fx";
@@ -31,6 +31,23 @@ import {
   metaSetCampaignStatus,
   metaSetDailyBudget,
 } from "./cs-ads-actions";
+import { googleDiagnostics } from "./cs-google-diagnostics";
+import {
+  GuardError,
+  fetchPublicImage,
+  ga4Report,
+  googleApplyChanges,
+  googleKeywordIdeas,
+  googleQuery,
+  googleUploadImage,
+  gscQuery,
+  metaApplyWrite,
+  metaRead,
+  metaUploadImage,
+  planGoogleChanges,
+  planMetaWrite,
+} from "./cs-ads-control";
+import { readClientImage } from "./cs-drive";
 
 /**
  * Client services — settings, the All clients board, live data sections,
@@ -308,6 +325,22 @@ router.post("/service-clients/:id/sync", ...view, async (req: Request, res: Resp
   }
 });
 
+/** Read-only Google Ads health check (impression share, statuses, quality scores, targeting). Used by Claude. */
+router.get("/service-clients/:id/google-ads/diagnostics", ...view, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    const accounts = client.connections.filter((c) => c.service === "GOOGLE_ADS");
+    const account = req.query.accountId ? accounts.find((c) => c.externalId === String(req.query.accountId)) : accounts[0];
+    if (!account) return res.status(400).json({ message: `${client.name} has no Google Ads account linked.` });
+    const creds = await googleAdsCredentials(client.companyId);
+    res.json({ client: client.name, account: account.label || account.externalId, ...(await googleDiagnostics(creds, account.externalId)) });
+  } catch (err: any) {
+    console.error(err);
+    res.status(502).json({ message: err?.message || "Google Ads check failed" });
+  }
+});
+
 router.get("/service-clients/:id/activity", ...view, async (req: Request, res: Response) => {
   try {
     const client = await ownedClient(req);
@@ -506,7 +539,11 @@ router.post("/service-clients/:id/ads/actions", ...manage, async (req: Request, 
     const platform = body.platform === "meta" ? "meta" : body.platform === "google" ? "google" : null;
     const action = String(body.action || "");
     if (!platform) return res.status(400).json({ message: "platform must be 'google' or 'meta'." });
-    if (!["pause", "resume", "set_budget", "create_campaign"].includes(action)) return res.status(400).json({ message: "Unknown action." });
+    if (action === "resume") {
+      // Standing rule: Claude never makes a campaign go live. The owner switches campaigns on themselves.
+      return res.status(403).json({ message: "Refused: switching a campaign on is done by you in Google Ads / Meta Ads Manager, not by Claude." });
+    }
+    if (!["pause", "set_budget", "create_campaign"].includes(action)) return res.status(400).json({ message: "Unknown action." });
 
     const service = platform === "google" ? "GOOGLE_ADS" : "META_ADS";
     const accounts = client.connections.filter((c) => c.service === service);
@@ -582,6 +619,208 @@ router.post("/service-clients/:id/ads/actions", ...manage, async (req: Request, 
   } catch (err: any) {
     console.error("[client-services] ad action failed:", err?.message || err);
     res.status(502).json({ message: err?.message || "The change was not made." });
+  }
+});
+
+// --- Full ad account control for Claude (cs-ads-control.ts) ---
+// Reads need view; changes need manage AND "Ad changes" switched on. Nothing here can make a campaign go live.
+
+type Linked = { client: ClientWithData; account: ClientWithData["connections"][number] };
+
+async function linkedAccount(req: Request, res: Response, service: string, label: string): Promise<Linked | null> {
+  const client = await ownedClient(req);
+  if (!client) {
+    res.status(404).json({ message: "Client not found" });
+    return null;
+  }
+  const accounts = client.connections.filter((c) => c.service === service);
+  const wanted = req.body?.accountId ?? req.query?.accountId;
+  const account = wanted ? accounts.find((c) => c.externalId.replace(/\D/g, "") === String(wanted).replace(/\D/g, "")) : accounts[0];
+  if (!account) {
+    res.status(400).json({ message: `${client.name} has no ${label} linked.` });
+    return null;
+  }
+  return { client, account };
+}
+
+async function changesAllowed(client: ClientWithData, res: Response): Promise<boolean> {
+  const settings = await getSettings(client.companyId);
+  if (!settings.adChangesEnabled) {
+    res.status(403).json({ message: "Ad changes are switched off. Turn them on under Client services → Settings." });
+    return false;
+  }
+  return true;
+}
+
+/** Refuse a daily budget whose monthly equivalent is above the client's cap. */
+async function budgetWithinCap(client: ClientWithData, account: Linked["account"], daily: number[], res: Response): Promise<boolean> {
+  if (!daily.length) return true;
+  const settings = await getSettings(client.companyId);
+  const fx = await getFx(client.companyId);
+  const capCurrency = clientCurrency(client);
+  const accountCurrency = (account.cacheJson as unknown as SectionSummary | null)?.currency || capCurrency;
+  const cap = capFor(client, settings.defaultAdSpendCapCents, fx);
+  for (const d of daily) {
+    const monthly = convert(d * DAYS_PER_MONTH, accountCurrency, capCurrency, fx);
+    if (monthly === null) {
+      res.status(403).json({ message: `Refused: no exchange rate is available to check a ${accountCurrency} budget against the ${capCurrency} cap.` });
+      return false;
+    }
+    if (monthly > cap) {
+      res.status(403).json({
+        message: `Refused: ${money(d, accountCurrency)} a day is about ${money(monthly, capCurrency)} a month, above ${client.name}'s ${money(cap, capCurrency)} cap (change it in Client services).`,
+      });
+      return false;
+    }
+  }
+  return true;
+}
+
+function controlError(res: Response, err: any) {
+  if (err instanceof GuardError) return res.status(403).json({ message: err.message });
+  console.error("[client-services] ads control failed:", err?.message || err);
+  return res.status(502).json({ message: err?.message || "The ad platform refused the request." });
+}
+
+const actor = (req: Request) => ((req.body?.via === "claude" ? "Claude" : (req as any).user?.email) as string) || "Claude";
+
+router.post("/service-clients/:id/google-ads/query", ...view, async (req: Request, res: Response) => {
+  try {
+    const l = await linkedAccount(req, res, "GOOGLE_ADS", "Google Ads account");
+    if (!l) return;
+    const creds = await googleAdsCredentials(l.client.companyId);
+    res.json(await googleQuery(creds, l.account.externalId, String(req.body?.query || ""), Number(req.body?.limit) || 2000));
+  } catch (err) {
+    controlError(res, err);
+  }
+});
+
+router.post("/service-clients/:id/google-ads/keyword-ideas", ...view, async (req: Request, res: Response) => {
+  try {
+    const l = await linkedAccount(req, res, "GOOGLE_ADS", "Google Ads account");
+    if (!l) return;
+    const creds = await googleAdsCredentials(l.client.companyId);
+    const request = req.body?.request && typeof req.body.request === "object" ? req.body.request : {};
+    res.json({ ideas: await googleKeywordIdeas(creds, l.account.externalId, request) });
+  } catch (err) {
+    controlError(res, err);
+  }
+});
+
+router.post("/service-clients/:id/google-ads/mutate", ...manage, async (req: Request, res: Response) => {
+  try {
+    const l = await linkedAccount(req, res, "GOOGLE_ADS", "Google Ads account");
+    if (!l || !(await changesAllowed(l.client, res))) return;
+    const creds = await googleAdsCredentials(l.client.companyId);
+    const plan = await planGoogleChanges(creds, l.account.externalId, req.body?.operations);
+    if (plan.removes && req.body?.confirmRemove !== true) {
+      return res.status(409).json({ message: `This removes ${plan.removes} item(s). Confirm with the user, then send confirmRemove: true.` });
+    }
+    if (!(await budgetWithinCap(l.client, l.account, plan.dailyBudgets, res))) return;
+    const validateOnly = req.body?.validateOnly === true;
+    const result = await googleApplyChanges(creds, l.account.externalId, plan, { validateOnly, partialFailure: req.body?.partialFailure === true });
+    if (!validateOnly) {
+      const summary = String(req.body?.summary || "").slice(0, 300) || `${plan.operations.length} Google Ads change(s)`;
+      await logActivity(l.client.id, actor(req), `Google Ads: ${summary}`, {
+        accountId: l.account.externalId,
+        operations: plan.operations,
+        results: result.results,
+        notes: plan.notes,
+      } as any);
+      void syncClient(l.client.id);
+    }
+    res.json({ ok: true, notes: plan.notes, ...result });
+  } catch (err) {
+    controlError(res, err);
+  }
+});
+
+router.post("/service-clients/:id/meta-ads/read", ...view, async (req: Request, res: Response) => {
+  try {
+    const l = await linkedAccount(req, res, "META_ADS", "Meta ad account");
+    if (!l) return;
+    const token = await metaToken(l.client.companyId);
+    const path = String(req.body?.path || `act_${l.account.externalId.replace(/\D/g, "")}`);
+    res.json(await metaRead(token, path, req.body?.params));
+  } catch (err) {
+    controlError(res, err);
+  }
+});
+
+router.post("/service-clients/:id/meta-ads/write", ...manage, async (req: Request, res: Response) => {
+  try {
+    const client = await ownedClient(req);
+    if (!client) return res.status(404).json({ message: "Client not found" });
+    if (!(await changesAllowed(client, res))) return;
+    const accounts = client.connections.filter((c) => c.service === "META_ADS");
+    if (!accounts.length) return res.status(400).json({ message: `${client.name} has no Meta ad account linked.` });
+    const token = await metaToken(client.companyId);
+    const plan = await planMetaWrite(
+      token,
+      accounts.map((a) => a.externalId.replace(/\D/g, "")),
+      String(req.body?.method || "POST").toUpperCase(),
+      String(req.body?.path || ""),
+      req.body?.params
+    );
+    if (plan.isRemove && req.body?.confirmDelete !== true) {
+      return res.status(409).json({ message: "This deletes something. Confirm with the user, then send confirmDelete: true." });
+    }
+    const account = accounts[0]!;
+    if (!(await budgetWithinCap(client, account, plan.dailyBudget !== null ? [plan.dailyBudget] : [], res))) return;
+    const result = await metaApplyWrite(token, plan);
+    const summary = String(req.body?.summary || "").slice(0, 300) || `${plan.method} ${plan.path}`;
+    await logActivity(client.id, actor(req), `Meta: ${summary}`, { method: plan.method, path: plan.path, params: plan.params, notes: plan.notes, result } as any);
+    void syncClient(client.id);
+    res.json({ ok: true, notes: plan.notes, result });
+  } catch (err) {
+    controlError(res, err);
+  }
+});
+
+router.post("/service-clients/:id/ads/upload-image", ...manage, async (req: Request, res: Response) => {
+  try {
+    const platform = req.body?.platform === "meta" ? "meta" : req.body?.platform === "google" ? "google" : null;
+    if (!platform) return res.status(400).json({ message: "platform must be 'google' or 'meta'." });
+    const l = await linkedAccount(req, res, platform === "google" ? "GOOGLE_ADS" : "META_ADS", platform === "google" ? "Google Ads account" : "Meta ad account");
+    if (!l || !(await changesAllowed(l.client, res))) return;
+    let image: { mimeType: string; data: Buffer };
+    if (req.body?.driveFileId) {
+      if (!l.client.driveFolderId) return res.status(400).json({ message: `${l.client.name} has no Drive folder yet.` });
+      image = await readClientImage(l.client.companyId, l.client.driveFolderId, String(req.body.driveFileId));
+    } else if (req.body?.imageUrl) {
+      image = await fetchPublicImage(String(req.body.imageUrl));
+    } else {
+      return res.status(400).json({ message: "Give driveFileId (from the client's Drive folder) or imageUrl." });
+    }
+    const name = String(req.body?.name || `Image ${new Date().toISOString().slice(0, 16)}`).slice(0, 120);
+    const result =
+      platform === "google"
+        ? await googleUploadImage(await googleAdsCredentials(l.client.companyId), l.account.externalId, name, image.data)
+        : await metaUploadImage(await metaToken(l.client.companyId), l.account.externalId.replace(/\D/g, ""), name, image.data);
+    await logActivity(l.client.id, actor(req), `${platform === "google" ? "Google Ads" : "Meta"}: uploaded image "${name}"`, result as any);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    controlError(res, err);
+  }
+});
+
+router.post("/service-clients/:id/analytics/report", ...view, async (req: Request, res: Response) => {
+  try {
+    const l = await linkedAccount(req, res, "GA4", "Google Analytics property");
+    if (!l) return;
+    res.json(await ga4Report(await googleClient(l.client.companyId), l.account.externalId, req.body?.request || {}));
+  } catch (err: any) {
+    controlError(res, new Error(googleErrorMessage(err)));
+  }
+});
+
+router.post("/service-clients/:id/search-console/query", ...view, async (req: Request, res: Response) => {
+  try {
+    const l = await linkedAccount(req, res, "GSC", "Search Console site");
+    if (!l) return;
+    res.json(await gscQuery(await googleClient(l.client.companyId), l.account.externalId, req.body?.request || {}));
+  } catch (err: any) {
+    controlError(res, new Error(googleErrorMessage(err)));
   }
 });
 
