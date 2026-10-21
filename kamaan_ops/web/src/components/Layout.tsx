@@ -632,7 +632,7 @@ export default function Layout() {
             size="small"
             aria-label="Notifications"
             onClick={() => navigate("/app/tasks/all-tasks?view=inbox")}
-            sx={{ color: "text.secondary", flexShrink: 0, display: { xs: "none", sm: "inline-flex" } }}
+            sx={{ color: "text.secondary", flexShrink: 0, display: "inline-flex" }}
           >
             <NotificationsNone />
           </IconButton>
