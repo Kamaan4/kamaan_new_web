@@ -1,0 +1,152 @@
+[
+  {
+    "category": "design",
+    "slug": "brand-identity",
+    "title": "Brand Identity",
+    "summary": "Visual identity systems that make your brand easier to recognize and trust."
+  },
+  {
+    "category": "design",
+    "slug": "ui-ux-design",
+    "title": "UI/UX Design",
+    "summary": "Interfaces and experiences that are clear, intentional, and ready to build."
+  },
+  {
+    "category": "design",
+    "slug": "pitch-deck-design",
+    "title": "Pitch Deck Design",
+    "summary": "Decks and presentations that make your story easy to follow and hard to forget."
+  },
+  {
+    "category": "design",
+    "slug": "social-media-design",
+    "title": "Social Media Design",
+    "summary": "Campaign and feed creative that stays on-brand across every channel."
+  },
+  {
+    "category": "design",
+    "slug": "design-systems",
+    "title": "Design Systems",
+    "summary": "Shared components and rules so design and build stay aligned at scale."
+  },
+  {
+    "category": "develop",
+    "slug": "website-development",
+    "title": "Website Development",
+    "summary": "Fast, maintainable marketing and company sites built to last after launch."
+  },
+  {
+    "category": "develop",
+    "slug": "shopify-development",
+    "title": "Shopify Development",
+    "summary": "Shopify stores that are fast, on-brand, and straightforward to operate."
+  },
+  {
+    "category": "develop",
+    "slug": "web-app-development",
+    "title": "Web App Development",
+    "summary": "Web applications that stay clean, scalable, and aligned with approved design."
+  },
+  {
+    "category": "develop",
+    "slug": "mobile-app-development",
+    "title": "Mobile App Development",
+    "summary": "Mobile experiences that match your product vision and ship maintainably."
+  },
+  {
+    "category": "develop",
+    "slug": "api-integrations",
+    "title": "API Integrations",
+    "summary": "Connections between your tools, data, and customer-facing products."
+  },
+  {
+    "category": "develop",
+    "slug": "maintenance-support",
+    "title": "Maintenance & Support",
+    "summary": "Ongoing care so your site or app stays secure, fast, and up to date."
+  },
+  {
+    "category": "market",
+    "slug": "social-media-marketing",
+    "title": "Social Media Marketing",
+    "summary": "Organic and paid social that carries a consistent message and offer."
+  },
+  {
+    "category": "market",
+    "slug": "performance-marketing",
+    "title": "Performance Marketing",
+    "summary": "Paid campaigns built to test, learn, and scale what actually converts."
+  },
+  {
+    "category": "market",
+    "slug": "seo-content",
+    "title": "SEO Content",
+    "summary": "Pages and content structured to earn visibility and explain your offer clearly."
+  },
+  {
+    "category": "market",
+    "slug": "ppc-advertising",
+    "title": "PPC Advertising",
+    "summary": "Google Ads and paid search campaigns built to turn clicks into qualified leads."
+  },
+  {
+    "category": "market",
+    "slug": "content-marketing",
+    "title": "Content Marketing",
+    "summary": "Articles, guides, and assets that build authority and bring customers to you."
+  },
+  {
+    "category": "market",
+    "slug": "campaign-strategy",
+    "title": "Campaign Strategy",
+    "summary": "Go-to-market plans that tie message, channels, and timing together."
+  },
+  {
+    "category": "market",
+    "slug": "launch-campaigns",
+    "title": "Launch Campaigns",
+    "summary": "Coordinated launch beats across web, social, email, and paid."
+  },
+  {
+    "category": "market",
+    "slug": "email-marketing",
+    "title": "Email Marketing",
+    "summary": "Email flows and campaigns that nurture leads and keep customers informed."
+  },
+  {
+    "category": "manage",
+    "slug": "workflow-automation",
+    "title": "Workflow Automation",
+    "summary": "Automations that remove repetitive steps between tools and teams."
+  },
+  {
+    "category": "manage",
+    "slug": "ai-workflows",
+    "title": "AI Workflows",
+    "summary": "Practical AI setups that speed up work without losing quality control."
+  },
+  {
+    "category": "manage",
+    "slug": "crm-lead-systems",
+    "title": "CRM & Lead Systems",
+    "summary": "Pipelines and CRM structure so leads don’t get lost or duplicated."
+  },
+  {
+    "category": "manage",
+    "slug": "internal-tools",
+    "title": "Internal Tools",
+    "summary": "Lightweight tools and dashboards built for how your team operates."
+  },
+  {
+    "category": "manage",
+    "slug": "sop-documentation",
+    "title": "SOP Documentation",
+    "summary": "Clear SOPs so work doesn’t depend on one person’s memory."
+  },
+  {
+    "category": "manage",
+    "slug": "operations-setup",
+    "title": "Operations Setup",
+    "summary": "Foundational ops: tools, folders, rhythms, and ownership."
+  }
+]
