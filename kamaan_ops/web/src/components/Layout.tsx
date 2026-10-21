@@ -33,6 +33,8 @@ import {
   Inventory,
   Search,
   NotificationsNone,
+  DarkMode,
+  LightMode,
   ExpandMore,
   Payment,
   Description,
@@ -53,6 +55,7 @@ import {
   Insights,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
+import { useColorMode } from "../context/ColorModeContext";
 import { useFlowPage, useShellTokens } from "../hooks/useFlowTheme";
 import ThemeModeToggle from "./ThemeModeToggle";
 import {
@@ -88,6 +91,8 @@ export default function Layout() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const [productMenuAnchor, setProductMenuAnchor] = React.useState<null | HTMLElement>(null);
+  const [modeMenuAnchor, setModeMenuAnchor] = React.useState<null | HTMLElement>(null);
+  const { isDark, toggleMode } = useColorMode();
   const userDisplayId = React.useMemo(() => {
     if (user?.displayId) return user.displayId;
     const cleaned = (user?.id || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
@@ -411,18 +416,24 @@ export default function Layout() {
           sx={{
             bgcolor: shellTokens.headerBg,
             borderBottom: `1px solid ${flowPage.border}`,
-            px: { xs: 2, sm: 3 },
-            py: 1.5,
+            px: { xs: 1, sm: 2, md: 3 },
+            py: { xs: 1, sm: 1.5 },
             display: "flex",
             alignItems: "center",
-            gap: 2,
+            gap: { xs: 0.5, sm: 1, md: 2 },
             position: "sticky",
             top: 0,
             zIndex: 10,
+            minWidth: 0,
             boxShadow: "0 1px 0 rgba(15, 23, 42, 0.04)",
           }}
         >
-          <IconButton sx={{ display: { md: "none" } }} onClick={() => setMobileOpen(true)} edge="start">
+          <IconButton
+            sx={{ display: { md: "none" }, flexShrink: 0 }}
+            onClick={() => setMobileOpen(true)}
+            edge="start"
+            aria-label="Open menu"
+          >
             <MenuIcon />
           </IconButton>
           {!isClientMode && !isSlimEmployee && (<>
@@ -435,17 +446,23 @@ export default function Layout() {
               textTransform: "none",
               borderColor: "divider",
               borderRadius: 2,
-              px: 1.5,
-              py: 0.75,
-              flexShrink: 0,
+              px: { xs: 1, sm: 1.5 },
+              py: { xs: 0.5, sm: 0.75 },
+              minWidth: 0,
+              flexShrink: 1,
+              maxWidth: { xs: 132, sm: "none" },
               alignItems: "flex-start",
             }}
           >
-            <Box sx={{ textAlign: "left" }}>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.2, letterSpacing: "0.06em" }}>
+            <Box sx={{ textAlign: "left", minWidth: 0 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: { xs: "none", sm: "block" }, lineHeight: 1.2, letterSpacing: "0.06em" }}
+              >
                 PRODUCT
               </Typography>
-              <Typography variant="body2" fontWeight={700} color="text.primary">
+              <Typography variant="body2" fontWeight={700} color="text.primary" noWrap>
                 {WORKSPACE_LABELS[workspace].title}
               </Typography>
             </Box>
@@ -458,7 +475,7 @@ export default function Layout() {
             transformOrigin={{ vertical: "top", horizontal: "left" }}
             slotProps={{
               paper: {
-                sx: { minWidth: 300, mt: 1, borderRadius: 2, zIndex: 1400 },
+                sx: { minWidth: { xs: 240, sm: 300 }, maxWidth: "calc(100vw - 16px)", mt: 1, borderRadius: 2, zIndex: 1400 },
               },
             }}
             sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
@@ -498,54 +515,166 @@ export default function Layout() {
             ))}
           </Menu>
           </>)}
-          <TextField
-            size="small"
-            placeholder="Search…"
+          <Box
             sx={{
-              flex: 1,
+              display: { xs: "none", sm: "flex" },
+              alignItems: "center",
+              gap: 1,
+              flex: "0 1 320px",
               minWidth: 0,
-              maxWidth: { xs: 520, md: "none" },
-              "& .MuiOutlinedInput-root": { borderRadius: 3, bgcolor: shellTokens.searchBg, border: `1px solid ${flowPage.border}` },
+              maxWidth: 360,
             }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search sx={{ color: "text.secondary", fontSize: 20 }} />
-                </InputAdornment>
-              ),
-            }}
-          />
-          <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
-            ⌘K
-          </Typography>
-          <Box sx={{ flex: 1 }} />
-          {canClientServices && (
-            <ToggleButtonGroup
+          >
+            <TextField
               size="small"
-              exclusive
-              value={isClientMode ? "client" : "agency"}
-              onChange={(_, v) => v && switchMode(v)}
-              aria-label="Dashboard mode"
-              sx={{ flexShrink: 0 }}
-            >
-              <ToggleButton value="agency" sx={{ textTransform: "none", px: 1.5, whiteSpace: "nowrap" }}>Agency</ToggleButton>
-              <ToggleButton value="client" sx={{ textTransform: "none", px: 1.5, whiteSpace: "nowrap" }}>Client services</ToggleButton>
-            </ToggleButtonGroup>
+              placeholder="Search…"
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                "& .MuiOutlinedInput-root": { borderRadius: 3, bgcolor: shellTokens.searchBg, border: `1px solid ${flowPage.border}` },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search sx={{ color: "text.secondary", fontSize: 20 }} />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end" sx={{ display: { xs: "none", md: "flex" } }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ userSelect: "none" }}>
+                      ⌘K
+                    </Typography>
+                  </InputAdornment>
+                ),
+              }}
+            />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }} />
+          {canClientServices && (
+            <>
+              <Button
+                variant="outlined"
+                color="inherit"
+                size="small"
+                endIcon={<ExpandMore />}
+                onClick={(e) => setModeMenuAnchor(e.currentTarget)}
+                sx={{
+                  display: { xs: "inline-flex", sm: "none" },
+                  textTransform: "none",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  px: 1,
+                  minWidth: 0,
+                  flexShrink: 0,
+                  fontWeight: 600,
+                  fontSize: "0.75rem",
+                }}
+              >
+                {isClientMode ? "Clients" : "Agency"}
+              </Button>
+              <Menu
+                anchorEl={modeMenuAnchor}
+                open={Boolean(modeMenuAnchor)}
+                onClose={() => setModeMenuAnchor(null)}
+                slotProps={{ paper: { sx: { minWidth: 180, mt: 1, borderRadius: 2 } } }}
+              >
+                <MenuItem
+                  selected={!isClientMode}
+                  onClick={() => { setModeMenuAnchor(null); switchMode("agency"); }}
+                >
+                  Agency
+                </MenuItem>
+                <MenuItem
+                  selected={isClientMode}
+                  onClick={() => { setModeMenuAnchor(null); switchMode("client"); }}
+                >
+                  Client services
+                </MenuItem>
+              </Menu>
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={isClientMode ? "client" : "agency"}
+                onChange={(_, v) => v && switchMode(v)}
+                aria-label="Dashboard mode"
+                sx={{ display: { xs: "none", sm: "inline-flex" }, flexShrink: 0 }}
+              >
+                <ToggleButton
+                  value="agency"
+                  sx={{
+                    textTransform: "none",
+                    px: { sm: 1.25, md: 1.5 },
+                    whiteSpace: "nowrap",
+                    fontSize: "0.8125rem",
+                  }}
+                >
+                  Agency
+                </ToggleButton>
+                <ToggleButton
+                  value="client"
+                  sx={{
+                    textTransform: "none",
+                    px: { sm: 1.25, md: 1.5 },
+                    whiteSpace: "nowrap",
+                    fontSize: "0.8125rem",
+                  }}
+                >
+                  <Box component="span" sx={{ display: { sm: "none", md: "inline" } }}>Client services</Box>
+                  <Box component="span" sx={{ display: { sm: "inline", md: "none" } }}>Clients</Box>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </>
           )}
-          <ThemeModeToggle />
-          <IconButton size="small" sx={{ color: "text.secondary" }}>
+          <Box sx={{ display: { xs: "none", sm: "inline-flex" }, flexShrink: 0 }}>
+            <ThemeModeToggle />
+          </Box>
+          <IconButton
+            size="small"
+            aria-label="Notifications"
+            onClick={() => navigate("/app/tasks/all-tasks?view=inbox")}
+            sx={{ color: "text.secondary", flexShrink: 0, display: { xs: "none", sm: "inline-flex" } }}
+          >
             <NotificationsNone />
+          </IconButton>
+          <IconButton
+            onClick={(e) => setAnchorEl(e.currentTarget)}
+            sx={{ display: { xs: "inline-flex", sm: "none" }, flexShrink: 0, p: 0.5 }}
+            aria-label="Account menu"
+          >
+            <Avatar sx={{ width: 28, height: 28, fontSize: "0.75rem", bgcolor: "primary.main" }}>
+              {user?.name?.[0] || user?.email?.[0] || "U"}
+            </Avatar>
           </IconButton>
           <Button
             variant="text"
             endIcon={<ExpandMore />}
             onClick={(e) => setAnchorEl(e.currentTarget)}
-            sx={{ textTransform: "none", color: "text.primary", fontWeight: 600 }}
+            sx={{
+              display: { xs: "none", sm: "inline-flex" },
+              textTransform: "none",
+              color: "text.primary",
+              fontWeight: 600,
+              minWidth: 0,
+              maxWidth: { sm: 160, md: "none" },
+              flexShrink: 1,
+            }}
           >
-            {user?.name || user?.email?.split("@")[0] || "Account"}{userDisplayId ? ` (${userDisplayId})` : ""}
+            <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {user?.name || user?.email?.split("@")[0] || "Account"}
+              <Box component="span" sx={{ display: { xs: "none", lg: "inline" } }}>
+                {userDisplayId ? ` (${userDisplayId})` : ""}
+              </Box>
+            </Box>
           </Button>
           <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
             <MenuItem onClick={() => { setAnchorEl(null); navigate("/app/settings"); }}>Settings</MenuItem>
+            <MenuItem
+              sx={{ display: { xs: "flex", sm: "none" } }}
+              onClick={() => { toggleMode(); setAnchorEl(null); }}
+            >
+              {isDark ? <LightMode sx={{ mr: 1 }} fontSize="small" /> : <DarkMode sx={{ mr: 1 }} fontSize="small" />}
+              {isDark ? "Light mode" : "Dark mode"}
+            </MenuItem>
             <MenuItem onClick={handleLogout}>
               <Logout sx={{ mr: 1 }} fontSize="small" />
               Log out
