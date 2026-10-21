@@ -1,5 +1,20 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Express, Request, Response } from 'express';
 import { pool } from './db.js';
+
+type CatalogService = { category: string; slug: string; title: string; summary: string };
+
+function loadCatalogServices(): CatalogService[] {
+  try {
+    const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'service-routes.json');
+    const rows = JSON.parse(readFileSync(file, 'utf8')) as CatalogService[];
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Canonical public host — must match the frontend SITE_URL and robots.txt. */
 const SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://kamaansolutions.com').replace(/\/+$/, '');
@@ -78,20 +93,22 @@ async function sitemapHandler(_req: Request, res: Response): Promise<void> {
     /* skip */
   }
 
-  // Published service offerings → /services/:category/:slug
+  // All 25 catalog service pages, plus any extra published CMS rows.
+  const seenServices = new Set<string>();
+  const addService = (category: string, slug: string) => {
+    const key = `${category}/${slug}`;
+    if (!category || !slug || seenServices.has(key)) return;
+    seenServices.add(key);
+    entries.push(urlEntry(`/services/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`));
+  };
+  for (const r of loadCatalogServices()) addService(r.category, r.slug);
   try {
     const { rows } = await pool.query(
       `SELECT category, slug FROM service_offerings WHERE is_published = 1 ORDER BY category ASC, sort_order ASC, id ASC`
     );
-    for (const r of rows) {
-      const category = String(r.category ?? '').trim();
-      const slug = String(r.slug ?? '').trim();
-      if (category && slug) {
-        entries.push(urlEntry(`/services/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`));
-      }
-    }
+    for (const r of rows) addService(String(r.category ?? '').trim(), String(r.slug ?? '').trim());
   } catch {
-    /* skip */
+    /* table may be missing — catalog URLs above still go out */
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;

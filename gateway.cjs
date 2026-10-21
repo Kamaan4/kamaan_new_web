@@ -94,6 +94,12 @@ const STATIC_META = {
 /** Real SPA routes that intentionally have no custom per-page meta above. */
 const KNOWN_ROUTES_WITHOUT_META = new Set(['/team/founder']);
 
+/** The 25 catalog service pages. Googlebot must get 200 even if the CMS table is empty. */
+const SERVICE_ROUTES = require('./kamaan_web/service-routes.json');
+const SERVICE_ROUTE_MAP = new Map(
+  SERVICE_ROUTES.map((r) => [`${r.category}/${r.slug}`, r])
+);
+
 // --- Legacy URL redirects (301) -----------------------------------------------
 // Google Search Console flagged a batch of pre-redesign URLs still showing up in
 // Coverage ("crawled - not indexed", "duplicate, Google chose different
@@ -241,26 +247,28 @@ async function resolveRouteMeta(pathname) {
 
   const svc = clean.match(/^\/services\/([^/]+)\/([^/]+)$/);
   if (svc) {
+    const category = decodeURIComponent(svc[1]);
+    const slug = decodeURIComponent(svc[2]);
+    const catalog = SERVICE_ROUTE_MAP.get(`${category}/${slug}`);
     const off = await fetchApiJson(
-      `/api/service-offerings.php?category=${encodeURIComponent(decodeURIComponent(svc[1]))}&slug=${encodeURIComponent(decodeURIComponent(svc[2]))}`
+      `/api/service-offerings.php?category=${encodeURIComponent(category)}&slug=${encodeURIComponent(slug)}`
     );
-    if (off && off.title) {
+    const title = (off && off.title) || (catalog && catalog.title);
+    if (title) {
       return {
         status: 200,
         meta: {
-          title: `${off.title} · Kamaan`,
-          description: off.summary || DEFAULT_DESCRIPTION,
+          title: `${title} · Kamaan`,
+          description: (off && off.summary) || (catalog && catalog.summary) || DEFAULT_DESCRIPTION,
           breadcrumb: [
             { name: 'Home', path: '/' },
             { name: 'Services', path: '/services' },
-            { name: off.title, path: clean },
+            { name: title, path: clean },
           ],
         },
       };
     }
-    // null → API confirmed this category/slug does not exist (real 404, same as
-    // blog/works above). undefined → API unreachable, don't 404 a page that may
-    // well be valid.
+    // Unknown service URL: API said no and it is not in the catalog.
     return off === null ? { status: 404, meta: null } : { status: 200, meta: null };
   }
 

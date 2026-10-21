@@ -82,6 +82,8 @@ export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
   manage: 'Manage',
 };
 
+/** Catalog for the 25 public /services/:category/:slug pages.
+ *  If you add or rename one, also update kamaan_web/service-routes.json (sitemap + Googlebot 200). */
 export const SERVICE_OFFERINGS: ServiceOffering[] = [
   // —— Design ——
   {
