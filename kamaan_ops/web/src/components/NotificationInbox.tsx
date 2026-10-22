@@ -22,6 +22,7 @@ import {
 } from "@mui/icons-material";
 import { workspaceNotificationsApi, type WorkspaceNotificationRow } from "../utils/api";
 import { CRM_TASK_PATHS } from "../workspace";
+import { CS_BASE, CS_SETTINGS_PATH, csPath } from "../pages/clientServices/sections";
 
 const LATER_KEY = "notifications:later:v1";
 
@@ -102,6 +103,9 @@ function spaceMeta(n: WorkspaceNotificationRow): { label: string; color: string;
   }
   if (n.type === "TASK_ASSIGNED") {
     return { label: "All Tasks", color: "#8b5cf6", letter: "A" };
+  }
+  if (n.type === "CONNECTION_HEALTH") {
+    return { label: "Client services", color: "#f97316", letter: "C" };
   }
   return { label: "Workspace", color: "text.secondary", letter: "W" };
 }
@@ -311,6 +315,19 @@ export default function NotificationInbox() {
     const peerId = dmPeerId(n);
     if (n.type === "DIRECT_MESSAGE" && peerId) {
       navigate(CRM_TASK_PATHS.directMessage(peerId));
+      return;
+    }
+    if (n.type === "CONNECTION_HEALTH") {
+      const ref = n.taskLocalRef?.trim() || "";
+      if (ref === "cs:settings") {
+        navigate(CS_SETTINGS_PATH);
+        return;
+      }
+      if (ref.startsWith("cs:") && ref.length > 3) {
+        navigate(csPath(ref.slice(3), "connections"));
+        return;
+      }
+      navigate(CS_BASE);
       return;
     }
     const q = n.body?.trim() || "";

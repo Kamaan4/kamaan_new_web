@@ -14,6 +14,7 @@ import {
   fetchWebsiteHealth,
   type SectionSummary,
 } from "./cs-sources";
+import { sendDailyConnectionHealthAlerts } from "./cs-health-alert";
 
 /**
  * Client services — pulls each linked account's numbers, caches them on the
@@ -127,11 +128,26 @@ export async function syncAllClients(): Promise<void> {
   }
 }
 
+/** Full nightly pass: refresh every client, then ping Aubi once if anything is broken. */
+export async function runNightlyClientServicesSync(): Promise<void> {
+  await syncAllClients();
+  try {
+    const result = await sendDailyConnectionHealthAlerts();
+    if (result.issues === 0) {
+      console.info("[client-services] nightly health check: all green");
+    } else {
+      console.info("[client-services] nightly health check:", result.issues, "issue(s), alerts to", result.companies, "company");
+    }
+  } catch (err) {
+    console.error("[client-services] health alert failed", err);
+  }
+}
+
 /** Nightly refresh, in the same style as the billing job scheduler. */
 export function startClientServicesScheduler(): void {
   setTimeout(() => {
-    void syncAllClients();
-    setInterval(() => void syncAllClients(), DAY_MS);
+    void runNightlyClientServicesSync();
+    setInterval(() => void runNightlyClientServicesSync(), DAY_MS);
   }, 90_000);
 }
 

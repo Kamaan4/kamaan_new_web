@@ -34,7 +34,7 @@ export async function markCsGoogleLoginDead(companyId: string): Promise<void> {
 
 export type GoogleLoginAlert = { source: "google-ads" | "client-services"; message: string };
 
-function isDeadLoginText(message: string | null | undefined): boolean {
+export function isDeadLoginText(message: string | null | undefined): boolean {
   return /invalid_grant|expired or was revoked|sign[- ]?in again/i.test(message || "");
 }
 
