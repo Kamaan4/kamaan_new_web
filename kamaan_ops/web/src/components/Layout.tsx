@@ -53,6 +53,7 @@ import {
   Campaign,
   TrendingUp,
   Insights,
+  Link as LinkIcon,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
 import { useColorMode } from "../context/ColorModeContext";
@@ -184,6 +185,7 @@ export default function Layout() {
       { key: "marketing", label: "Marketing", icon: <Campaign />, items: [
         { key: "mkt", text: "Overview", path: "/app/marketing", icon: <Campaign fontSize="small" />, perm: "marketing.view" },
         { key: "seo", text: "SEO", path: "/app/marketing/seo", icon: <TrendingUp fontSize="small" />, perm: "marketing.view" },
+        { key: "referrals", text: "Referral links", path: "/app/marketing/referrals", icon: <LinkIcon fontSize="small" />, perm: "marketing.view" },
         { key: "meta", text: "Meta Ads", path: "/app/marketing/meta", icon: <Campaign fontSize="small" />, perm: "marketing.view" },
         { key: "google", text: "Google Ads", path: "/app/marketing/google-ads", icon: <Insights fontSize="small" />, perm: "marketing.view" },
       ] },

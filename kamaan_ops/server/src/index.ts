@@ -30,6 +30,7 @@ import companyCustomRolesRouter from "./company-custom-roles";
 import homeSpacesRouter from "./home-spaces";
 import tasksRouter from "./tasks";
 import seoRouter from "./seo";
+import referralLinksRouter, { referralPublicRouter } from "./referral-links";
 import googleAdsRouter from "./google-ads";
 import projectsRouter from "./projects";
 import requestsRouter from "./requests";
@@ -120,6 +121,7 @@ app.use("/api", companyCustomRolesRouter);
 app.use("/api", homeSpacesRouter);
 app.use("/api", tasksRouter);
 app.use("/api", seoRouter);
+app.use("/api", referralLinksRouter);
 app.use("/api", googleAdsRouter);
 app.use("/api", projectsRouter);
 app.use("/api", requestsRouter);
@@ -130,6 +132,9 @@ app.use("/api", departmentsRouter);
 app.use("/api", serviceClientsRouter);
 app.use("/api", csRoutesRouter);
 app.use("/api", csLibraryRouter);
+
+// Public referral-link redirect (kamaansolutions.com/ref/<code>, forwarded by the gateway).
+app.use(referralPublicRouter);
 
 // Online Claude connector sign-in (OAuth). Must sit at the root, before the SPA catch-all.
 const mcpOAuthRouter = createMcpOAuthRouter();
