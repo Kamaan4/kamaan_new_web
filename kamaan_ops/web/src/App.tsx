@@ -36,6 +36,7 @@ import EmsCalendar from "./pages/EmsCalendar";
 import EmsHiring from "./pages/EmsHiring";
 import MarketingOverview from "./pages/MarketingOverview";
 import MarketingSeo from "./pages/MarketingSeo";
+import MarketingReferrals from "./pages/MarketingReferrals";
 import MarketingMeta from "./pages/MarketingMeta";
 import MarketingGoogleAds from "./pages/MarketingGoogleAds";
 import Projects from "./pages/Projects";
@@ -136,6 +137,7 @@ function App() {
               <Route path="ems/hiring" element={<EmsHiring />} />
               <Route path="marketing" element={<MarketingOverview />} />
               <Route path="marketing/seo" element={<MarketingSeo />} />
+              <Route path="marketing/referrals" element={<MarketingReferrals />} />
               <Route path="marketing/meta" element={<MarketingMeta />} />
               <Route path="marketing/google-ads" element={<MarketingGoogleAds />} />
               <Route path="projects" element={<Projects />} />

@@ -414,6 +414,11 @@ app.use(
     timeout: 120000,
   })
 );
+// Referral tracking links placed on other websites: /ref/<code>. The ops
+// server logs the visit (country, source site) and redirects into the site.
+// Cloudflare's visitor headers (cf-ipcountry, cf-connecting-ip) pass through.
+app.use('/ref', createProxyMiddleware({ target: opsTarget, changeOrigin: true }));
+
 const opsOAuthProxy = createProxyMiddleware({ target: opsTarget, changeOrigin: true });
 for (const p of [
   '/.well-known/oauth-authorization-server',

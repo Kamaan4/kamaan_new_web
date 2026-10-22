@@ -64,6 +64,7 @@ model Company {
   clientServicesSettings ClientServicesSettings?
   leadSources        LeadSource[]
   prospects          Prospect[]
+  referralLinks      ReferralLink[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1577,4 +1578,54 @@ model ProspectActivity {
 
   @@index([companyId, createdAt])
   @@index([prospectId, createdAt])
+}
+
+/// Marketing › Referral links. A short tracking link we place on other websites
+/// (e.g. a partner's footer): kamaansolutions.com/ref/<code>. Each visit is
+/// logged, then the visitor is sent on to `destination` on our own site.
+model ReferralLink {
+  id          String   @id @default(cuid())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+
+  /// The part after /ref/ — lowercase letters, numbers and dashes. Unique site-wide.
+  code        String   @unique
+  /// Friendly name, e.g. "Safe Beauty footer".
+  name        String
+  /// Where the link is placed, e.g. "safebeauty.pk" (free text).
+  placedOn    String   @default("")
+  /// Path on our site to send visitors to, e.g. "/" or "/services".
+  destination String   @default("/")
+  notes       String?
+  isActive    Boolean  @default(true)
+
+  clicks      ReferralClick[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+/// One visit through a referral link. No raw IP is stored — only a one-way
+/// hash used to count unique visitors.
+model ReferralClick {
+  id           String       @id @default(cuid())
+  link         ReferralLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  linkId       String
+
+  /// Two-letter country code from Cloudflare (e.g. "PK"), "" when unknown.
+  country      String       @default("")
+  city         String       @default("")
+  /// Website the visitor clicked from (from the browser's Referer), "" when hidden.
+  referrerHost String       @default("")
+  device       String       @default("")
+  userAgent    String       @default("")
+  visitorHash  String       @default("")
+  /// Link-preview robots and crawlers; kept but left out of the counts.
+  isBot        Boolean      @default(false)
+
+  createdAt    DateTime     @default(now())
+
+  @@index([linkId, createdAt])
 }

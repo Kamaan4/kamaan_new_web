@@ -311,6 +311,58 @@ export const seoApi = {
   sync: () => apiRequest<SeoConnection>('/seo/sync', { method: 'POST' }),
 };
 
+export type ReferralLinkRow = {
+  id: string;
+  code: string;
+  name: string;
+  placedOn: string;
+  destination: string;
+  notes: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  totalClicks: number;
+  clicks: number;
+  uniqueVisitors: number;
+  lastClickAt: string | null;
+  topCountries: Array<{ country: string; clicks: number }>;
+};
+
+export type ReferralLinkInput = {
+  name: string;
+  code?: string;
+  placedOn?: string;
+  destination?: string;
+  notes?: string;
+  isActive?: boolean;
+};
+
+export type ReferralLinkStats = {
+  link: Omit<ReferralLinkRow, 'totalClicks' | 'clicks' | 'uniqueVisitors' | 'lastClickAt' | 'topCountries'>;
+  country: string | null;
+  clicks: number;
+  uniqueVisitors: number;
+  botsIgnored: number;
+  byCountry: Array<{ country: string; clicks: number; unique: number }>;
+  byDay: Array<{ day: string; clicks: number }>;
+  byReferrer: Array<{ host: string; clicks: number }>;
+  byDevice: Array<{ device: string; clicks: number }>;
+  recent: Array<{ id: string; createdAt: string; country: string; city: string; referrerHost: string; device: string }>;
+};
+
+export const referralApi = {
+  list: (days: number) => apiRequest<ReferralLinkRow[]>(`/referral-links?days=${days}`),
+  stats: (id: string, days: number, country?: string) =>
+    apiRequest<ReferralLinkStats>(
+      `/referral-links/${id}/stats?days=${days}${country ? `&country=${encodeURIComponent(country)}` : ''}`
+    ),
+  create: (body: ReferralLinkInput) =>
+    apiRequest<ReferralLinkRow>('/referral-links', { method: 'POST', body: JSON.stringify(body) }),
+  update: (id: string, body: Partial<ReferralLinkInput>) =>
+    apiRequest<ReferralLinkRow>(`/referral-links/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id: string) => apiRequest<void>(`/referral-links/${id}`, { method: 'DELETE' }),
+};
+
 export type GoogleAdsConnection = {
   /** Details have been saved (sign-in may still be pending). */
   saved: boolean;
