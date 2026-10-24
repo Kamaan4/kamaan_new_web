@@ -68,6 +68,13 @@ const STATIC_META = {
     title: 'Aubi · Kamaan',
     description: 'The story and work behind Kamaan — from the founder.',
   },
+  // Digital business card for events. Hidden: no nav links, not in sitemap, noindex.
+  '/aubi': {
+    title: 'Aubi Khan · Kamaan',
+    description: 'Aubi Khan, founder of Kamaan Solutions. Save my contact, message me on WhatsApp, or book a call.',
+    image: `${SITE_URL}/team-marketing/images/hero-photo.png`,
+    noindex: true,
+  },
   '/white-label': {
     title: 'White-Label Partnerships · Kamaan',
     description: 'Resell Kamaan design and development under your own brand. A senior team behind your agency, invisibly.',
@@ -321,6 +328,9 @@ function buildHeadTags(meta, url) {
     `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
   ];
+  if (meta && meta.noindex) {
+    tags.push('<meta name="robots" content="noindex, nofollow" />');
+  }
   if (meta && Array.isArray(meta.breadcrumb) && meta.breadcrumb.length) {
     tags.push(buildBreadcrumbJsonLd(meta.breadcrumb));
   }
