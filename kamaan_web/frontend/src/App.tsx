@@ -26,6 +26,7 @@ const ChecklistPage = lazy(() => named(import('@/pages/ChecklistPage'), 'Checkli
 const AuditPage = lazy(() => named(import('@/pages/AuditPage'), 'AuditPage'));
 const PrivacyPage = lazy(() => named(import('@/pages/PrivacyPage'), 'PrivacyPage'));
 const TeamMarketingPage = lazy(() => named(import('@/pages/team-marketing/TeamMarketingPage'), 'TeamMarketingPage'));
+const ContactCardPage = lazy(() => named(import('@/pages/ContactCardPage'), 'ContactCardPage'));
 const NotFoundPage = lazy(() => named(import('@/pages/NotFoundPage'), 'NotFoundPage'));
 
 const AdminApp = lazy(() => import('@/admin/AdminApp'));
@@ -33,7 +34,9 @@ const AdminApp = lazy(() => import('@/admin/AdminApp'));
 const WhiteLabelPage = lazy(() => named(import('@/pages/white-label/WhiteLabelPage'), 'WhiteLabelPage'));
 
 export default function App() {
-  const [showPreloader, setShowPreloader] = useState(() => shouldShowPreloader());
+  const [showPreloader, setShowPreloader] = useState(
+    () => shouldShowPreloader() && !window.location.pathname.startsWith('/aubi')
+  );
   const handlePreloaderDone = useCallback(() => setShowPreloader(false), []);
 
   return (
@@ -46,6 +49,16 @@ export default function App() {
           element={
             <Suspense fallback={null}>
               <AdminApp />
+            </Suspense>
+          }
+        />
+
+        {/* Aubi's digital business card: hidden page, no header/footer. */}
+        <Route
+          path="/aubi"
+          element={
+            <Suspense fallback={<div style={{ minHeight: '100vh', background: '#0a0a0a' }} />}>
+              <ContactCardPage />
             </Suspense>
           }
         />
