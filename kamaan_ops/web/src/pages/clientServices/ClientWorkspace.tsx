@@ -578,12 +578,36 @@ export default function ClientWorkspace() {
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="overline" color="text.secondary">
-          {client.name}{client.website ? ` · ${client.website}` : ""}
-          {client.linkedClient ? ` · linked to ${client.linkedClient.clientNumber ?? client.linkedClient.displayName}` : ""}
-        </Typography>
-        <Typography variant="h4" fontWeight={700}>{meta ? meta.label : "Not found"}</Typography>
+      <Box sx={{ mb: 3, display: "flex", alignItems: "center", gap: 2.25, minWidth: 0 }}>
+        <Box
+          aria-hidden
+          sx={{
+            width: { xs: 56, md: 68 },
+            height: { xs: 56, md: 68 },
+            flexShrink: 0,
+            borderRadius: "20px",
+            background: "linear-gradient(160deg, #ff7a47, #c2280e)",
+            boxShadow: "0 12px 40px rgba(255,77,28,0.5), inset 0 1px 0 rgba(255,255,255,0.35)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: { xs: 24, md: 30 },
+            fontWeight: 700,
+            color: "#1a0802",
+          }}
+        >
+          {(client.name.trim()[0] || "?").toUpperCase()}
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component="h1" sx={{ fontSize: { xs: "1.8rem", md: "2.4rem" }, fontWeight: 500, letterSpacing: "-0.02em", color: "#fff", lineHeight: 1.15 }} noWrap>
+            {client.name}
+          </Typography>
+          <Typography sx={{ mt: 0.5, color: "#e6d7cc", fontSize: "0.95rem" }} noWrap>
+            {meta ? meta.label : "Not found"}
+            {client.website ? ` · ${client.website}` : ""}
+            {client.linkedClient ? ` · linked to ${client.linkedClient.clientNumber ?? client.linkedClient.displayName}` : ""}
+          </Typography>
+        </Box>
       </Box>
 
       {!meta && <Alert severity="warning">This section does not exist.</Alert>}

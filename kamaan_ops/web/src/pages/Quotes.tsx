@@ -79,7 +79,7 @@ export default function Quotes() {
   if (loading && quotes.length === 0) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
-        <CircularProgress sx={{ color: "#1e3a5f" }} />
+        <CircularProgress sx={{ color: "#ff4d1c" }} />
       </Box>
     );
   }
@@ -105,14 +105,7 @@ export default function Quotes() {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => navigate("/app/quotes/new")}
-            sx={{
-              textTransform: "none",
-              fontWeight: 600,
-              px: 2.5,
-              bgcolor: "#1e3a5f",
-              boxShadow: "none",
-              "&:hover": { bgcolor: "#152a45", boxShadow: "none" },
-            }}
+            sx={{ minHeight: 44 }}
           >
             New quote
           </Button>

@@ -11,17 +11,14 @@ type ColorModeContextValue = {
 const ColorModeContext = createContext<ColorModeContextValue | null>(null);
 
 export function ColorModeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<ColorMode>(() => readStoredColorMode());
+  // Dark-only: the mode is fixed. setMode/toggleMode stay for older callers but do nothing.
+  const [mode] = useState<ColorMode>(() => readStoredColorMode());
 
-  const setMode = useCallback((next: ColorMode) => {
-    setModeState(next);
-    persistColorMode(next);
-    document.documentElement.setAttribute("data-color-mode", next);
+  const setMode = useCallback((_next: ColorMode) => {
+    persistColorMode("dark");
   }, []);
 
-  const toggleMode = useCallback(() => {
-    setMode(mode === "dark" ? "light" : "dark");
-  }, [mode, setMode]);
+  const toggleMode = useCallback(() => {}, []);
 
   React.useEffect(() => {
     document.documentElement.setAttribute("data-color-mode", mode);

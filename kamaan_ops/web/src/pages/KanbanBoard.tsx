@@ -37,22 +37,22 @@ type StageTheme = {
   tagColor: string;
 };
 
-/** Pastel column themes — matches sales pipeline kanban reference */
+/** Column themes: a coloured header per stage over dark glass columns. */
 const STAGE_COLORS: Record<Stage, StageTheme> = {
-  Lead: { header: "#5c4fd6", column: "#ebe8ff", tagBg: "#e4e1ff", tagColor: "#4f46e5" },
-  Qualified: { header: "#d97706", column: "#fff3e0", tagBg: "#ffedd5", tagColor: "#c2410c" },
-  "Proposal Sent": { header: "#7c3aed", column: "#f3eeff", tagBg: "#ede9fe", tagColor: "#6d28d9" },
-  Negotiation: { header: "#0d9488", column: "#e6faf8", tagBg: "#ccfbf1", tagColor: "#0f766e" },
-  Won: { header: "#059669", column: "#e8f8f0", tagBg: "#d1fae5", tagColor: "#047857" },
-  Lost: { header: "#dc2626", column: "#fdecec", tagBg: "#fee2e2", tagColor: "#b91c1c" },
+  Lead: { header: "#5c4fd6", column: "rgba(255,255,255,0.03)", tagBg: "rgba(200,182,255,0.12)", tagColor: "#c8b6ff" },
+  Qualified: { header: "#d97706", column: "rgba(255,255,255,0.03)", tagBg: "rgba(216,203,182,0.12)", tagColor: "#d8cbb6" },
+  "Proposal Sent": { header: "#7c3aed", column: "rgba(255,255,255,0.03)", tagBg: "rgba(200,182,255,0.12)", tagColor: "#c8b6ff" },
+  Negotiation: { header: "#0d9488", column: "rgba(255,255,255,0.03)", tagBg: "rgba(139,208,255,0.12)", tagColor: "#8bd0ff" },
+  Won: { header: "#059669", column: "rgba(255,255,255,0.03)", tagBg: "rgba(116,249,213,0.12)", tagColor: "#74f9d5" },
+  Lost: { header: "#dc2626", column: "rgba(255,255,255,0.03)", tagBg: "rgba(255,77,28,0.12)", tagColor: "#ff8a66" },
 };
 
 const TAG_CHIP_COLORS: Record<string, { bg: string; color: string }> = {
-  SaaS: { bg: "#dbeafe", color: "#1d4ed8" },
-  Enterprise: { bg: "#e0e7ff", color: "#4338ca" },
-  Marketing: { bg: "#ffedd5", color: "#c2410c" },
-  Healthcare: { bg: "#d1fae5", color: "#047857" },
-  General: { bg: "#f1f5f9", color: "text.secondary" },
+  SaaS: { bg: "rgba(139,208,255,0.12)", color: "#8bd0ff" },
+  Enterprise: { bg: "rgba(200,182,255,0.12)", color: "#c8b6ff" },
+  Marketing: { bg: "rgba(255,77,28,0.12)", color: "#ff8a66" },
+  Healthcare: { bg: "rgba(116,249,213,0.12)", color: "#74f9d5" },
+  General: { bg: "rgba(255,255,255,0.06)", color: "text.secondary" },
 };
 
 function tagChipStyle(tag: string, stage: Stage): { bgcolor: string; color: string } {

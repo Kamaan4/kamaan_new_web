@@ -445,8 +445,9 @@ export default function Clients() {
           sx={{
             p: 8,
             textAlign: 'center',
-            borderRadius: 3,
-            background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+            borderRadius: '22px',
+            bgcolor: 'rgba(21,21,23,0.8)',
+            border: '1px solid rgba(255,255,255,0.07)',
           }}
         >
           <Person sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />

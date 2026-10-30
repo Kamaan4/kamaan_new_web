@@ -11,12 +11,12 @@ import type { CsChart, CsKpi } from "../../utils/api";
  * the card surface of its mode.
  */
 const MEASURE_COLOR: Record<CsChart["measure"], { light: string; dark: string; name: string }> = {
-  money: { light: "#2a78d6", dark: "#3987e5", name: "Spend" },
-  results: { light: "#eb6834", dark: "#d95926", name: "Results" },
-  traffic: { light: "#1baf7a", dark: "#199e70", name: "Clicks & visits" },
-  reach: { light: "#eda100", dark: "#c98500", name: "Reach" },
+  money: { light: "#2a78d6", dark: "#8bd0ff", name: "Spend" },
+  results: { light: "#eb6834", dark: "#ff7a47", name: "Results" },
+  traffic: { light: "#1baf7a", dark: "#74f9d5", name: "Clicks & visits" },
+  reach: { light: "#eda100", dark: "#d8cbb6", name: "Reach" },
 };
-const DELTA_COLOR = { good: { light: "#006300", dark: "#0ca30c" }, bad: { light: "#c0322f", dark: "#e66767" } };
+const DELTA_COLOR = { good: { light: "#006300", dark: "#74f9d5" }, bad: { light: "#c0322f", dark: "#ff8a66" } };
 
 function useMode(): "light" | "dark" {
   return useTheme().palette.mode;

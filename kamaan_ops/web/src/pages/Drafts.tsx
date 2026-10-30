@@ -149,7 +149,7 @@ export default function Drafts() {
   if (loading && invoices.length === 0 && quotes.length === 0) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
-        <CircularProgress sx={{ color: "#1e3a5f" }} />
+        <CircularProgress sx={{ color: "#ff4d1c" }} />
       </Box>
     );
   }
@@ -184,7 +184,7 @@ export default function Drafts() {
             variant="outlined"
             startIcon={<Description />}
             onClick={() => navigate("/app/quotes/new")}
-            sx={{ textTransform: "none", fontWeight: 600, borderColor: "divider", color: "#1e3a5f" }}
+            sx={{ minHeight: 44 }}
           >
             New quote
           </Button>
@@ -192,14 +192,7 @@ export default function Drafts() {
             variant="contained"
             startIcon={<Receipt />}
             onClick={() => navigate("/app/invoices/new")}
-            sx={{
-              textTransform: "none",
-              fontWeight: 600,
-              px: 2.5,
-              bgcolor: "#1e3a5f",
-              boxShadow: "none",
-              "&:hover": { bgcolor: "#152a45", boxShadow: "none" },
-            }}
+            sx={{ minHeight: 44 }}
           >
             New invoice
           </Button>
@@ -281,8 +274,8 @@ export default function Drafts() {
                           fontWeight: 600,
                           fontSize: "0.7rem",
                           height: 24,
-                          bgcolor: r.kind === "invoice" ? "#ede9fe" : "#e0f2fe",
-                          color: r.kind === "invoice" ? "#5b21b6" : "#0369a1",
+                          bgcolor: r.kind === "invoice" ? "rgba(200,182,255,0.12)" : "rgba(139,208,255,0.12)",
+                          color: r.kind === "invoice" ? "#c8b6ff" : "#8bd0ff",
                         }}
                       />
                     </TableCell>

@@ -953,7 +953,7 @@ export default function AllTasksBoard() {
                                 height: 72,
                                 borderRadius: 1,
                                 mb: 1,
-                                background: "linear-gradient(135deg,#e0e7ff 0%,#ddd6fe 50%,#fce7f3 100%)",
+                                background: "linear-gradient(135deg, rgba(255,77,28,0.18) 0%, rgba(139,208,255,0.12) 100%)",
                                 border: "1px solid", borderColor: "divider",
                               }}
                             />

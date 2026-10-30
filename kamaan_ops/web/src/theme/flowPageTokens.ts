@@ -1,5 +1,5 @@
 import type { ColorMode } from "./colorMode";
-import { flowColors } from "./flowUpTheme";
+import { ember, flowColors } from "./flowUpTheme";
 
 export type FlowPageTokens = {
   bg: string;
@@ -31,19 +31,20 @@ const light: FlowPageTokens = {
   shadow: "0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04)",
 };
 
+// Ember dark look — see `ember` in flowUpTheme.ts.
 const dark: FlowPageTokens = {
-  bg: "#0b0f14",
-  panel: "#151b26",
-  panelMuted: "#1a2230",
-  border: "rgba(148, 163, 184, 0.14)",
-  borderStrong: "rgba(148, 163, 184, 0.22)",
-  text: "#f1f5f9",
-  textMuted: "#94a3b8",
-  textSoft: "#64748b",
+  bg: ember.page,
+  panel: ember.glass,
+  panelMuted: "rgba(255, 255, 255, 0.03)",
+  border: ember.border,
+  borderStrong: ember.borderStrong,
+  text: ember.text,
+  textMuted: ember.textSecondary,
+  textSoft: ember.textMuted,
   accent: flowColors.primaryLight,
-  accentSoft: "rgba(59, 130, 246, 0.18)",
-  accentBorder: "rgba(59, 130, 246, 0.35)",
-  shadow: "0 4px 24px rgba(0, 0, 0, 0.35)",
+  accentSoft: "rgba(255, 77, 28, 0.14)",
+  accentBorder: "rgba(255, 77, 28, 0.30)",
+  shadow: ember.cardShadow,
 };
 
 export function getFlowPage(mode: ColorMode): FlowPageTokens {

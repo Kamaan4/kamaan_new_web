@@ -35,10 +35,10 @@ function AttachmentBlock({
     };
   }, [att, message.id, attachmentHref]);
   if (!att) return null;
-  const fileBg = mine ? "rgba(255,255,255,0.15)" : "rgba(15,23,42,0.06)";
-  const fileBorder = mine ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.28)";
-  const fileText = mine ? "#ffffff" : "#0f172a";
-  const fileMuted = mine ? "rgba(255,255,255,0.85)" : "#64748b";
+  const fileBg = mine ? "rgba(0,0,0,0.15)" : "rgba(255,255,255,0.05)";
+  const fileBorder = mine ? "rgba(0,0,0,0.2)" : "rgba(255,255,255,0.12)";
+  const fileText = mine ? "#1a0802" : "#f4f1ea";
+  const fileMuted = mine ? "rgba(26,8,2,0.75)" : "#8e8a82";
 
   if (isImageMime(att.mimeType)) {
     return (
@@ -81,7 +81,7 @@ function AttachmentBlock({
         "&:hover": { bgcolor: mine ? "rgba(255,255,255,0.22)" : "rgba(99,102,241,0.08)" },
       }}
     >
-      <Icon sx={{ fontSize: 28, color: mine ? "#ffffff" : "#6366f1" }} />
+      <Icon sx={{ fontSize: 28, color: mine ? "#1a0802" : "#ff8a66" }} />
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="body2" fontWeight={600} noWrap sx={{ color: fileText }}>
           {att.name}
@@ -97,10 +97,10 @@ function AttachmentBlock({
 export default function ChatMessageBubble({ message, mine, showSenderName = true, attachmentHref }: Props) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
-  const bubbleBg = mine ? "#4f46e5" : isDark ? "#1e293b" : "#ffffff";
-  const bubbleText = mine ? "#ffffff" : isDark ? "#f1f5f9" : "#0f172a";
-  const bubbleBorder = mine ? "none" : isDark ? "1px solid rgba(148,163,184,0.22)" : "1px solid #e2e8f0";
-  const muted = isDark ? "#94a3b8" : "#64748b";
+  const bubbleBg = mine ? "linear-gradient(180deg, #ff7a47 0%, #ff4d1c 100%)" : isDark ? "rgba(255,255,255,0.06)" : "#ffffff";
+  const bubbleText = mine ? "#1a0802" : isDark ? "#f4f1ea" : "#0f172a";
+  const bubbleBorder = mine ? "none" : isDark ? "1px solid rgba(255,255,255,0.08)" : "1px solid #e2e8f0";
+  const muted = isDark ? "#8e8a82" : "#64748b";
 
   return (
     <Stack
@@ -126,7 +126,7 @@ export default function ChatMessageBubble({ message, mine, showSenderName = true
             px: 1.5,
             py: 1,
             borderRadius: mine ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-            backgroundColor: bubbleBg,
+            background: bubbleBg,
             backgroundImage: mine ? "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)" : "none",
             border: bubbleBorder,
             boxShadow: mine ? "0 4px 14px rgba(99,102,241,0.25)" : "0 1px 3px rgba(15,23,42,0.06)",

@@ -17,12 +17,12 @@
 }
 
 [data-color-mode="dark"] {
-  --flow-page-bg: #0d0c0b; /* warm ink base */
-  --flow-panel: #1d1a16; /* raised card surface */
-  --flow-text: #f3efe6; /* warm ivory */
-  --flow-text-muted: #b6ad9d;
-  --flow-border: rgba(255, 248, 232, 0.12);
-  --flow-auth-bg: linear-gradient(160deg, #0d0c0b 0%, #161412 45%, #0d0c0b 100%);
+  --flow-page-bg: #09090a; /* Ember near-black */
+  --flow-panel: rgba(21, 21, 23, 0.8); /* glass card */
+  --flow-text: #f4f1ea;
+  --flow-text-muted: #b3aea4;
+  --flow-border: rgba(255, 255, 255, 0.08);
+  --flow-auth-bg: radial-gradient(60% 60% at 25% 0%, rgba(255, 77, 28, 0.35), rgba(255, 77, 28, 0) 70%), #09090a;
 }
 
 body {
