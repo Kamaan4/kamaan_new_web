@@ -5,6 +5,7 @@ import {
   worksTypesFromRecord,
   type WorksTypeValue,
 } from '@/lib/worksTypes';
+import { useLocale } from '@/lib/locale';
 
 type WorksTypeFilterDropdownProps = {
   value: Record<WorksTypeValue, boolean>;
@@ -16,9 +17,10 @@ export function WorksTypeFilterDropdown({ value, onChange }: WorksTypeFilterDrop
   const rootRef = useRef<HTMLDivElement>(null);
   const labelId = useId();
 
+  const de = useLocale() === 'de';
   const selected = useMemo(() => worksTypesFromRecord(value), [value]);
   const triggerLabel =
-    selected.length === 0 ? 'All' : selected.map((type) => worksTypeLabel(type)).join(', ');
+    selected.length === 0 ? (de ? 'Alle' : 'All') : selected.map((type) => worksTypeLabel(type)).join(', ');
 
   useEffect(() => {
     if (!open) return;
@@ -39,7 +41,7 @@ export function WorksTypeFilterDropdown({ value, onChange }: WorksTypeFilterDrop
   return (
     <div className="works-filter-wrap works-filter-dropdown" ref={rootRef}>
       <span className="works-filter-label" id={labelId}>
-        Type
+        {de ? 'Kategorie' : 'Type'}
       </span>
       <div className="works-filter-dropdown__control">
         <button

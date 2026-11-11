@@ -98,6 +98,47 @@ const STATIC_META = {
   },
 };
 
+/**
+ * German site (/de), reached by QR code. Same pages, German text. Only these
+ * paths exist; anything else under /de is redirected to /de by the app.
+ */
+const DE_STATIC_META = {
+  '/de': {
+    title: 'Kamaan | Ihr Kreativpartner',
+    description:
+      'Ihr Kreativpartner für strategisches Design, Entwicklung und Marketing – ein Team, vom Briefing bis zum fertigen Ergebnis.',
+  },
+  '/de/services': {
+    title: 'Leistungen · Kamaan',
+    description:
+      'Design, Entwicklung, Marketing und Management aus einer Hand – strategische Arbeit vom Briefing bis zum fertigen Ergebnis.',
+  },
+  '/de/works': {
+    title: 'Unsere Projekte · Kamaan',
+    description: 'Ausgewählte Fallstudien aus Branding, Produktdesign, Entwicklung und Marketing.',
+  },
+  '/de/contact': {
+    title: 'Kontakt · Kamaan',
+    description: 'Erzählen Sie uns von Ihrem Projekt. Wir melden uns innerhalb von 24 Stunden.',
+  },
+  '/de/booking': {
+    title: 'Gespräch buchen · Kamaan',
+    description: 'Buchen Sie ein Gespräch mit Kamaan zu Ihrem Marken-, Website-, App- oder Marketingprojekt.',
+  },
+  '/de/impressum': {
+    title: 'Impressum · Kamaan',
+    description: 'Anbieterkennzeichnung von Kamaan Solutions nach § 5 DDG.',
+  },
+  '/de/datenschutz': {
+    title: 'Datenschutzerklärung · Kamaan',
+    description: 'Wie Kamaan Solutions personenbezogene Daten auf dieser Website erhebt, nutzt und schützt.',
+  },
+};
+
+function isGermanPath(pathname) {
+  return pathname === '/de' || pathname.startsWith('/de/');
+}
+
 /** Real SPA routes that intentionally have no custom per-page meta above. */
 const KNOWN_ROUTES_WITHOUT_META = new Set(['/team/founder']);
 
@@ -202,6 +243,19 @@ async function fetchApiJson(pathAndQuery) {
  */
 async function resolveRouteMeta(pathname) {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+
+  if (isGermanPath(clean)) {
+    if (DE_STATIC_META[clean]) return { status: 200, meta: { ...DE_STATIC_META[clean], locale: 'de' } };
+    // Deeper German pages (one service, one case study) still show English
+    // content inside the German frame: reuse the English meta, keep them out of
+    // Google so they don't compete with the English originals.
+    if (/^\/de\/(services\/[^/]+\/[^/]+|works\/[^/]+)$/.test(clean)) {
+      const english = await resolveRouteMeta(clean.slice(3));
+      return { status: english.status, meta: { ...(english.meta || {}), noindex: true, breadcrumb: undefined, locale: 'de' } };
+    }
+    // Unknown /de address: the app sends visitors to /de.
+    return { status: 404, meta: { ...DE_STATIC_META['/de'], noindex: true, locale: 'de' } };
+  }
 
   const blog = clean.match(/^\/blog\/([^/]+)$/);
   if (blog) {
@@ -337,10 +391,41 @@ function buildHeadTags(meta, url) {
   return { title, tagsHtml: tags.join('\n    ') };
 }
 
+/** English page ↔ German page, for hreflang tags (pages that exist in both languages). */
+const LANGUAGE_PAIRS = [
+  ['/', '/de'],
+  ['/services', '/de/services'],
+  ['/works', '/de/works'],
+  ['/contact', '/de/contact'],
+  ['/booking', '/de/booking'],
+  ['/privacy', '/de/datenschutz'],
+];
+
+function languageAlternateTags(url) {
+  const path = url.slice(SITE_URL.length) || '/';
+  const pair = LANGUAGE_PAIRS.find(([en, de]) => en === path || de === path);
+  if (!pair) return '';
+  const [en, de] = pair;
+  const abs = (p) => escapeHtml(`${SITE_URL}${p}`);
+  return [
+    `<link rel="alternate" hreflang="en" href="${abs(en)}" />`,
+    `<link rel="alternate" hreflang="de" href="${abs(de)}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${abs(en)}" />`,
+  ].join('\n    ');
+}
+
 function injectMeta(html, meta, url) {
   const { title, tagsHtml } = buildHeadTags(meta, url);
+  const german = Boolean(meta && meta.locale === 'de');
   let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
-  out = out.replace('</head>', `    ${tagsHtml}\n  </head>`);
+  const extra = [
+    `<meta property="og:locale" content="${german ? 'de_DE' : 'en_US'}" />`,
+    languageAlternateTags(url),
+  ]
+    .filter(Boolean)
+    .join('\n    ');
+  out = out.replace('</head>', `    ${tagsHtml}\n    ${extra}\n  </head>`);
+  if (german) out = out.replace(/<html lang="en">/i, '<html lang="de">');
   return out;
 }
 

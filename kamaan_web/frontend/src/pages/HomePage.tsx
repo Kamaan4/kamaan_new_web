@@ -12,6 +12,8 @@ import { SiteCta } from '@/components/SiteCta';
 import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { trackBookCallClick } from '@/lib/analytics';
+import { useLocale } from '@/lib/locale';
+import { DE } from '@/i18n/de';
 
 const ORBIT_CARD_COUNT = 10;
 
@@ -198,21 +200,23 @@ function buildOrbitItems(works: WorksProject[] | undefined): OrbitItem[] {
 const WE_SOLVE_COLLAPSED_PX = 160;
 
 function WeSolveSection() {
+  const de = useLocale() === 'de';
+  const cards: readonly WeSolveCard[] = de ? DE.weSolveCards : WE_SOLVE_CARDS;
   const [active, setActive] = useState(0);
-  const gridTemplateColumns = WE_SOLVE_CARDS.map((_, i) =>
+  const gridTemplateColumns = cards.map((_, i) =>
     i === active ? 'minmax(0, 1fr)' : `${WE_SOLVE_COLLAPSED_PX}px`,
   ).join(' ');
 
   return (
     <section className="we-solve-section" aria-labelledby="we-solve-title">
       <h2 id="we-solve-title" className="we-solve-title reveal">
-        We solve
+        {de ? DE.home.weSolve : 'We solve'}
       </h2>
       <div
         className="we-solve-grid reveal"
         style={{ gridTemplateColumns }}
       >
-        {WE_SOLVE_CARDS.map((card, index) => {
+        {cards.map((card, index) => {
           const isExpanded = active === index;
           return (
             <button
@@ -276,6 +280,7 @@ export function HomePage() {
   usePurgeSpaScrollOnUnmount();
   const { data: siteSettings } = useSiteSettings();
   const navigate = useNavigate();
+  const de = useLocale() === 'de';
   const tickerTrackRef = useRef<HTMLDivElement>(null);
 
   const { data: ourWorksGallery } = useQuery({
@@ -292,8 +297,9 @@ export function HomePage() {
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
-  const trustedTitle = trustedFounders?.settings?.main_title?.trim() ?? '';
-  const trustedStat = trustedFounders?.settings?.stat_line?.trim() ?? '';
+  // German site uses its own wording; the stat is the same figure as the CMS line ("40+ founders").
+  const trustedTitle = de ? DE.home.trustedTitle : trustedFounders?.settings?.main_title?.trim() ?? '';
+  const trustedStat = de ? DE.home.trustedStat : trustedFounders?.settings?.stat_line?.trim() ?? '';
   const trustedFounderVideos = useMemo(() => {
     const videos = trustedFounders?.videos ?? [];
     return videos
@@ -346,16 +352,16 @@ export function HomePage() {
   return (
     <>
       <Seo
-        title="Kamaan | Your Creative Partner"
+        title={de ? DE.home.seoTitle : 'Kamaan | Your Creative Partner'}
         description={siteSettings.seo_default_description}
         image={siteSettings.seo_og_image_url || undefined}
       />
-      <div className="sidebar" role="navigation" aria-label="Page sections">
-        <button type="button" className="sidebar-dot active" aria-label="Hero section" />
-        <button type="button" className="sidebar-dot" aria-label="Expertise section" />
-        <button type="button" className="sidebar-dot" aria-label="Works section" />
-        <button type="button" className="sidebar-dot" aria-label="Services section" />
-        <button type="button" className="sidebar-dot" aria-label="Team section" />
+      <div className="sidebar" role="navigation" aria-label={de ? 'Seitenbereiche' : 'Page sections'}>
+        {(de ? DE.home.sections : ['Hero section', 'Expertise section', 'Works section', 'Services section', 'Team section']).map(
+          (label, i) => (
+            <button key={label} type="button" className={`sidebar-dot${i === 0 ? ' active' : ''}`} aria-label={label} />
+          ),
+        )}
       </div>
 
       <section className="hero">
@@ -413,7 +419,7 @@ export function HomePage() {
         data-work-see-more-gap
       />
 
-      <section className="see-more-section" aria-label="See more work">
+      <section className="see-more-section" aria-label={de ? DE.home.seeMoreLabel : 'See more work'}>
         <div className="see-more-stage">
           <div
             className={
@@ -425,7 +431,7 @@ export function HomePage() {
                 <div key={item.key} className="orbit-card">
                   {item.kind === 'work' ? (
                     <Link
-                      to={worksDetailPath(item.slug)}
+                      to={(de ? '/de' : '') + worksDetailPath(item.slug)}
                       className="orbit-card__link"
                       title={item.title}
                     >
@@ -468,11 +474,16 @@ export function HomePage() {
                 </div>
               ))}
             </div>
-            <button className="spinning-cta" type="button" aria-label="See more work" onClick={() => navigate('/works')}>
+            <button
+              className="spinning-cta"
+              type="button"
+              aria-label={de ? DE.home.seeMoreLabel : 'See more work'}
+              onClick={() => navigate(de ? '/de/works' : '/works')}
+            >
               <span className="center-text">
-                See more
+                {de ? DE.home.seeMore[0] : 'See more'}
                 <br />
-                work
+                {de ? DE.home.seeMore[1] : 'work'}
               </span>
             </button>
           </div>

@@ -6,6 +6,7 @@ import { WorksPlaygroundCard } from '@/components/WorksPlaygroundCard';
 import { WorksPlaygroundSkeleton } from '@/components/WorksPlaygroundSkeleton';
 import { WorksTypeFilterDropdown } from '@/components/WorksTypeFilterDropdown';
 import { apiFetch, type WorksProject } from '@/lib/api';
+import { useLocale } from '@/lib/locale';
 import {
   emptyWorksTypeRecord,
   parseWorksTypes,
@@ -16,6 +17,7 @@ import {
 
 export function WorksPage() {
   usePurgeSpaScrollOnUnmount();
+  const de = useLocale() === 'de';
   const [typeFilters, setTypeFilters] = useState<Record<WorksTypeValue, boolean>>(
     emptyWorksTypeRecord,
   );
@@ -48,24 +50,34 @@ export function WorksPage() {
 
   return (
     <>
-      <Seo
-        title="Our Work · Kamaan"
-        description="Selected case studies in brand, product, and growth-focused design, development, and marketing for scaling businesses."
-      />
+      {de ? (
+        <Seo
+          title="Unsere Projekte · Kamaan"
+          description="Ausgewählte Fallstudien aus Branding, Produktdesign, Entwicklung und Marketing für wachsende Unternehmen."
+        />
+      ) : (
+        <Seo
+          title="Our Work · Kamaan"
+          description="Selected case studies in brand, product, and growth-focused design, development, and marketing for scaling businesses."
+        />
+      )}
       <main className="works-page-main works-playground-main">
         <div className="works-section works-page works-playground">
           <header className="works-playground-hero reveal">
-            <h1 className="works-playground-title">Our Work</h1>
+            <h1 className="works-playground-title">{de ? 'Unsere Projekte' : 'Our Work'}</h1>
             <div className="works-playground-meta">
               <p className="works-header-sub">
-                A curated mix of brand, product, and growth-focused design work across early teams and scaling
-                businesses.
+                {de
+                  ? 'Eine kuratierte Auswahl an Marken-, Produkt- und Wachstumsprojekten – für junge Teams ebenso wie für wachsende Unternehmen.'
+                  : 'A curated mix of brand, product, and growth-focused design work across early teams and scaling businesses.'}
               </p>
               <WorksTypeFilterDropdown value={typeFilters} onChange={setTypeFilters} />
             </div>
           </header>
 
-          <p className="works-playground-section-label reveal">Explore case studies</p>
+          <p className="works-playground-section-label reveal">
+            {de ? 'Fallstudien entdecken' : 'Explore case studies'}
+          </p>
 
           <div className="works-playground-grid">
             {isPending ? (
@@ -93,7 +105,7 @@ export function WorksPage() {
             )}
             {!isPending && filtered.length === 0 && list.length > 0 && (
               <p style={{ gridColumn: '1/-1', opacity: 0.5, fontFamily: 'var(--brand-font-body)' }}>
-                No projects match the selected types.
+                {de ? 'Keine Projekte passen zu den gewählten Kategorien.' : 'No projects match the selected types.'}
               </p>
             )}
           </div>

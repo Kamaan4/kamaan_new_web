@@ -2,8 +2,10 @@ import type { CSSProperties } from 'react';
 import { useEffect } from 'react';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import type { OurWorksGallerySlot } from '@/lib/api';
+import { useLocale } from '@/lib/locale';
+import { DE } from '@/i18n/de';
 
-const OUR_WORKS_TITLE = 'Our works';
+const OUR_WORKS_TITLE_EN = 'Our works';
 const SLOT_COUNT = 5;
 
 type OurWorksGallerySectionProps = {
@@ -74,6 +76,7 @@ function OurWorksCardCaption({
 }
 
 export function OurWorksGallerySection({ slots }: OurWorksGallerySectionProps) {
+  const OUR_WORKS_TITLE = useLocale() === 'de' ? DE.home.ourWorks : OUR_WORKS_TITLE_EN;
   const items = normalizeSlots(slots);
 
   useEffect(() => {
@@ -111,7 +114,10 @@ export function OurWorksGallerySection({ slots }: OurWorksGallerySectionProps) {
         <div className="our-works__title-wrap" aria-hidden={false}>
           <div className="our-works__title-motion">
             <h2 className="our-works__title">
-              <span className="our-works__title-line" aria-label={OUR_WORKS_TITLE}>
+              <span
+                className={`our-works__title-line${OUR_WORKS_TITLE.length > 10 ? ' our-works__title-line--long' : ''}`}
+                aria-label={OUR_WORKS_TITLE}
+              >
                 <span className="sr-only">{OUR_WORKS_TITLE}</span>
                 {OUR_WORKS_TITLE.split('').map((ch, i) => (
                   <span key={i} className="our-works__char-clip" aria-hidden="true">

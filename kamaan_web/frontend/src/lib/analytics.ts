@@ -10,6 +10,8 @@
  * event instead of double-counting.
  */
 
+import { trackingAllowed } from '@/lib/consent';
+
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
@@ -48,6 +50,15 @@ export function trackPageView(pathname: string): void {
   }
 }
 
+/**
+ * Event id to send with a form so the server mirrors it to Meta — or
+ * undefined when the visitor has not allowed tracking (German site without
+ * consent), in which case the server sends nothing to Meta.
+ */
+export function formMetaEventId(eventId: string): string | undefined {
+  return trackingAllowed() ? eventId : undefined;
+}
+
 export function newEventId(): string {
   try {
     return crypto.randomUUID();
@@ -66,6 +77,7 @@ function trackMeta(eventName: string, eventId: string): void {
 
 /** Mirrors a click-only event (no form data) to the server so it also reaches Meta's Conversions API. */
 function beaconMetaEvent(eventName: string, eventId: string): void {
+  if (!trackingAllowed()) return;
   try {
     void fetch('/api/meta-events.php', {
       method: 'POST',

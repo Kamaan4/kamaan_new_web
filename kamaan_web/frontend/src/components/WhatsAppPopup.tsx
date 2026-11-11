@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { trackWhatsAppClick } from '@/lib/analytics';
+import { localeFromPath } from '@/lib/locale';
+import { DE, DE_WHATSAPP_NUMBER } from '@/i18n/de';
 import '@/css/whatsappPopup.css';
 
 const WHATSAPP_NUMBER = '923109622844';
@@ -10,12 +12,13 @@ const SHOWN_KEY = 'kamaan_wa_popup_shown_v1';
 const POPUP_DELAY_MS = 20000;
 
 function isEligiblePath(pathname: string): boolean {
-  return pathname === '/' || pathname.startsWith('/white-label');
+  return pathname === '/' || pathname === '/de' || pathname.startsWith('/white-label');
 }
 
-function buildWhatsAppUrl(message: string): string {
-  const text = message.trim() || DEFAULT_MESSAGE;
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+function buildWhatsAppUrl(message: string, de: boolean): string {
+  const text = message.trim() || (de ? DE.whatsapp.defaultMessage : DEFAULT_MESSAGE);
+  const number = de ? DE_WHATSAPP_NUMBER : WHATSAPP_NUMBER;
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }
 
 function markShown(): void {
@@ -37,6 +40,7 @@ function hasShown(): boolean {
 export function WhatsAppPopup() {
   const { pathname } = useLocation();
   const eligible = isEligiblePath(pathname);
+  const de = localeFromPath(pathname) === 'de';
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -56,7 +60,7 @@ export function WhatsAppPopup() {
 
   if (!eligible) return null;
 
-  const location = pathname === '/' ? 'home_popup' : 'white_label_popup';
+  const location = pathname === '/' ? 'home_popup' : pathname === '/de' ? 'home_popup_de' : 'white_label_popup';
 
   const handleToggle = () => {
     markShown();
@@ -65,7 +69,7 @@ export function WhatsAppPopup() {
 
   const handleSend = () => {
     trackWhatsAppClick(location);
-    window.open(buildWhatsAppUrl(message), '_blank', 'noopener,noreferrer');
+    window.open(buildWhatsAppUrl(message, de), '_blank', 'noopener,noreferrer');
     setOpen(false);
     setMessage('');
   };
@@ -73,27 +77,29 @@ export function WhatsAppPopup() {
   return (
     <div className="wa-popup-root">
       {open ? (
-        <div className="wa-popup-card" role="dialog" aria-modal="false" aria-label="Chat with Aubi Khan on WhatsApp">
+        <div className="wa-popup-card" role="dialog" aria-modal="false" aria-label={de ? DE.whatsapp.dialog : 'Chat with Aubi Khan on WhatsApp'}>
           <div className="wa-popup-header">
             <img src={AVATAR_SRC} alt="Aubi Khan" className="wa-popup-avatar" width={44} height={44} />
             <div className="wa-popup-identity">
               <span className="wa-popup-name">Aubi Khan</span>
               <span className="wa-popup-status">
                 <span className="wa-popup-status-dot" aria-hidden="true" />
-                Online
+                {de ? DE.whatsapp.status : 'Online'}
               </span>
             </div>
-            <button type="button" className="wa-popup-close" aria-label="Close" onClick={() => setOpen(false)}>
+            <button type="button" className="wa-popup-close" aria-label={de ? DE.whatsapp.close : 'Close'} onClick={() => setOpen(false)}>
               ×
             </button>
           </div>
 
-          <div className="wa-popup-bubble">Stuck on something or just not sure where to start? Type it below.</div>
+          <div className="wa-popup-bubble">
+            {de ? DE.whatsapp.bubble : 'Stuck on something or just not sure where to start? Type it below.'}
+          </div>
 
           <textarea
             ref={inputRef}
             className="wa-popup-input"
-            placeholder="Type your message…"
+            placeholder={de ? DE.whatsapp.placeholder : 'Type your message…'}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={2}
@@ -107,7 +113,7 @@ export function WhatsAppPopup() {
 
           <button type="button" className="wa-popup-send" onClick={handleSend}>
             <WhatsAppGlyph />
-            Chat on WhatsApp
+            {de ? DE.whatsapp.send : 'Chat on WhatsApp'}
           </button>
         </div>
       ) : null}
@@ -115,7 +121,9 @@ export function WhatsAppPopup() {
       <button
         type="button"
         className="wa-popup-fab"
-        aria-label={open ? 'Close WhatsApp chat' : 'Open WhatsApp chat'}
+        aria-label={
+          open ? (de ? DE.whatsapp.closeChat : 'Close WhatsApp chat') : de ? DE.whatsapp.open : 'Open WhatsApp chat'
+        }
         onClick={handleToggle}
       >
         <WhatsAppGlyph />

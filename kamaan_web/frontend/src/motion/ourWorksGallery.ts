@@ -318,8 +318,12 @@ export function initOurWorksGallery(): () => void {
 
     // --- Phase 1: character reveal ---
     const charT = clamp01(p / PHASE.charEnd);
+    // 0.045 per letter was tuned for "Our works" (9 letters). Longer titles
+    // ("Unsere Projekte") squeeze the gap so the last letter starts no later
+    // than it does in English and the word still lands fully.
+    const step = Math.min(0.045, 0.36 / Math.max(1, charInners.length - 1));
     charInners.forEach((el, i) => {
-      const stagger = i * 0.045;
+      const stagger = i * step;
       const local = clamp01((charT - stagger) / (1 - stagger * 0.5));
       const eased = easeInOutCubic(local);
       gsap.set(el, { yPercent: (1 - eased) * 110, opacity: eased });

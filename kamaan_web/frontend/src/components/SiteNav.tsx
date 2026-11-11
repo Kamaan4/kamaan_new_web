@@ -1,11 +1,41 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SiteLogoLink } from '@/components/SiteLogoLink';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { prefetchTeamPageData, prefetchWhiteLabelPage, prefetchWorksPageData } from '@/lib/prefetchRoutes';
 import { startAppScroll, stopAppScroll } from '@/motion/lenisControl';
+import { localeFromPath, stripLocale } from '@/lib/locale';
+import { DE } from '@/i18n/de';
+
+type NavItem = {
+  to: string;
+  label: string;
+  isCurrent: (path: string) => boolean;
+  warm?: () => void;
+};
+
+const EN_ITEMS: NavItem[] = [
+  { to: '/works', label: 'Works', isCurrent: (p) => p.startsWith('/works'), warm: () => prefetchWorksPageData() },
+  { to: '/services', label: 'Services', isCurrent: (p) => p.startsWith('/services') },
+  { to: '/white-label', label: 'White Label', isCurrent: (p) => p.startsWith('/white-label'), warm: () => prefetchWhiteLabelPage() },
+  { to: '/team', label: 'Team', isCurrent: (p) => p === '/team' || p.startsWith('/team/'), warm: () => prefetchTeamPageData() },
+  { to: '/blog', label: 'Blog', isCurrent: (p) => p.startsWith('/blog') },
+];
+
+// German site: no Team, White Label or Blog (English-only / not for this audience).
+const DE_ITEMS: NavItem[] = [
+  { to: '/de/works', label: DE.nav.works, isCurrent: (p) => p.startsWith('/works'), warm: () => prefetchWorksPageData() },
+  { to: '/de/services', label: DE.nav.services, isCurrent: (p) => p.startsWith('/services') },
+  { to: '/de/contact', label: DE.nav.contact, isCurrent: (p) => p.startsWith('/contact') },
+];
 
 export function SiteNav() {
   const { pathname } = useLocation();
+  const de = localeFromPath(pathname) === 'de';
+  const path = stripLocale(pathname);
+  const items = de ? DE_ITEMS : EN_ITEMS;
+  const ctaTo = de ? '/de/contact' : '/contact';
+  const ctaLabel = de ? DE.nav.cta : 'Get started →';
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const mobilePanelRef = useRef<HTMLDivElement>(null);
@@ -36,16 +66,27 @@ export function SiteNav() {
 
   const close = () => setMenuOpen(false);
 
-  const warmWhiteLabel = () => prefetchWhiteLabelPage();
-  const warmTeam = () => prefetchTeamPageData();
-  const warmWorks = () => prefetchWorksPageData();
+  const renderItems = (mobile: boolean) =>
+    items.map((item) => (
+      <li key={item.to}>
+        <Link
+          to={item.to}
+          aria-current={item.isCurrent(path) ? 'page' : undefined}
+          onClick={mobile ? close : undefined}
+          onMouseEnter={item.warm}
+          onFocus={item.warm}
+        >
+          {item.label}
+        </Link>
+      </li>
+    ));
 
   return (
     <nav className="site-nav" aria-label="Main">
       <button
         type="button"
         className={`nav-mobile-backdrop${menuOpen ? ' is-open' : ''}`}
-        aria-label="Close menu"
+        aria-label={de ? DE.nav.closeMenu : 'Close menu'}
         tabIndex={menuOpen ? 0 : -1}
         onClick={close}
       />
@@ -57,52 +98,13 @@ export function SiteNav() {
         aria-hidden={!menuOpen}
       >
         <ul className="nav-mobile-links">
+          {renderItems(true)}
           <li>
-            <Link
-              to="/works"
-              aria-current={pathname.startsWith('/works') ? 'page' : undefined}
-              onClick={close}
-              onMouseEnter={warmWorks}
-              onFocus={warmWorks}
-            >
-              Works
-            </Link>
+            <LanguageSwitch onClick={close} className="lang-switch--mobile" />
           </li>
           <li>
-            <Link to="/services" aria-current={pathname.startsWith('/services') ? 'page' : undefined} onClick={close}>
-              Services
-            </Link>
-          </li>
-          <li>
-            <Link
-              to="/white-label"
-              aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}
-              onClick={close}
-              onMouseEnter={warmWhiteLabel}
-              onFocus={warmWhiteLabel}
-            >
-              White Label
-            </Link>
-          </li>
-          <li>
-            <Link
-              to="/team"
-              aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
-              onClick={close}
-              onMouseEnter={warmTeam}
-              onFocus={warmTeam}
-            >
-              Team
-            </Link>
-          </li>
-          <li>
-            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined} onClick={close}>
-              Blog
-            </Link>
-          </li>
-          <li>
-            <Link to="/contact" className="nav-cta nav-mobile-cta" onClick={close}>
-              Get started →
+            <Link to={ctaTo} className="nav-cta nav-mobile-cta" onClick={close}>
+              {ctaLabel}
             </Link>
           </li>
         </ul>
@@ -116,7 +118,7 @@ export function SiteNav() {
           className={`nav-mobile-toggle${menuOpen ? ' is-open' : ''}`}
           aria-expanded={menuOpen}
           aria-controls={menuId}
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={menuOpen ? (de ? DE.nav.closeMenu : 'Close menu') : de ? DE.nav.openMenu : 'Open menu'}
           onClick={() => setMenuOpen((o) => !o)}
         >
           <span className="nav-mobile-toggle-bar" aria-hidden />
@@ -125,47 +127,13 @@ export function SiteNav() {
         </button>
 
         <ul className="nav-links">
+          {renderItems(false)}
           <li>
-            <Link
-              to="/works"
-              aria-current={pathname.startsWith('/works') ? 'page' : undefined}
-              onMouseEnter={warmWorks}
-              onFocus={warmWorks}
-            >
-              Works
-            </Link>
+            <LanguageSwitch />
           </li>
           <li>
-            <Link to="/services" aria-current={pathname.startsWith('/services') ? 'page' : undefined}>Services</Link>
-          </li>
-          <li>
-            <Link
-              to="/white-label"
-              aria-current={pathname.startsWith('/white-label') ? 'page' : undefined}
-              onMouseEnter={warmWhiteLabel}
-              onFocus={warmWhiteLabel}
-            >
-              White Label
-            </Link>
-          </li>
-          <li>
-            <Link
-              to="/team"
-              aria-current={pathname === '/team' || pathname.startsWith('/team/') ? 'page' : undefined}
-              onMouseEnter={warmTeam}
-              onFocus={warmTeam}
-            >
-              Team
-            </Link>
-          </li>
-          <li>
-            <Link to="/blog" aria-current={pathname.startsWith('/blog') ? 'page' : undefined}>
-              Blog
-            </Link>
-          </li>
-          <li>
-            <Link to="/contact" className="nav-cta">
-              Get started →
+            <Link to={ctaTo} className="nav-cta">
+              {ctaLabel}
             </Link>
           </li>
         </ul>

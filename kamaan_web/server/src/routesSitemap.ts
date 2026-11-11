@@ -32,6 +32,14 @@ const STATIC_PATHS = [
   '/white-label',
   '/resources/website-launch-checklist',
   '/privacy',
+  // German site (hand-translated pages only).
+  '/de',
+  '/de/services',
+  '/de/works',
+  '/de/contact',
+  '/de/booking',
+  '/de/impressum',
+  '/de/datenschutz',
 ];
 
 function xmlEscape(s: string): string {

@@ -3,9 +3,12 @@ import { Seo } from '@/components/Seo';
 import { useEffect, useRef } from 'react';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { trackBookCallClick, trackBookingCalendarInteract, trackEvent } from '@/lib/analytics';
+import { useLocale } from '@/lib/locale';
+import { DE } from '@/i18n/de';
 
 export function BookingPage() {
   const { data: settings } = useSiteSettings();
+  const de = useLocale() === 'de';
   const iframeWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -37,9 +40,9 @@ export function BookingPage() {
 
   return (
     <>
-      <Seo title="Book a call · Kamaan" description={settings.seo_default_description} />
+      <Seo title={de ? DE.booking.seoTitle : 'Book a call · Kamaan'}description={settings.seo_default_description} />
       <main
-        aria-label="Book a call"
+        aria-label={settings.booking_page_title}
         style={{ maxWidth: 1040, margin: '0 auto', padding: '140px 20px 80px' }}
       >
         <header style={{ marginBottom: 28 }}>
@@ -60,7 +63,7 @@ export function BookingPage() {
         >
           <iframe
             src={settings.booking_embed_url}
-            title="Booking calendar"
+            title={de ? DE.booking.calendarTitle : 'Booking calendar'}
             width="100%"
             height="720"
             frameBorder={0}
@@ -76,7 +79,7 @@ export function BookingPage() {
             rel="noopener noreferrer"
             onClick={() => trackBookCallClick('booking_page_fallback')}
           >
-            Open the booking page in a new tab
+            {de ? DE.booking.openInTab : 'Open the booking page in a new tab'}
           </a>
           .
         </p>
