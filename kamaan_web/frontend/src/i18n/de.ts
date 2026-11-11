@@ -166,6 +166,49 @@ export const DE = {
   },
 } as const;
 
+/**
+ * German captions for the home page project cards ("Unsere Projekte").
+ * The cards come from Admin in English; on /de the text below is used instead,
+ * matched by client name (case-insensitive). A card with no entry here keeps
+ * its English text from Admin, so new cards never show up empty.
+ */
+export const DE_WORKS_CARDS: Record<string, { body: string; tags: string[] }> = {
+  shaal: {
+    body: 'Premium-Modemarke aus Großbritannien mit Wurzeln im Swat-Tal.',
+    tags: ['Großbritannien'],
+  },
+  'maraya rituals': {
+    body: 'Marokkanische Beauty-Marke mit Hammam-Ritualen aus dem Atlasgebirge.',
+    tags: ['Marokko'],
+  },
+  'interior moderna': {
+    body: 'Luxus-Designstudio aus New York für skulpturale Sammlerstücke.',
+    tags: ['USA'],
+  },
+  'helvetic padel series': {
+    body: 'Die größte Padel-Liga der Schweiz.',
+    tags: ['Schweiz'],
+  },
+  ebbnflow: {
+    body: 'Performance-Angelausrüstung mit eigener Produktlinie.',
+    tags: ['USA'],
+  },
+};
+
+/** Country names for Admin tags on cards that have no German entry above. */
+export const DE_TAG_NAMES: Record<string, string> = {
+  'united kingdom': 'Großbritannien',
+  uk: 'Großbritannien',
+  morocco: 'Marokko',
+  switzerland: 'Schweiz',
+  germany: 'Deutschland',
+  'united arab emirates': 'VAE',
+  uae: 'VAE',
+};
+
+/** Tags never shown on the German site. */
+export const DE_HIDDEN_TAGS = ['pakistan'];
+
 export const DE_EXPERTISE_CARDS: readonly ExpertiseCard[] = [
   {
     id: 'design',
