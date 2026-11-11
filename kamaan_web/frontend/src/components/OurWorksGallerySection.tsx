@@ -3,7 +3,24 @@ import { useEffect } from 'react';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import type { OurWorksGallerySlot } from '@/lib/api';
 import { useLocale } from '@/lib/locale';
-import { DE } from '@/i18n/de';
+import { DE, DE_HIDDEN_TAGS, DE_TAG_NAMES, DE_WORKS_CARDS } from '@/i18n/de';
+
+/** Swap a card's English Admin text for the hand-written German version. */
+function toGerman(item: OurWorksGallerySlot): OurWorksGallerySlot {
+  const key = String(item.client_name || '').trim().toLowerCase();
+  const de = DE_WORKS_CARDS[key];
+  const rawTags = de ? de.tags : [String(item.hashtag_1 || ''), String(item.hashtag_2 || '')];
+  const tags = rawTags
+    .map((t) => t.trim().replace(/^#/, ''))
+    .filter((t) => t && !DE_HIDDEN_TAGS.includes(t.toLowerCase()))
+    .map((t) => DE_TAG_NAMES[t.toLowerCase()] ?? t);
+  return {
+    ...item,
+    caption_body: de ? de.body : item.caption_body,
+    hashtag_1: tags[0] ?? '',
+    hashtag_2: tags[1] ?? '',
+  };
+}
 
 const OUR_WORKS_TITLE_EN = 'Our works';
 const SLOT_COUNT = 5;
@@ -76,8 +93,10 @@ function OurWorksCardCaption({
 }
 
 export function OurWorksGallerySection({ slots }: OurWorksGallerySectionProps) {
-  const OUR_WORKS_TITLE = useLocale() === 'de' ? DE.home.ourWorks : OUR_WORKS_TITLE_EN;
-  const items = normalizeSlots(slots);
+  const de = useLocale() === 'de';
+  const OUR_WORKS_TITLE = de ? DE.home.ourWorks : OUR_WORKS_TITLE_EN;
+  const normalized = normalizeSlots(slots);
+  const items = de ? normalized.map(toGerman) : normalized;
 
   useEffect(() => {
     let cancelled = false;
