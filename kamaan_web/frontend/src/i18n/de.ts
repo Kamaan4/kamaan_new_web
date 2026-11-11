@@ -7,14 +7,19 @@ import type { ExpertiseCard } from '@/data/expertiseCards';
 
 /**
  * Provider details for the Impressum (required by German law, § 5 DDG).
- * TODO before launch: add the postal address. The law requires a real address
- * where the business can receive post; it does not have to be in Germany.
  * Lines left empty are hidden.
+ *
+ * NOTE on the address: this is NOT Kamaan's own or registered address. It is
+ * the shop in Bochum where a friend of the owner works, used as a German
+ * contact/mail address (added Nov 2026). The law expects an address where the
+ * business can actually be reached and receive official post, so the friend
+ * must be willing to accept mail for Kamaan there. Replace it with a real or
+ * registered business address as soon as one exists.
  */
 export const IMPRESSUM = {
   company: 'Kamaan Solutions',
   representative: 'Aubi Khan',
-  addressLines: [] as string[],
+  addressLines: ['Kurt-Schumacher-Platz 13–15', '44787 Bochum', 'Deutschland'] as string[],
   /** e.g. 'Handelsregister: …' — leave empty if not registered. */
   register: '',
   /** e.g. 'USt-IdNr.: DE…' — leave empty if you have none. */
