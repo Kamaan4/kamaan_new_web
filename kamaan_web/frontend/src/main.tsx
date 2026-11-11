@@ -9,6 +9,7 @@ import { installChunkReload } from '@/lib/chunkReload';
 import './css/brand-tokens.css';
 import './css/main.css';
 import './css/animations.css';
+import './css/mobile-readability.css';
 
 installChunkReload();
 

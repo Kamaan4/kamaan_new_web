@@ -76,7 +76,8 @@ export function DatenschutzPage() {
           <p className="privacy-eyebrow">
             Rechtliches · Stand <time dateTime={LAST_UPDATED_ISO}>{LAST_UPDATED}</time>
           </p>
-          <h1>Datenschutzerklärung</h1>
+          {/* Soft hyphen: on narrow phones the title breaks as "Datenschutz-/erklärung". */}
+          <h1>{'Datenschutz­erklärung'}</h1>
           <p className="privacy-hero-sub">
             Welche Daten wir auf dieser Website erheben, wofür wir sie nutzen und welche Rechte Sie haben.
             Verständlich formuliert, ohne Überraschungen.

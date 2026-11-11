@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveMediaUrl } from '@/lib/mediaUrl';
+import { useLocale } from '@/lib/locale';
 
 type PlaygroundHoverCardProps = {
   to?: string;
@@ -27,6 +28,7 @@ export function PlaygroundHoverCard({
   'data-type': dataType,
   'data-industry': dataIndustry,
 }: PlaygroundHoverCardProps) {
+  const de = useLocale() === 'de';
   const mediaRef = useRef<HTMLDivElement>(null);
   const hoverVideoRef = useRef<HTMLVideoElement>(null);
   const isVideo = mediaType === 'video';
@@ -64,7 +66,7 @@ export function PlaygroundHoverCard({
 
   const inner = (
     <div ref={mediaRef} className="works-card-media" onMouseMove={onMove}>
-      {comingSoon ? <span className="works-card-soon-badge">Coming soon</span> : null}
+      {comingSoon ? <span className="works-card-soon-badge">{de ? 'Demnächst' : 'Coming soon'}</span> : null}
       {isVideo ? (
         <video className="works-card-poster" muted playsInline preload="metadata" aria-hidden>
           <source src={src} type="video/mp4" />

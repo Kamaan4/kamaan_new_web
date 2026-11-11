@@ -381,6 +381,11 @@ html[data-landing-page] body.is-gsap-fullscreen-active {
   top: -0.04em;
 }
 
+/* Keeps the © circle on the same line as the letters after it ("©reative"). */
+.hero h1 .hero-nowrap {
+  white-space: nowrap;
+}
+
 /* Ticker strip */
 .ticker-wrap {
   width: 100%;
@@ -1428,6 +1433,12 @@ html[data-kamaan-route="/team"] body {
 
   .kamaan-expertise-card {
     width: min(330px, 84vw);
+  }
+
+  /* The desktop slide-in (-24px) is wider than the 18px phone margin and cut
+     off the first letters; on phones the text only fades in. */
+  .kamaan-expertise-row-copy {
+    transform: none;
   }
 
   .kamaan-expertise-mini-tabs span,

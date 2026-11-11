@@ -48,7 +48,8 @@ export const DE_SITE_SETTINGS_TEXT: Partial<SiteSettingsPayload> = {
   footer_contact_heading: 'Interesse, aber unsicher, wo Sie anfangen sollen?',
   seo_default_description:
     'Ihr Kreativpartner für strategisches Design, Entwicklung und Marketing – ein Team, vom Briefing bis zum fertigen Ergebnis.',
-  home_hero_title: 'Der ©reativpartner, dem Marken beim Wachsen vertrauen',
+  // ­ = soft hyphen: on narrow phones the long word breaks as "©reativ-/partner".
+  home_hero_title: 'Der ©reativ­partner, dem Marken beim Wachsen vertrauen',
   home_hero_subcopy:
     'Strategisches Design, Entwicklung und Marketing für Marken, die schnell vorankommen wollen – ohne Abstriche bei der Qualität.',
   home_hero_cta_label: 'Kennenlerngespräch buchen',
