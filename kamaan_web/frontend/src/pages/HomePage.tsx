@@ -366,16 +366,22 @@ export function HomePage() {
 
       <section className="hero">
         <h1 className="reveal">
-          {siteSettings.home_hero_title.split('©').map((part, i, arr) =>
-            i < arr.length - 1 ? (
+          {siteSettings.home_hero_title.split('©').map((part, i) => {
+            if (i === 0) return <span key={i}>{part}</span>;
+            // Glue the © circle to the letters right after it ("©reative"), so a
+            // narrow phone screen can't break the line between them. A soft
+            // hyphen (­) in the copy is still allowed to break the word.
+            const glued = part.match(/^[^\s­]*/)?.[0] ?? '';
+            return (
               <span key={i}>
-                {part}
-                <span className="copyright-c">©</span>
+                <span className="hero-nowrap">
+                  <span className="copyright-c">©</span>
+                  {glued}
+                </span>
+                {part.slice(glued.length)}
               </span>
-            ) : (
-              <span key={i}>{part}</span>
-            ),
-          )}
+            );
+          })}
         </h1>
 
         <div className="ticker-wrap reveal">

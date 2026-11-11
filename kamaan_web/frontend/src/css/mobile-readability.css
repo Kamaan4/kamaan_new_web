@@ -1,0 +1,39 @@
+/*
+ * Phone readability floor (Nov 2026 mobile QC, iPhone 14 and newer).
+ * Small uppercase labels and badges were 9–11px on phones, too small to read
+ * comfortably. On screens up to 768px wide they get at least 12px; desktop
+ * is unchanged. "html body" outranks the per-page stylesheets that load later.
+ * Decorative mockup text inside illustrations is deliberately left alone.
+ */
+@media (max-width: 768px) {
+  html body .hero-cta,
+  html body .services-v2-eyebrow,
+  html body .works-playground-section-label,
+  html body .works-card-soon-badge.works-card-soon-badge,
+  html body .works-card-categories.works-card-categories,
+  html body .privacy-eyebrow,
+  html body .privacy-table th,
+  html body .blog-hero-nav__item,
+  html body .blog-spotlight-card__tag,
+  html body .blog-all-blogs__filter-label,
+  html body .blog-all-blogs__pill,
+  html body .blog-card__tag,
+  html body .wl-trust-label,
+  html body .wl-handoff-cap,
+  html body .wl-commit-stamp,
+  html body .wl-stat-label,
+  html body .wl-ba-tag,
+  html body .wl-case-tag,
+  html body .wl-case-metric-label,
+  html body .wl-field span,
+  html body .wl-eyebrow,
+  html body .wl-trust-wink,
+  html body .wl-refs-note {
+    font-size: 12px;
+  }
+
+  /* The main "book a call" button deserves a little more. */
+  html body .hero-cta {
+    font-size: 13px;
+  }
+}
