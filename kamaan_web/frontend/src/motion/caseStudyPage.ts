@@ -350,9 +350,11 @@ export function initCaseStudyPage(slug: string): () => void {
     var target = String(slug || '').trim();
     if (nextNavLock || !target) return;
     nextNavLock = true;
+    // Stay on the German site when browsing case studies from /de.
+    var worksBase = /^\/de(\/|$)/.test(window.location.pathname) ? '/de/works/' : '/works/';
 
     if (prefersReducedMotion()) {
-      window.location.assign('/works/' + encodeURIComponent(target));
+      window.location.assign(worksBase + encodeURIComponent(target));
       return;
     }
 
@@ -363,7 +365,7 @@ export function initCaseStudyPage(slug: string): () => void {
       } catch (ignore) {
         /* ignore */
       }
-      window.location.assign('/works/' + encodeURIComponent(target));
+      window.location.assign(worksBase + encodeURIComponent(target));
     }, 520);
   }
 

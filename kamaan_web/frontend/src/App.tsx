@@ -28,6 +28,8 @@ const PrivacyPage = lazy(() => named(import('@/pages/PrivacyPage'), 'PrivacyPage
 const TeamMarketingPage = lazy(() => named(import('@/pages/team-marketing/TeamMarketingPage'), 'TeamMarketingPage'));
 const ContactCardPage = lazy(() => named(import('@/pages/ContactCardPage'), 'ContactCardPage'));
 const NotFoundPage = lazy(() => named(import('@/pages/NotFoundPage'), 'NotFoundPage'));
+const ImpressumPage = lazy(() => named(import('@/pages/de/ImpressumPage'), 'ImpressumPage'));
+const DatenschutzPage = lazy(() => named(import('@/pages/de/DatenschutzPage'), 'DatenschutzPage'));
 
 const AdminApp = lazy(() => import('@/admin/AdminApp'));
 // Lazy: keeps three.js + GSAP off the main bundle — they load only on /white-label.
@@ -62,6 +64,24 @@ export default function App() {
             </Suspense>
           }
         />
+
+        {/*
+          German site (QR-code launch). Same pages, German text; the /de in the
+          address keeps visitors in German until they press EN. No team page,
+          blog or white-label here — those addresses go to the German home page.
+        */}
+        <Route path="/de" element={<RootLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="services/:category/:slug" element={<ServiceOfferingPage />} />
+          <Route path="works" element={<WorksPage />} />
+          <Route path="works/:slug" element={<CaseStudyPage />} />
+          <Route path="contact" element={<ContactPage />} />
+          <Route path="booking" element={<BookingPage />} />
+          <Route path="impressum" element={<ImpressumPage />} />
+          <Route path="datenschutz" element={<DatenschutzPage />} />
+          <Route path="*" element={<Navigate to="/de" replace />} />
+        </Route>
 
         {/* Everything else shares the site header + footer (including 404). */}
         <Route path="/" element={<RootLayout />}>

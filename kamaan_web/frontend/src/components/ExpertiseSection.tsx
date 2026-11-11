@@ -7,6 +7,8 @@ import {
   type ExpertiseCard,
   type ExpertiseSuit,
 } from '@/data/expertiseCards';
+import { useLocale } from '@/lib/locale';
+import { DE, DE_EXPERTISE_CARDS } from '@/i18n/de';
 
 function CardSuit({
   suit,
@@ -53,6 +55,8 @@ function CardBack({ suit }: { suit: ExpertiseSuit }) {
 }
 
 export function ExpertiseSection() {
+  const de = useLocale() === 'de';
+  const cards = de ? DE_EXPERTISE_CARDS : EXPERTISE_CARDS;
   const [openCards, setOpenCards] = useState(() => new Set<string>());
   const rowRefs = useRef<(HTMLElement | null)[]>([]);
 
@@ -98,9 +102,9 @@ export function ExpertiseSection() {
     >
       <div className="kamaan-expertise-hero">
         <div className="kamaan-expertise-copy">
-          <p>{EXPERTISE_HERO_COPY}</p>
+          <p>{de ? DE.home.expertiseHero : EXPERTISE_HERO_COPY}</p>
           <div aria-hidden="true" className="kamaan-expertise-mini-tabs">
-            {EXPERTISE_CARDS.map((card) => (
+            {cards.map((card) => (
               <span key={card.id} className={`kamaan-expertise-mini-tabs__suit kamaan-suit--${suitTone(card.suit)}`}>
                 {SUIT_GLYPH[card.suit]}
               </span>
@@ -108,13 +112,13 @@ export function ExpertiseSection() {
           </div>
         </div>
         <h2 id="expertise-title" className="kamaan-expertise-title">
-          <span>What we</span>
-          <span>Deliver</span>
+          <span>{de ? DE.home.expertiseTitle[0] : 'What we'}</span>
+          <span>{de ? DE.home.expertiseTitle[1] : 'Deliver'}</span>
         </h2>
       </div>
 
       <div className="kamaan-expertise-track">
-        {EXPERTISE_CARDS.map((card, index) => {
+        {cards.map((card, index) => {
           const isOpen = openCards.has(card.id);
 
           return (

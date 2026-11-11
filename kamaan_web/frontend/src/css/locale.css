@@ -1,0 +1,158 @@
+/* DE | EN language switch in the site nav. */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--brand-font-label, 'IBM Plex Mono', monospace);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.lang-switch a {
+  opacity: 0.5;
+  text-decoration: none;
+  color: inherit;
+}
+
+.lang-switch a:hover,
+.lang-switch a:focus-visible,
+.lang-switch a.is-active {
+  opacity: 1;
+}
+
+.lang-switch a.is-active {
+  font-weight: 600;
+}
+
+.lang-switch__sep {
+  opacity: 0.35;
+}
+
+.lang-switch--mobile {
+  font-size: 18px;
+  gap: 10px;
+}
+
+/* "Unsere Projekte" is much longer than "Our works" — size it down so it fits
+   with the same breathing room the English heading has. */
+.our-works__title-line.our-works__title-line--long {
+  font-size: clamp(40px, 8vw, 104px);
+}
+
+@media (max-width: 768px) {
+  .our-works__title-line.our-works__title-line--long {
+    font-size: clamp(34px, 10vw, 72px);
+  }
+}
+
+/* German legal pages: long compound words ("Verbraucherstreitbeilegung")
+   would run into the text column — let them break with a hyphen. */
+.privacy-page[lang='de'] .privacy-block-title,
+.privacy-page[lang='de'] h1 {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.privacy-page[lang='de'] .privacy-block-head {
+  min-width: 0;
+}
+
+/* Phone number under "Anrufen" on the German footer card. */
+.dynamic-footer-card__sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.6em;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+/* Cookie banner (German site only). Both buttons look the same on purpose:
+   German rules say "decline" must be as easy as "accept". */
+.consent-banner {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  max-width: 440px;
+  width: calc(100% - 32px);
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--brand-ink, #0a0a0a);
+  color: var(--brand-ivory, #fffddb);
+  font-family: var(--brand-font-body, 'DM Sans', system-ui, sans-serif);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.consent-banner__title {
+  margin: 0 0 8px;
+  font-family: var(--brand-font-label, 'IBM Plex Mono', monospace);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.consent-banner__text {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.consent-banner__text a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.consent-banner__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.consent-banner__btn {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1px solid var(--brand-ivory, #fffddb);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--brand-ivory, #fffddb);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.consent-banner__btn:hover,
+.consent-banner__btn:focus-visible {
+  background: var(--brand-ivory, #fffddb);
+  color: var(--brand-ink, #0a0a0a);
+}
+
+/* Notice on German pages whose main content is still English. */
+.de-english-only-note {
+  position: relative;
+  z-index: 5;
+  margin: 96px auto 0;
+  max-width: 1040px;
+  padding: 12px 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  background: var(--brand-cream, #f5f0e8);
+  color: var(--brand-ink, #0a0a0a);
+  font-family: var(--brand-font-body, 'DM Sans', system-ui, sans-serif);
+  border-radius: 12px;
+}
+
+.de-english-only-note a {
+  color: inherit;
+  font-weight: 600;
+  margin-left: 6px;
+}
+
+@media (max-width: 600px) {
+  .de-english-only-note {
+    margin: 84px 16px 0;
+  }
+}

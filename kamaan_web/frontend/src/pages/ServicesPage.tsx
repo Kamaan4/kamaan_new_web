@@ -3,6 +3,8 @@ import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { usePurgeSpaScrollOnUnmount } from '@/hooks/usePurgeSpaScrollOnUnmount';
 import servicesMainHtml from '@/markup/services-main.html?raw';
+import servicesMainHtmlDe from '@/markup/services-main.de.html?raw';
+import { useLocale } from '@/lib/locale';
 import { ServicesGalleryPortal } from '@/components/ServicesGallerySection';
 import { DEFAULT_SERVICES_GALLERY_TILES, normalizeServicesGalleryTiles } from '@/data/servicesGalleryDefaults';
 import { renderConfessionsIntoMarquee } from '@/lib/confessionReviewsStore';
@@ -21,14 +23,18 @@ function injectGalleryMount(html: string): string {
 
 export function ServicesPage() {
   usePurgeSpaScrollOnUnmount();
-  const { data: landingHtml = servicesMainHtml } = useQuery({
+  const de = useLocale() === 'de';
+  const { data: cmsLandingHtml = servicesMainHtml } = useQuery({
     queryKey: ['services-landing'],
     queryFn: async () => {
       const data = await apiFetch<{ html_content: string }>('/api/services-landing.php');
       return data.html_content?.trim() ? data.html_content : servicesMainHtml;
     },
     placeholderData: servicesMainHtml,
+    enabled: !de,
   });
+  // The German page always uses its own hand-written markup (the CMS copy is English).
+  const landingHtml = de ? servicesMainHtmlDe : cmsLandingHtml;
 
   const { data: galleryData } = useQuery({
     queryKey: ['services-gallery'],
@@ -79,10 +85,17 @@ export function ServicesPage() {
 
   return (
     <>
-      <Seo
-        title="Services · Kamaan | Design, Development, Marketing & Management"
-        description="Design, development, marketing, and management under one team — strategy-led work from brief to shipped."
-      />
+      {de ? (
+        <Seo
+          title="Leistungen · Kamaan | Design, Entwicklung, Marketing & Management"
+          description="Design, Entwicklung, Marketing und Management aus einer Hand – strategische Arbeit vom Briefing bis zum fertigen Ergebnis."
+        />
+      ) : (
+        <Seo
+          title="Services · Kamaan | Design, Development, Marketing & Management"
+          description="Design, development, marketing, and management under one team — strategy-led work from brief to shipped."
+        />
+      )}
       <div dangerouslySetInnerHTML={{ __html: pageHtml }} />
       <ServicesGalleryPortal tiles={galleryTiles} landingRevision={pageHtml} />
     </>
