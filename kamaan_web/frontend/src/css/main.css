@@ -430,7 +430,7 @@ html[data-landing-page] body.is-gsap-fullscreen-active {
   margin-top: 36px;
   font-size: 15px;
   color: var(--gray-mid);
-  max-width: 380px;
+  max-width: 540px;
   line-height: 1.75;
 }
 

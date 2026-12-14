@@ -46,7 +46,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsPayload = {
   seo_og_image_url: '',
   home_hero_title: 'The ©reative partner brands trust to scale',
   home_hero_subcopy:
-    'Strategy-led design, development, and marketing for brands that want to move fast without sacrificing craft.',
+    'Kamaan is a full-service digital agency for brands and startups. Design, development, marketing, and management — one team from brief to shipped work.',
   home_hero_cta_label: 'Book an intro call',
   home_hero_cta_url: 'https://calendar.app.google/iiEgTzZgiza6uzX38',
 };

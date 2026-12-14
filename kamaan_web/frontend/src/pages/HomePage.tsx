@@ -352,8 +352,12 @@ export function HomePage() {
   return (
     <>
       <Seo
-        title={de ? DE.home.seoTitle : 'Kamaan | Your Creative Partner'}
-        description={siteSettings.seo_default_description}
+        title={de ? DE.home.seoTitle : 'Full-Service Digital Agency for Brands & Startups | Kamaan'}
+        description={
+          de
+            ? siteSettings.seo_default_description
+            : 'Kamaan is a full-service digital agency for brands and startups: branding, web design, development and marketing in one team. Book an intro call.'
+        }
         image={siteSettings.seo_og_image_url || undefined}
       />
       <div className="sidebar" role="navigation" aria-label={de ? 'Seitenbereiche' : 'Page sections'}>
