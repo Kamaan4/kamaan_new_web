@@ -13,5 +13,23 @@ Allow: /api/footer-theme.php$
 Allow: /api/footer-theme.php?
 Allow: /api/site-settings.php$
 Allow: /api/site-settings.php?
+Allow: /api/case-study.php$
+Allow: /api/case-study.php?
+Allow: /api/works-projects.php$
+Allow: /api/works-projects.php?
+Allow: /api/our-works-gallery.php$
+Allow: /api/our-works-gallery.php?
+Allow: /api/service-offerings.php$
+Allow: /api/service-offerings.php?
+Allow: /api/services-landing.php$
+Allow: /api/services-landing.php?
+Allow: /api/services-gallery.php$
+Allow: /api/services-gallery.php?
+Allow: /api/team-page.php$
+Allow: /api/team-page.php?
+Allow: /api/team-intro.php$
+Allow: /api/team-intro.php?
+Allow: /api/trusted-founders.php$
+Allow: /api/trusted-founders.php?
 
 Sitemap: https://kamaansolutions.com/sitemap.xml
