@@ -202,7 +202,7 @@ function NotificationRow({
             </Avatar>
           ) : null}
           <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="body2" sx={{ color: "#334155", lineHeight: 1.45 }}>
+            <Typography variant="body2" sx={{ color: "text.primary", lineHeight: 1.45 }}>
               {renderMentionText(activityLine(n))}
             </Typography>
             {detail ? (
@@ -413,12 +413,12 @@ export default function NotificationInbox() {
                   textTransform: "none",
                   fontWeight: active ? 700 : 500,
                   fontSize: "0.9375rem",
-                  color: active ? "#1d2125" : "#64748b",
+                  color: active ? "#ffffff" : "#8e8a82",
                   borderRadius: 0,
                   pb: 1.25,
                   pt: 0.5,
                   minWidth: 0,
-                  borderBottom: active ? "3px solid #1d2125" : "3px solid transparent",
+                  borderBottom: active ? "3px solid #ff4d1c" : "3px solid transparent",
                   "&:hover": { bgcolor: "transparent", color: "text.primary" },
                 }}
               >
@@ -432,7 +432,7 @@ export default function NotificationInbox() {
                       height: 20,
                       fontSize: "0.7rem",
                       fontWeight: 700,
-                      bgcolor: active ? "rgba(99,102,241,0.12)" : "#f1f5f9",
+                      bgcolor: active ? "rgba(255,77,28,0.16)" : "rgba(255,255,255,0.08)",
                     }}
                   />
                 ) : null}
@@ -451,7 +451,7 @@ export default function NotificationInbox() {
         <Button
           startIcon={<FilterList sx={{ fontSize: 18 }} />}
           onClick={(e) => setFilterAnchor(e.currentTarget)}
-          sx={{ textTransform: "none", color: "#334155", fontWeight: 600, border: "1px solid", borderColor: "divider", borderRadius: 1.5, px: 1.5 }}
+          sx={{ textTransform: "none", color: "text.primary", fontWeight: 600, border: "1px solid", borderColor: "divider", borderRadius: 1.5, px: 1.5 }}
         >
           Filter{filter !== "all" ? `: ${filter}` : ""}
         </Button>
@@ -493,7 +493,7 @@ export default function NotificationInbox() {
             startIcon={<DoneAll sx={{ fontSize: 18 }} />}
             onClick={() => void clearAllInTab()}
             disabled={!filtered.some((n) => !n.readAt)}
-            sx={{ textTransform: "none", fontWeight: 600, color: "#334155" }}
+            sx={{ textTransform: "none", fontWeight: 600, color: "text.primary" }}
           >
             Clear all
           </Button>

@@ -21,7 +21,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Add } from "@mui/icons-material";
+import { Add, Campaign, Groups, WarningAmber } from "@mui/icons-material";
+import { PageHeading, StatCard, ember } from "../../components/ember";
 import { useAuth } from "../../context/AuthContext";
 import { clientsApi, csApi, serviceClientsApi, type CsBoardRow } from "../../utils/api";
 import { StatusPill, type StatusPillTone } from "../../components/StatusPill";
@@ -98,19 +99,17 @@ export default function ClientServicesBoard() {
 
   return (
     <Box>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2} sx={{ mb: 3 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>All clients</Typography>
-          <Typography color="text.secondary">
-            The clients whose accounts you manage. This list is separate from billing clients and the CRM.
-          </Typography>
-        </Box>
-        {canManage && (
-          <Button variant="contained" startIcon={<Add />} onClick={() => setAddOpen(true)}>
-            Add client
-          </Button>
-        )}
-      </Stack>
+      <PageHeading
+        title="All clients"
+        subtitle="The clients whose accounts you manage. This list is separate from billing clients and the CRM."
+        actions={
+          canManage ? (
+            <Button variant="contained" startIcon={<Add />} onClick={() => setAddOpen(true)} sx={{ minHeight: 44 }}>
+              Add client
+            </Button>
+          ) : undefined
+        }
+      />
 
       <GoogleLoginBanners />
 
@@ -127,19 +126,16 @@ export default function ClientServicesBoard() {
 
       {clients && clients.length > 0 && (
         <Stack spacing={3}>
-          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 2 }}>
-            {[
-              { label: "Clients", value: String(active.length) },
-              { label: "Need attention", value: String(needing.length) },
-              { label: "Ad spend this month (USD)", value: moneyLabel(totalSpendUsd, "USD") },
-            ].map((k) => (
-              <Card key={k.label}>
-                <CardContent>
-                  <Typography variant="overline" color="text.secondary">{k.label}</Typography>
-                  <Typography variant="h4" fontWeight={700}>{k.value}</Typography>
-                </CardContent>
-              </Card>
-            ))}
+          <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 1.75 }}>
+            <StatCard label="Clients" value={String(active.length)} icon={<Groups />} color={ember.mint} />
+            <StatCard
+              label="Need attention"
+              value={String(needing.length)}
+              icon={<WarningAmber />}
+              color={ember.orangeText}
+              tag={needing.length > 0 ? { text: "Check below", tone: "dn" } : { text: "All good", tone: "up" }}
+            />
+            <StatCard label="Ad spend this month" value={moneyLabel(totalSpendUsd, "USD")} icon={<Campaign />} color={ember.sky} note="In US dollars" />
           </Box>
 
           {converted && (

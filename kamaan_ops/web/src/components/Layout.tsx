@@ -1,23 +1,16 @@
 import React from "react";
-import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Outlet, useNavigate, useLocation, Link as RouterLink } from "react-router-dom";
 import {
   Box,
   Typography,
-  Button,
   Avatar,
   IconButton,
   Menu,
   MenuItem,
   Drawer,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  TextField,
-  InputAdornment,
   Tooltip,
-  ToggleButton,
-  ToggleButtonGroup,
+  ButtonBase,
+  Divider,
 } from "@mui/material";
 import {
   Logout,
@@ -31,18 +24,10 @@ import {
   Receipt,
   Settings,
   Inventory,
-  Search,
   NotificationsNone,
-  DarkMode,
-  LightMode,
-  ExpandMore,
   Payment,
   Description,
   EditNote,
-  AttachMoney,
-  TaskAlt,
-  Business,
-  GridView,
   Contacts,
   AccountTree,
   Schedule,
@@ -54,60 +39,49 @@ import {
   TrendingUp,
   Insights,
   Link as LinkIcon,
+  HomeOutlined,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
-import { useColorMode } from "../context/ColorModeContext";
-import { useFlowPage, useShellTokens } from "../hooks/useFlowTheme";
-import ThemeModeToggle from "./ThemeModeToggle";
-import {
-  WORKSPACE_LABELS,
-  WORKSPACE_MENU_ORDER,
-  WorkspaceId,
-  defaultPathForWorkspace,
-  persistWorkspace,
-  readStoredWorkspace,
-  workspaceFromPathname,
-} from "../workspace";
+import { defaultPathForWorkspace, persistWorkspace, readStoredWorkspace } from "../workspace";
 import { usersApi, type ColleagueRow } from "../utils/api";
-import { flowColors } from "../theme/flowUpTheme";
+import { ember } from "../theme/flowUpTheme";
 import ClientServicesSidebar from "./ClientServicesSidebar";
 import { CS_BASE } from "../pages/clientServices/sections";
 
-const expandedDrawerWidth = 280;
+const csDrawerWidth = 264;
 
-/** Primary nav `key` → permission required to show the item (sidebar). */
+type NavLeaf = { key: string; text: string; path: string | null; icon: React.ReactNode; perm?: string };
+type NavSection = { key: string; label: string; icon: React.ReactNode; items: NavLeaf[] };
+
+/** Small round icon button used in the top bar (bell, menu). */
+const roundIconSx = {
+  width: 40,
+  height: 40,
+  flexShrink: 0,
+  border: `1px solid ${ember.borderStrong}`,
+  bgcolor: ember.soft,
+  color: ember.text,
+  "&:hover": { bgcolor: "rgba(255,255,255,0.09)" },
+};
 
 export default function Layout() {
-  const { user, company, logout, hasPermission } = useAuth();
-  const shellTokens = useShellTokens();
-  const flowPage = useFlowPage();
+  const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const workspace = workspaceFromPathname(location.pathname);
-  // Two modes: Agency (everything below, as it always was) and Client services
-  // (`/app/cs…`), which swaps in its own sidebar.
+  // Two modes: Agency (sections across the top) and Client services (`/app/cs…`),
+  // which keeps its own per-client sidebar.
   const isClientMode = location.pathname.startsWith(CS_BASE);
   const isFullHeightChat =
     /\/tasks\/dm\//.test(location.pathname) || /\/tasks\/group\/?$/.test(location.pathname);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
-  const [productMenuAnchor, setProductMenuAnchor] = React.useState<null | HTMLElement>(null);
-  const [modeMenuAnchor, setModeMenuAnchor] = React.useState<null | HTMLElement>(null);
-  const { isDark, toggleMode } = useColorMode();
-  const userDisplayId = React.useMemo(() => {
-    if (user?.displayId) return user.displayId;
-    const cleaned = (user?.id || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-    const tail = cleaned.slice(-6).padStart(6, "0");
-    return cleaned ? `USR-${tail}` : "";
-  }, [user?.displayId, user?.id]);
 
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
 
-  // Plain employees (a USER with no allocation/management powers) get a slim,
-  // personal sidebar — no workspace switcher. Admins/managers keep the switcher.
+  // Plain employees (a USER with no allocation/management powers) get a curated menu.
   const isSlimEmployee =
     user?.role === "USER" &&
     !hasPermission("projects.manage") &&
@@ -115,8 +89,7 @@ export default function Layout() {
     !hasPermission("tasks.assign") &&
     !hasPermission("admin.users");
 
-  // Direct-message peers, surfaced in the single sidebar's Messages section
-  // (replaces the old second "Home" rail).
+  // Direct-message peers, shown as pages under Tasks.
   const [colleagues, setColleagues] = React.useState<ColleagueRow[]>([]);
   React.useEffect(() => {
     let alive = true;
@@ -124,12 +97,7 @@ export default function Layout() {
     return () => { alive = false; };
   }, []);
 
-  type NavLeaf = { key: string; text: string; path: string | null; icon: React.ReactNode; perm?: string };
-  type RailSection = { key: string; label: string; icon: React.ReactNode; items: NavLeaf[] };
-
-  // Two-tier nav: a left ICON rail (top-level sections, Tasks first) + a context
-  // panel showing the active section's pages. Employees get a curated subset.
-  const railSections: RailSection[] = React.useMemo(() => {
+  const sections: NavSection[] = React.useMemo(() => {
     const dms: NavLeaf[] = colleagues.slice(0, 15).map((c) => ({
       key: `dm-${c.id}`, text: c.name || c.email, path: `/app/tasks/dm/${c.id}`, icon: <ChatIcon fontSize="small" />, perm: "tasks.chat",
     }));
@@ -142,54 +110,57 @@ export default function Layout() {
       { key: "general", text: "General", path: "/app/tasks/group", icon: <ChatIcon fontSize="small" />, perm: "tasks.chat" },
       ...dms,
     ];
-    const schedule: RailSection = {
-      key: "schedule", label: "My schedule", icon: <Schedule />, items: [
+    const home: NavSection = {
+      key: "home", label: "Home", icon: <HomeOutlined fontSize="small" />, items: [
+        { key: "home", text: "Home", path: "/app/dashboard", icon: <HomeOutlined fontSize="small" />, perm: "invoices.view" },
+      ],
+    };
+    const schedule: NavSection = {
+      key: "schedule", label: "My schedule", icon: <Schedule fontSize="small" />, items: [
         { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
         { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
       ],
     };
-    // Cold outreach lives on its own, apart from clients and the CRM pipeline.
-    const sales: RailSection = {
-      key: "sales", label: "Sales", icon: <PersonSearch />, items: [
+    const sales: NavSection = {
+      key: "sales", label: "Sales", icon: <PersonSearch fontSize="small" />, items: [
         { key: "cockpit", text: "Sales cockpit", path: "/app/sales", icon: <PersonSearch fontSize="small" />, perm: "sales.cockpit" },
       ],
     };
-    const clients: RailSection = {
-      key: "clients", label: "Clients", icon: <People />, items: [
+    const clients: NavSection = {
+      key: "clients", label: "Clients", icon: <People fontSize="small" />, items: [
         { key: "clients", text: "Clients", path: "/app/clients", icon: <People fontSize="small" />, perm: "clients.view" },
         { key: "pipeline", text: "Pipeline", path: "/app/crm/pipeline", icon: <AccountTree fontSize="small" />, perm: "crm.manage" },
         { key: "contacts", text: "Contacts", path: "/app/crm/contacts", icon: <Contacts fontSize="small" />, perm: "crm.manage" },
       ],
     };
-    // Each section only shows when the account's role grants at least one of its pages.
     if (isSlimEmployee) {
       return [
-        { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems.filter((i) => i.key !== "departments" && i.key !== "requests") },
+        { key: "tasks", label: "Tasks", icon: <Checklist fontSize="small" />, items: tasksItems.filter((i) => i.key !== "departments" && i.key !== "requests") },
         schedule,
         clients,
         sales,
       ];
     }
     return [
-      { key: "tasks", label: "Tasks", icon: <Checklist />, items: tasksItems },
-      clients,
+      home,
+      { key: "tasks", label: "Tasks", icon: <Checklist fontSize="small" />, items: tasksItems },
       sales,
-      { key: "billing", label: "Billing", icon: <Receipt />, items: [
-        { key: "bill-overview", text: "Overview", path: "/app/dashboard", icon: <DashboardIcon fontSize="small" />, perm: "invoices.view" },
+      clients,
+      { key: "billing", label: "Billing", icon: <Receipt fontSize="small" />, items: [
         { key: "invoices", text: "Invoices", path: "/app/invoices", icon: <Receipt fontSize="small" />, perm: "invoices.view" },
         { key: "quotes", text: "Quotes", path: "/app/quotes", icon: <Description fontSize="small" />, perm: "quotes.view" },
         { key: "drafts", text: "Drafts", path: "/app/drafts", icon: <EditNote fontSize="small" />, perm: "invoices.view" },
         { key: "products", text: "Products", path: "/app/products", icon: <Inventory fontSize="small" />, perm: "products.view" },
         { key: "payments", text: "Payments", path: "/app/bank-accounts", icon: <Payment fontSize="small" />, perm: "bank_accounts.view" },
       ] },
-      { key: "marketing", label: "Marketing", icon: <Campaign />, items: [
+      { key: "marketing", label: "Marketing", icon: <Campaign fontSize="small" />, items: [
         { key: "mkt", text: "Overview", path: "/app/marketing", icon: <Campaign fontSize="small" />, perm: "marketing.view" },
         { key: "seo", text: "SEO", path: "/app/marketing/seo", icon: <TrendingUp fontSize="small" />, perm: "marketing.view" },
         { key: "referrals", text: "Referral links", path: "/app/marketing/referrals", icon: <LinkIcon fontSize="small" />, perm: "marketing.view" },
         { key: "meta", text: "Meta Ads", path: "/app/marketing/meta", icon: <Campaign fontSize="small" />, perm: "marketing.view" },
         { key: "google", text: "Google Ads", path: "/app/marketing/google-ads", icon: <Insights fontSize="small" />, perm: "marketing.view" },
       ] },
-      { key: "team", label: "Team", icon: <Groups />, items: [
+      { key: "team", label: "Team", icon: <Groups fontSize="small" />, items: [
         { key: "hr", text: "Overview", path: "/app/ems", icon: <DashboardIcon fontSize="small" />, perm: "ems.view" },
         { key: "shifts", text: "Shifts", path: "/app/ems/shifts", icon: <Schedule fontSize="small" />, perm: "ems.view" },
         { key: "calendar", text: "Calendar", path: "/app/ems/calendar", icon: <CalendarMonth fontSize="small" />, perm: "ems.view" },
@@ -198,42 +169,42 @@ export default function Layout() {
         { key: "users", text: "User accounts", path: "/app/team/users", icon: <GroupAdd fontSize="small" />, perm: "admin.users" },
         { key: "roles", text: "Roles & access", path: "/app/team/roles", icon: <Security fontSize="small" />, perm: "admin.roles" },
       ] },
-      { key: "settings", label: "Settings", icon: <Settings />, items: [
+      { key: "settings", label: "Settings", icon: <Settings fontSize="small" />, items: [
         { key: "settings", text: "Company settings", path: "/app/settings", icon: <Settings fontSize="small" />, perm: "settings.company" },
       ] },
     ];
   }, [isSlimEmployee, colleagues]);
 
-  const visibleRail = railSections
-    .map((r) => ({ ...r, items: r.items.filter((it) => !it.perm || hasPermission(it.perm)) }))
-    .filter((r) => r.items.length > 0);
+  // Each section only shows when the account's role grants at least one of its pages.
+  const visibleSections = sections
+    .map((s) => ({ ...s, items: s.items.filter((it) => !it.perm || hasPermission(it.perm)) }))
+    .filter((s) => s.items.length > 0);
 
-  // Active section = the rail whose item path is the longest match for the current URL.
-  const activeRail = React.useMemo(() => {
-    let best = visibleRail[0];
+  const isOn = (path: string | null) =>
+    !!path && (location.pathname === path || location.pathname.startsWith(path + "/"));
+
+  // Active section = the one whose page path is the longest match for the current URL.
+  const activeSection = React.useMemo(() => {
+    let best: (typeof visibleSections)[number] | undefined;
     let bestLen = -1;
-    for (const r of visibleRail) {
-      for (const it of r.items) {
-        if (it.path && (location.pathname === it.path || location.pathname.startsWith(it.path + "/"))) {
-          if (it.path.length > bestLen) { bestLen = it.path.length; best = r; }
-        }
+    for (const s of visibleSections) {
+      for (const it of s.items) {
+        if (isOn(it.path) && it.path!.length > bestLen) { bestLen = it.path!.length; best = s; }
       }
     }
     return best;
-  }, [visibleRail, location.pathname]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleSections, location.pathname]);
 
+  // Remember the last Agency area so the mode switch returns to it.
   React.useEffect(() => {
     const p = location.pathname;
-    // Client services mode keeps the last Agency workspace so the toggle returns to it.
-    if (p.startsWith(CS_BASE)) return;
+    if (p.startsWith(CS_BASE) || p.startsWith("/app/settings")) return;
     if (p.startsWith("/app/tasks")) persistWorkspace("task");
     else if (p.startsWith("/app/marketing")) persistWorkspace("marketing");
     else if (p.startsWith("/app/crm")) persistWorkspace("crm");
-    else if (p.startsWith("/app/ems")) persistWorkspace("hr");
-    else if (p.startsWith("/app/team")) persistWorkspace("hr");
-    else if (p.startsWith("/app/settings")) {
-      /* keep stored workspace for sidebar */
-    } else if (
+    else if (p.startsWith("/app/ems") || p.startsWith("/app/team")) persistWorkspace("hr");
+    else if (
       p.startsWith("/app/dashboard") ||
       p.startsWith("/app/quotes") ||
       p.startsWith("/app/drafts") ||
@@ -243,497 +214,336 @@ export default function Layout() {
     ) {
       persistWorkspace("billing");
     } else if (p.startsWith("/app/clients")) {
-      const s = readStoredWorkspace();
-      if (s !== "crm") persistWorkspace("task");
+      if (readStoredWorkspace() !== "crm") persistWorkspace("task");
     } else if (p.startsWith("/app/")) persistWorkspace("task");
   }, [location.pathname]);
 
-  const workspaceMenuIcon = (id: WorkspaceId) => {
-    switch (id) {
-      case "crm":
-        return <Business fontSize="small" />;
-      case "hr":
-        return <People fontSize="small" />;
-      case "billing":
-        return <AttachMoney fontSize="small" />;
-      case "marketing":
-        return <Campaign fontSize="small" />;
-      case "task":
-        return <TaskAlt fontSize="small" />;
-    }
-  };
-
-  const switchProduct = (id: WorkspaceId) => {
-    persistWorkspace(id);
-    setProductMenuAnchor(null);
-    navigate(defaultPathForWorkspace(id));
-    setMobileOpen(false);
-  };
-
   const canClientServices = !isSlimEmployee && hasPermission("client_services.view");
   const switchMode = (mode: "agency" | "client") => {
+    if ((mode === "client") === isClientMode) return;
     navigate(mode === "client" ? CS_BASE : defaultPathForWorkspace(readStoredWorkspace() ?? "task"));
     setMobileOpen(false);
   };
 
-  const border = shellTokens.sidebarBorder;
-  const mutedColor = shellTokens.navMuted;
+  const initial = (user?.name?.[0] || user?.email?.[0] || "U").toUpperCase();
 
-  const agencyDrawer = (
-    <Box sx={{ height: "100%", display: "flex", bgcolor: shellTokens.sidebarBg, borderRight: border }}>
-      {/* Icon rail — top-level sections, Tasks first */}
-      <Box sx={{ width: 60, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", py: 1.5, gap: 0.5, borderRight: border }}>
-        <Box
-          sx={{
-            width: 34, height: 34, borderRadius: 1.5,
-            background: `linear-gradient(135deg, ${flowColors.primaryLight} 0%, ${flowColors.primary} 100%)`,
-            display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", mb: 1,
-          }}
-        >
-          <GridView sx={{ fontSize: 18 }} />
-        </Box>
-        {visibleRail.map((r) => {
-          const isActiveRail = activeRail?.key === r.key;
-          return (
-            <Tooltip key={r.key} title={r.label} placement="right">
-              <IconButton
-                onClick={() => { const first = r.items[0]; if (first?.path) { navigate(first.path); setMobileOpen(false); } }}
-                sx={{
-                  width: 40, height: 40, borderRadius: 2,
-                  color: isActiveRail ? shellTokens.navActiveColor : mutedColor,
-                  bgcolor: isActiveRail ? shellTokens.navActiveBg : "transparent",
-                  "&:hover": { bgcolor: shellTokens.navHoverBg },
-                }}
-              >
-                {r.icon}
-              </IconButton>
-            </Tooltip>
+  const modeSwitch = canClientServices ? (
+    <Box
+      role="group"
+      aria-label="Dashboard mode"
+      sx={{
+        display: "inline-flex",
+        p: "4px",
+        gap: "4px",
+        borderRadius: 999,
+        bgcolor: "rgba(0,0,0,0.35)",
+        border: `1px solid ${ember.borderStrong}`,
+        flexShrink: 0,
+      }}
+    >
+      {(["agency", "client"] as const).map((m) => {
+        const on = (m === "client") === isClientMode;
+        return (
+          <ButtonBase
+            key={m}
+            onClick={() => switchMode(m)}
+            aria-pressed={on}
+            sx={{
+              height: 32,
+              px: 1.75,
+              borderRadius: 999,
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              color: on ? "#1a0802" : ember.textSecondary,
+              background: on ? ember.buttonGradient : "transparent",
+              boxShadow: on ? "0 4px 16px rgba(255,77,28,0.45)" : "none",
+              "&:hover": { color: on ? "#1a0802" : "#fff" },
+            }}
+          >
+            {m === "agency" ? "Agency" : "Clients"}
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  ) : null;
+
+  const sectionNav = !isClientMode ? (
+    <Box
+      component="nav"
+      aria-label="Main"
+      sx={{
+        order: { xs: 10, md: 0 },
+        width: { xs: "100%", md: "auto" },
+        display: "flex",
+        justifyContent: { xs: "flex-start", md: "center" },
+        minWidth: 0,
+        flex: { md: "1 1 auto" },
+      }}
+    >
+      <Box
+        sx={{
+          display: "flex",
+          gap: "6px",
+          p: "5px",
+          borderRadius: 999,
+          bgcolor: "rgba(0,0,0,0.35)",
+          border: `1px solid ${ember.borderStrong}`,
+          overflowX: "auto",
+          maxWidth: "100%",
+          scrollbarWidth: "none",
+          "&::-webkit-scrollbar": { display: "none" },
+        }}
+      >
+        {visibleSections.map((s) => {
+          const on = activeSection?.key === s.key;
+          const first = s.items[0]?.path || "/app";
+          const pill = (
+            <ButtonBase
+              key={s.key}
+              component={RouterLink}
+              to={first}
+              aria-label={on ? undefined : s.label}
+              aria-current={on ? "page" : undefined}
+              sx={{
+                height: 40,
+                minWidth: 40,
+                px: on ? 2 : 0,
+                pl: on ? 1.5 : 0,
+                gap: 1,
+                borderRadius: 999,
+                flexShrink: 0,
+                fontSize: "0.8125rem",
+                fontWeight: 600,
+                color: on ? "#fff" : "#c9c4ba",
+                bgcolor: on ? "rgba(255,255,255,0.12)" : ember.soft,
+                border: `1px solid ${on ? "rgba(255,255,255,0.20)" : "rgba(255,255,255,0.08)"}`,
+                "&:hover": { color: "#fff", bgcolor: "rgba(255,255,255,0.09)" },
+              }}
+            >
+              {s.icon}
+              {on ? s.label : null}
+            </ButtonBase>
+          );
+          return on ? pill : (
+            <Tooltip key={s.key} title={s.label}>{pill}</Tooltip>
           );
         })}
       </Box>
+    </Box>
+  ) : null;
 
-      {/* Context panel — the active section's pages */}
-      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        <Box sx={{ px: 2, py: 2.25, borderBottom: border }}>
-          <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: "-0.02em", color: flowPage.text, lineHeight: 1.1 }}>
-            {activeRail?.label || "Kamaan"}
-          </Typography>
-          <Typography variant="caption" sx={{ color: mutedColor }}>{company?.name || "Kamaan"}</Typography>
-        </Box>
+  // The active section's pages, as tab pills under the top bar.
+  const subPages = !isClientMode && activeSection && activeSection.items.length > 1 ? (
+    <Box
+      component="nav"
+      aria-label={`${activeSection.label} pages`}
+      sx={{
+        display: "flex",
+        gap: 0.75,
+        overflowX: "auto",
+        pb: 0.5,
+        scrollbarWidth: "none",
+        "&::-webkit-scrollbar": { display: "none" },
+      }}
+    >
+      {activeSection.items.map((it) => {
+        const on = isOn(it.path);
+        return (
+          <ButtonBase
+            key={it.key}
+            component={RouterLink}
+            to={it.path || "#"}
+            aria-current={on ? "page" : undefined}
+            sx={{
+              height: 36,
+              px: 2,
+              borderRadius: 999,
+              flexShrink: 0,
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+              color: on ? "#0a0a0a" : ember.text,
+              bgcolor: on ? ember.text : ember.soft,
+              border: `1px solid ${on ? ember.text : "rgba(255,255,255,0.12)"}`,
+              "&:hover": { bgcolor: on ? ember.text : "rgba(255,255,255,0.09)" },
+            }}
+          >
+            {it.text}
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  ) : null;
 
-        <Box sx={{ flex: 1, overflowY: "auto", py: 1.5, px: 1.25, minHeight: 0 }}>
-          <List dense sx={{ py: 0 }}>
-            {(activeRail?.items || []).map((item) => {
-              const isActive = !!item.path && (location.pathname === item.path || location.pathname.startsWith(item.path + "/"));
-              return (
-                <ListItemButton
-                  key={item.key}
-                  disabled={!item.path}
-                  selected={isActive}
-                  onClick={() => { if (!item.path) return; navigate(item.path); setMobileOpen(false); }}
-                  sx={{
-                    borderRadius: 2, mb: 0.3, py: 0.65, color: mutedColor,
-                    "&:hover": { bgcolor: shellTokens.navHoverBg, color: flowPage.text },
-                    "& .MuiListItemIcon-root": { minWidth: 32, color: "inherit" },
-                    "&.Mui-selected": {
-                      bgcolor: shellTokens.navActiveBg, color: shellTokens.navActiveColor,
-                      "&:hover": { bgcolor: shellTokens.navActiveBg },
-                      "& .MuiListItemIcon-root": { color: shellTokens.navActiveColor },
-                    },
-                    "&.Mui-disabled": { opacity: 0.5, color: mutedColor },
-                  }}
-                >
-                  <ListItemIcon>{item.icon}</ListItemIcon>
-                  <ListItemText primary={item.text} primaryTypographyProps={{ fontSize: "0.85rem", fontWeight: isActive ? 600 : 500, noWrap: true }} />
-                </ListItemButton>
-              );
-            })}
-          </List>
-        </Box>
-
-        <Box sx={{ p: 2, borderTop: border }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-            <Avatar sx={{ width: 36, height: 36, bgcolor: flowColors.primary, fontSize: "0.875rem" }}>
-              {user?.name?.[0] || user?.email?.[0] || "U"}
-            </Avatar>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="body2" fontWeight={600} noWrap sx={{ color: flowPage.text }}>{user?.name || "User"}</Typography>
-              <Typography variant="caption" noWrap display="block" sx={{ color: mutedColor }}>{user?.email}</Typography>
-            </Box>
+  const header = (
+    <Box
+      component="header"
+      sx={{
+        position: "relative",
+        zIndex: 2,
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 1.5,
+        rowGap: 1.5,
+        px: { xs: 2, md: 3, lg: 4 },
+        pt: { xs: 1.5, md: 2 },
+        pb: { xs: 1.5, md: 2 },
+        borderBottom: `1px solid ${ember.border}`,
+      }}
+    >
+      {isClientMode && (
+        <IconButton sx={{ ...roundIconSx, display: { md: "none" } }} onClick={() => setMobileOpen(true)} aria-label="Open client menu">
+          <MenuIcon fontSize="small" />
+        </IconButton>
+      )}
+      <ButtonBase
+        component={RouterLink}
+        to={isClientMode ? CS_BASE : visibleSections[0]?.items[0]?.path || "/app"}
+        aria-label="Kamaan home"
+        sx={{ gap: 1.25, borderRadius: 2, flexShrink: 0, color: "#fff" }}
+      >
+        <Box
+          sx={{
+            width: 28,
+            height: 28,
+            borderRadius: "9px",
+            background: ember.buttonGradient,
+            boxShadow: "0 0 20px rgba(255,77,28,0.65)",
+          }}
+        />
+        <Typography component="span" sx={{ fontWeight: 700, letterSpacing: "0.2em", fontSize: "0.95rem", display: { xs: "none", sm: "inline" } }}>
+          KAMAAN
+        </Typography>
+      </ButtonBase>
+      {modeSwitch}
+      {sectionNav}
+      <Box sx={{ flex: isClientMode ? 1 : { xs: 1, md: "0 0 auto" } }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+        <IconButton
+          aria-label="Notifications"
+          onClick={() => navigate("/app/tasks/all-tasks?view=inbox")}
+          sx={roundIconSx}
+        >
+          <NotificationsNone fontSize="small" />
+        </IconButton>
+        <IconButton onClick={(e) => setAnchorEl(e.currentTarget)} aria-label="Account menu" sx={{ p: 0 }}>
+          <Avatar
+            sx={{
+              width: 40,
+              height: 40,
+              fontSize: "0.9rem",
+              fontWeight: 700,
+              color: "#0a0a0a",
+              background: "linear-gradient(135deg, #fffddb, #bbac97)",
+              border: "2px solid rgba(255,255,255,0.2)",
+            }}
+          >
+            {initial}
+          </Avatar>
+        </IconButton>
+        <Menu
+          anchorEl={anchorEl}
+          open={Boolean(anchorEl)}
+          onClose={() => setAnchorEl(null)}
+          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+          transformOrigin={{ vertical: "top", horizontal: "right" }}
+          slotProps={{ paper: { sx: { mt: 1, minWidth: 220 } } }}
+        >
+          <Box sx={{ px: 2, py: 1.25 }}>
+            <Typography variant="body2" fontWeight={600} noWrap>{user?.name || "User"}</Typography>
+            <Typography variant="caption" color="text.secondary" noWrap display="block">{user?.email}</Typography>
           </Box>
-          <Button fullWidth startIcon={<Logout />} onClick={handleLogout} sx={{ mt: 1.25, textTransform: "none", color: mutedColor, justifyContent: "flex-start", px: 0.5 }}>
+          <Divider />
+          <MenuItem onClick={() => { setAnchorEl(null); navigate("/app/settings"); }}>
+            <Settings sx={{ mr: 1 }} fontSize="small" />
+            Settings
+          </MenuItem>
+          <MenuItem onClick={handleLogout}>
+            <Logout sx={{ mr: 1 }} fontSize="small" />
             Log out
-          </Button>
-        </Box>
+          </MenuItem>
+        </Menu>
       </Box>
     </Box>
   );
 
-  const drawer = isClientMode ? <ClientServicesSidebar onNavigate={() => setMobileOpen(false)} /> : agencyDrawer;
+  const csSidebar = <ClientServicesSidebar onNavigate={() => setMobileOpen(false)} />;
 
   return (
     <Box
       sx={{
+        position: "relative",
         display: "flex",
-        minHeight: "100vh",
-        ...(isFullHeightChat ? { height: "100vh", maxHeight: "100dvh", overflow: "hidden" } : {}),
-        bgcolor: shellTokens.pageBg,
+        flexDirection: "column",
+        height: "100vh",
+        maxHeight: "100dvh",
+        overflow: "hidden",
+        // `clip` (where supported) also stops the frame itself being scrolled by focus.
+        "@supports (overflow: clip)": { overflow: "clip" },
+        bgcolor: ember.page,
       }}
     >
-      <Box component="nav" sx={{ width: { md: expandedDrawerWidth }, flexShrink: { md: 0 }, transition: "width 0.2s ease" }}>
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          ModalProps={{ keepMounted: true }}
-          sx={{
-            display: { xs: "block", md: "none" },
-            "& .MuiDrawer-paper": { width: expandedDrawerWidth, boxSizing: "border-box" },
-          }}
-        >
-          {drawer}
-        </Drawer>
-        <Drawer
-          variant="permanent"
-          sx={{
-            display: { xs: "none", md: "block" },
-            "& .MuiDrawer-paper": {
-              width: expandedDrawerWidth,
-              boxSizing: "border-box",
-              border: "none",
-              borderRight: border,
-              transition: "width 0.2s ease",
-              overflowX: "hidden",
-            },
-          }}
-          open
-        >
-          {drawer}
-        </Drawer>
-      </Box>
+      {/* The orange glow behind the top of every page */}
+      <Box aria-hidden sx={{ position: "absolute", inset: "0 0 auto 0", height: "min(760px, 100%)", background: ember.glow, pointerEvents: "none", zIndex: 0 }} />
 
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
-        <Box
-          component="header"
-          sx={{
-            bgcolor: shellTokens.headerBg,
-            borderBottom: `1px solid ${flowPage.border}`,
-            px: { xs: 1, sm: 2, md: 3 },
-            py: { xs: 1, sm: 1.5 },
-            display: "flex",
-            alignItems: "center",
-            gap: { xs: 0.5, sm: 1, md: 2 },
-            position: "sticky",
-            top: 0,
-            zIndex: 10,
-            minWidth: 0,
-            boxShadow: "0 1px 0 rgba(15, 23, 42, 0.04)",
-          }}
-        >
-          <IconButton
-            sx={{ display: { md: "none" }, flexShrink: 0 }}
-            onClick={() => setMobileOpen(true)}
-            edge="start"
-            aria-label="Open menu"
-          >
-            <MenuIcon />
-          </IconButton>
-          {!isClientMode && !isSlimEmployee && (<>
-          <Button
-            variant="outlined"
-            color="inherit"
-            endIcon={<ExpandMore />}
-            onClick={(e) => setProductMenuAnchor(e.currentTarget)}
-            sx={{
-              textTransform: "none",
-              borderColor: "divider",
-              borderRadius: 2,
-              px: { xs: 1, sm: 1.5 },
-              py: { xs: 0.5, sm: 0.75 },
-              minWidth: 0,
-              flexShrink: 1,
-              maxWidth: { xs: 132, sm: "none" },
-              alignItems: "flex-start",
-            }}
-          >
-            <Box sx={{ textAlign: "left", minWidth: 0 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: { xs: "none", sm: "block" }, lineHeight: 1.2, letterSpacing: "0.06em" }}
-              >
-                PRODUCT
-              </Typography>
-              <Typography variant="body2" fontWeight={700} color="text.primary" noWrap>
-                {WORKSPACE_LABELS[workspace].title}
-              </Typography>
-            </Box>
-          </Button>
-          <Menu
-            anchorEl={productMenuAnchor}
-            open={Boolean(productMenuAnchor)}
-            onClose={() => setProductMenuAnchor(null)}
-            anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-            transformOrigin={{ vertical: "top", horizontal: "left" }}
-            slotProps={{
-              paper: {
-                sx: { minWidth: { xs: 240, sm: 300 }, maxWidth: "calc(100vw - 16px)", mt: 1, borderRadius: 2, zIndex: 1400 },
-              },
-            }}
-            sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
-          >
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pt: 1.5, pb: 0.5, letterSpacing: "0.08em" }}>
-              SWITCH PRODUCT
-            </Typography>
-            {WORKSPACE_MENU_ORDER.map((id) => (
-              <MenuItem
-                key={id}
-                selected={workspace === id}
-                onClick={() => switchProduct(id)}
-                sx={{ py: 1.25, alignItems: "flex-start", gap: 1.5 }}
-              >
-                <Box
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 1.5,
-                    bgcolor: "action.hover",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "primary.main",
-                    flexShrink: 0,
-                  }}
-                >
-                  {workspaceMenuIcon(id)}
-                </Box>
-                <ListItemText
-                  primary={WORKSPACE_LABELS[id].title}
-                  secondary={WORKSPACE_LABELS[id].subtitle}
-                  primaryTypographyProps={{ fontWeight: 700, fontSize: "0.9375rem" }}
-                  secondaryTypographyProps={{ variant: "caption", sx: { mt: 0.25 } }}
-                />
-              </MenuItem>
-            ))}
-          </Menu>
-          </>)}
-          <Box
-            sx={{
-              display: { xs: "none", sm: "flex" },
-              alignItems: "center",
-              gap: 1,
-              flex: "0 1 320px",
-              minWidth: 0,
-              maxWidth: 360,
-            }}
-          >
-            <TextField
-              size="small"
-              placeholder="Search…"
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                "& .MuiOutlinedInput-root": { borderRadius: 3, bgcolor: shellTokens.searchBg, border: `1px solid ${flowPage.border}` },
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search sx={{ color: "text.secondary", fontSize: 20 }} />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end" sx={{ display: { xs: "none", md: "flex" } }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ userSelect: "none" }}>
-                      ⌘K
-                    </Typography>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }} />
-          {canClientServices && (
-            <>
-              <Button
-                variant="outlined"
-                color="inherit"
-                size="small"
-                endIcon={<ExpandMore />}
-                onClick={(e) => setModeMenuAnchor(e.currentTarget)}
-                sx={{
-                  display: { xs: "inline-flex", sm: "none" },
-                  textTransform: "none",
-                  borderColor: "divider",
-                  borderRadius: 2,
-                  px: 1,
-                  minWidth: 0,
-                  flexShrink: 0,
-                  fontWeight: 600,
-                  fontSize: "0.75rem",
-                }}
-              >
-                {isClientMode ? "Clients" : "Agency"}
-              </Button>
-              <Menu
-                anchorEl={modeMenuAnchor}
-                open={Boolean(modeMenuAnchor)}
-                onClose={() => setModeMenuAnchor(null)}
-                slotProps={{ paper: { sx: { minWidth: 180, mt: 1, borderRadius: 2 } } }}
-              >
-                <MenuItem
-                  selected={!isClientMode}
-                  onClick={() => { setModeMenuAnchor(null); switchMode("agency"); }}
-                >
-                  Agency
-                </MenuItem>
-                <MenuItem
-                  selected={isClientMode}
-                  onClick={() => { setModeMenuAnchor(null); switchMode("client"); }}
-                >
-                  Client services
-                </MenuItem>
-              </Menu>
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={isClientMode ? "client" : "agency"}
-                onChange={(_, v) => v && switchMode(v)}
-                aria-label="Dashboard mode"
-                sx={{ display: { xs: "none", sm: "inline-flex" }, flexShrink: 0 }}
-              >
-                <ToggleButton
-                  value="agency"
-                  sx={{
-                    textTransform: "none",
-                    px: { sm: 1.25, md: 1.5 },
-                    whiteSpace: "nowrap",
-                    fontSize: "0.8125rem",
-                  }}
-                >
-                  Agency
-                </ToggleButton>
-                <ToggleButton
-                  value="client"
-                  sx={{
-                    textTransform: "none",
-                    px: { sm: 1.25, md: 1.5 },
-                    whiteSpace: "nowrap",
-                    fontSize: "0.8125rem",
-                  }}
-                >
-                  <Box component="span" sx={{ display: { sm: "none", md: "inline" } }}>Client services</Box>
-                  <Box component="span" sx={{ display: { sm: "inline", md: "none" } }}>Clients</Box>
-                </ToggleButton>
-              </ToggleButtonGroup>
-            </>
-          )}
-          <Box sx={{ display: { xs: "none", sm: "inline-flex" }, flexShrink: 0 }}>
-            <ThemeModeToggle />
-          </Box>
-          <IconButton
-            size="small"
-            aria-label="Notifications"
-            onClick={() => navigate("/app/tasks/all-tasks?view=inbox")}
-            sx={{ color: "text.secondary", flexShrink: 0, display: "inline-flex" }}
-          >
-            <NotificationsNone />
-          </IconButton>
-          <IconButton
-            onClick={(e) => setAnchorEl(e.currentTarget)}
-            sx={{ display: { xs: "inline-flex", sm: "none" }, flexShrink: 0, p: 0.5 }}
-            aria-label="Account menu"
-          >
-            <Avatar sx={{ width: 28, height: 28, fontSize: "0.75rem", bgcolor: "primary.main" }}>
-              {user?.name?.[0] || user?.email?.[0] || "U"}
-            </Avatar>
-          </IconButton>
-          <Button
-            variant="text"
-            endIcon={<ExpandMore />}
-            onClick={(e) => setAnchorEl(e.currentTarget)}
-            sx={{
-              display: { xs: "none", sm: "inline-flex" },
-              textTransform: "none",
-              color: "text.primary",
-              fontWeight: 600,
-              minWidth: 0,
-              maxWidth: { sm: 160, md: "none" },
-              flexShrink: 1,
-            }}
-          >
-            <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {user?.name || user?.email?.split("@")[0] || "Account"}
-              <Box component="span" sx={{ display: { xs: "none", lg: "inline" } }}>
-                {userDisplayId ? ` (${userDisplayId})` : ""}
-              </Box>
-            </Box>
-          </Button>
-          <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
-            <MenuItem onClick={() => { setAnchorEl(null); navigate("/app/settings"); }}>Settings</MenuItem>
-            <MenuItem
-              sx={{ display: { xs: "flex", sm: "none" } }}
-              onClick={() => { toggleMode(); setAnchorEl(null); }}
+      {header}
+
+      <Box sx={{ position: "relative", zIndex: 1, flex: 1, minHeight: 0, display: "flex" }}>
+        {isClientMode && (
+          <>
+            <Drawer
+              variant="temporary"
+              open={mobileOpen}
+              onClose={() => setMobileOpen(false)}
+              ModalProps={{ keepMounted: true }}
+              sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: csDrawerWidth, boxSizing: "border-box" } }}
             >
-              {isDark ? <LightMode sx={{ mr: 1 }} fontSize="small" /> : <DarkMode sx={{ mr: 1 }} fontSize="small" />}
-              {isDark ? "Light mode" : "Dark mode"}
-            </MenuItem>
-            <MenuItem onClick={handleLogout}>
-              <Logout sx={{ mr: 1 }} fontSize="small" />
-              Log out
-            </MenuItem>
-          </Menu>
-        </Box>
+              {csSidebar}
+            </Drawer>
+            <Box sx={{ display: { xs: "none", md: "block" }, width: csDrawerWidth, flexShrink: 0 }}>
+              {csSidebar}
+            </Box>
+          </>
+        )}
 
         <Box
           component="main"
           sx={{
             flex: 1,
-            width: "100%",
             minWidth: 0,
             minHeight: 0,
             display: "flex",
             flexDirection: "column",
-            boxSizing: "border-box",
-            overflow: "hidden",
+            overflow: isFullHeightChat ? "hidden" : "auto",
+            px: isFullHeightChat ? { xs: 1, sm: 1.5, md: 2 } : { xs: 2, sm: 2.5, md: 3, lg: 4 },
+            py: isFullHeightChat ? { xs: 1, sm: 1.5, md: 2 } : { xs: 2, sm: 2.5, md: 3 },
           }}
         >
-          {workspace === "task" ? (
-            <Box sx={{ display: "flex", flex: 1, minHeight: 0, minWidth: 0, alignItems: "stretch" }}>
-              {/* Second "Home" rail removed — Inbox, Channels and DMs now live in the single sidebar. */}
-              <Box
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  minHeight: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  overflow: isFullHeightChat ? "hidden" : "auto",
-                  px: isFullHeightChat ? { xs: 1, sm: 1.5, md: 2 } : { xs: 2, sm: 2.5, md: 3, lg: 4 },
-                  py: isFullHeightChat ? { xs: 1, sm: 1.5, md: 2 } : { xs: 2, sm: 2.5, md: 3 },
-                }}
-              >
-                {isFullHeightChat ? (
-                  <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                    <Outlet />
-                  </Box>
-                ) : (
-                  <Outlet />
-                )}
+          <Box
+            sx={{
+              width: "100%",
+              maxWidth: isFullHeightChat ? "none" : 1320,
+              mx: "auto",
+              flex: isFullHeightChat ? 1 : "0 0 auto",
+              minHeight: isFullHeightChat ? 0 : undefined,
+              display: "flex",
+              flexDirection: "column",
+              gap: subPages ? 2.5 : 0,
+              ...(isFullHeightChat ? { overflow: "hidden" } : {}),
+            }}
+          >
+            {subPages}
+            {isFullHeightChat ? (
+              <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                <Outlet />
               </Box>
-            </Box>
-          ) : (
-            <Box
-              sx={{
-                flex: 1,
-                overflow: "auto",
-                px: { xs: 2, sm: 2.5, md: 3, lg: 4 },
-                py: { xs: 2, sm: 2.5, md: 3 },
-                minHeight: 0,
-              }}
-            >
-              <Outlet />
-            </Box>
-          )}
+            ) : (
+              <Box sx={{ minWidth: 0 }}>
+                <Outlet />
+              </Box>
+            )}
+          </Box>
         </Box>
       </Box>
     </Box>

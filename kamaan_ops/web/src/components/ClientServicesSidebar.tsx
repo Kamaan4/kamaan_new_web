@@ -4,7 +4,6 @@ import { Avatar, Box, Button, List, ListItemButton, ListItemText, Menu, MenuItem
 import { ExpandMore } from "@mui/icons-material";
 import { useFlowPage, useShellTokens } from "../hooks/useFlowTheme";
 import { serviceClientsApi, type ServiceClientRow } from "../utils/api";
-import { flowColors } from "../theme/flowUpTheme";
 import { CS_BASE, CS_SECTIONS, CS_SETTINGS_PATH, csPath, parseCsPath } from "../pages/clientServices/sections";
 
 /**
@@ -70,7 +69,7 @@ export default function ClientServicesSidebar({ onNavigate }: { onNavigate: () =
         >
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
             {current && (
-              <Avatar variant="rounded" sx={{ width: 32, height: 32, bgcolor: flowColors.navy, fontSize: "0.9rem" }}>
+              <Avatar variant="rounded" sx={{ width: 32, height: 32, background: "linear-gradient(160deg, #ff7a47, #c2280e)", color: "#1a0802", fontWeight: 700, fontSize: "0.9rem", borderRadius: "10px" }}>
                 {current.name[0]?.toUpperCase()}
               </Avatar>
             )}

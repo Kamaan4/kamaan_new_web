@@ -14,7 +14,6 @@ import { Email, Lock, Business } from '@mui/icons-material';
 import { GoogleLogin } from '@react-oauth/google';
 import { authApi } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
-import ThemeModeToggle from '../components/ThemeModeToggle';
 
 const googleClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID;
 
@@ -62,17 +61,16 @@ export default function Login() {
         position: 'relative',
       }}
     >
-      <Box sx={{ position: 'absolute', top: 16, right: 16 }}>
-        <ThemeModeToggle />
-      </Box>
       <Container maxWidth="sm">
         <Paper
           elevation={24}
           sx={{
-            p: 5,
-            borderRadius: 4,
-            background: 'rgba(255, 255, 255, 0.98)',
-            backdropFilter: 'blur(10px)',
+            p: { xs: 3, sm: 5 },
+            borderRadius: '24px',
+            background: 'rgba(21, 21, 23, 0.8)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05), 0 30px 80px rgba(0,0,0,0.5)',
+            backdropFilter: 'blur(20px)',
           }}
         >
           <Box sx={{ textAlign: 'center', mb: 4 }}>
@@ -81,7 +79,8 @@ export default function Login() {
                 width: 64,
                 height: 64,
                 borderRadius: '50%',
-                background: 'var(--flow-gradient)',
+                background: 'linear-gradient(180deg, #ff7a47, #ff4d1c)',
+                boxShadow: '0 0 28px rgba(255,77,28,0.6)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -89,9 +88,9 @@ export default function Login() {
                 mb: 2,
               }}
             >
-              <Business sx={{ fontSize: 32, color: 'white' }} />
+              <Business sx={{ fontSize: 32, color: '#1a0802' }} />
             </Box>
-            <Typography variant="h4" fontWeight={700} gutterBottom>
+            <Typography variant="h4" gutterBottom sx={{ color: '#fff' }}>
               Welcome Back
             </Typography>
             <Typography variant="body2" color="text.secondary">
@@ -150,14 +149,6 @@ export default function Login() {
                 mt: 4,
                 mb: 2,
                 py: 1.5,
-                borderRadius: 2,
-                background: 'var(--flow-gradient)',
-                '&:hover': {
-                  background: 'var(--flow-gradient-hover)',
-                  transform: 'translateY(-2px)',
-                  boxShadow: '0 8px 20px rgba(102, 126, 234, 0.4)',
-                },
-                transition: 'all 0.3s ease',
               }}
               disabled={loading}
             >

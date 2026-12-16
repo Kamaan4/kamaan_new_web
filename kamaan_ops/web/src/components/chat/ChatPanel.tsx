@@ -72,7 +72,7 @@ export default function ChatPanel({
         borderRadius: 3,
         border: "1px solid",
         borderColor: "divider",
-        bgcolor: (t) => (t.palette.mode === "dark" ? "#0f172a" : "#f8fafc"),
+        bgcolor: (t) => (t.palette.mode === "dark" ? "rgba(21,21,23,0.8)" : "#f8fafc"),
         boxShadow: (t) =>
           t.palette.mode === "dark" ? "none" : "0 4px 24px rgba(15,23,42,0.06)",
       }}
@@ -116,7 +116,7 @@ export default function ChatPanel({
           minHeight: 0,
           overflowY: "auto",
           overflowX: "hidden",
-          bgcolor: (t) => (t.palette.mode === "dark" ? "#0b1220" : "#f1f5f9"),
+          bgcolor: (t) => (t.palette.mode === "dark" ? "rgba(0,0,0,0.25)" : "#f1f5f9"),
           backgroundImage: (t) =>
             t.palette.mode === "dark"
               ? "radial-gradient(circle at 1px 1px, rgba(148,163,184,0.08) 1px, transparent 0)"
@@ -213,7 +213,7 @@ export default function ChatPanel({
             sx={{
               "& .MuiOutlinedInput-root": {
                 borderRadius: 2.5,
-                bgcolor: (t) => (t.palette.mode === "dark" ? "rgba(15,23,42,0.5)" : "#f8fafc"),
+                bgcolor: (t) => (t.palette.mode === "dark" ? "rgba(255,255,255,0.03)" : "#f8fafc"),
               },
             }}
           />

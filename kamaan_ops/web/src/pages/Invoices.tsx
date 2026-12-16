@@ -19,7 +19,6 @@ import {
   TableRow,
   TableSortLabel,
   Checkbox,
-  Avatar,
   Tooltip,
   Dialog,
   DialogTitle,
@@ -43,6 +42,8 @@ import {
 } from "@mui/icons-material";
 import { apiRequest, openInvoicePdf } from "../utils/api";
 import { StatusPill, type StatusPillTone } from "../components/StatusPill";
+import MoneySummary from "../components/MoneySummary";
+import { IconChip, LetterAvatar, PageHeading, ember } from "../components/ember";
 import {
   classifyInvoice,
   isInvoiceDraft,
@@ -93,23 +94,17 @@ interface Invoice {
   items: InvoiceItem[];
 }
 
-function stringAvatar(name: string) {
-  const parts = name.trim().split(/\s+/);
-  const s = parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}` : name.slice(0, 2).toUpperCase();
-  return s.toUpperCase();
-}
-
 function tagColor(i: number) {
-  const colors = ["#fce7f3", "#dcfce7", "#dbeafe", "#ffedd5", "#f3e8ff"];
+  const colors = [ember.violet, ember.mint, ember.sky, ember.orangeText, ember.gold];
   return colors[i % colors.length];
 }
 
-const statConfig: Record<InvoiceGroupId, { icon: React.ReactNode; color: string; bg: string; tone: StatusPillTone }> = {
-  unpaid: { icon: <AccountBalanceWallet sx={{ fontSize: 22 }} />, color: "#1d4ed8", bg: "#dbeafe", tone: "blue" },
-  paid: { icon: <PaidOutlined sx={{ fontSize: 22 }} />, color: "#15803d", bg: "#dcfce7", tone: "green" },
-  partial: { icon: <PieChart sx={{ fontSize: 22 }} />, color: "#1d4ed8", bg: "#dbeafe", tone: "blue" },
-  overdue: { icon: <WarningAmber sx={{ fontSize: 22 }} />, color: "#b91c1c", bg: "#fee2e2", tone: "red" },
-  draft: { icon: <Description sx={{ fontSize: 22 }} />, color: "#475569", bg: "#eceff2", tone: "neutral" },
+const statConfig: Record<InvoiceGroupId, { icon: React.ReactNode; color: string; tone: StatusPillTone }> = {
+  unpaid: { icon: <AccountBalanceWallet />, color: ember.sky, tone: "blue" },
+  paid: { icon: <PaidOutlined />, color: ember.mint, tone: "green" },
+  partial: { icon: <PieChart />, color: ember.gold, tone: "amber" },
+  overdue: { icon: <WarningAmber />, color: ember.orangeText, tone: "red" },
+  draft: { icon: <Description />, color: ember.textSecondary, tone: "neutral" },
 };
 
 type SortKey = "invoiceNumber" | "client" | "status" | "amount" | "dueDate";
@@ -301,12 +296,12 @@ export default function Invoices() {
       const pct = inv.totalCents > 0 ? Math.round((paid / inv.totalCents) * 100) : 0;
       return (
         <Box sx={{ minWidth: 92 }}>
-          <StatusPill label="Partial" tone="blue" />
+          <StatusPill label="Partial" tone="amber" />
           <Box sx={{ mt: 0.5, display: "flex", alignItems: "center", gap: 0.75 }}>
             <LinearProgress
               variant="determinate"
               value={pct}
-              sx={{ width: 48, height: 4, borderRadius: 2, bgcolor: "#e2e8f0" }}
+              sx={{ width: 48, height: 4, borderRadius: 2, "& .MuiLinearProgress-bar": { bgcolor: ember.gold } }}
             />
             <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.65rem" }}>
               {pct}%
@@ -321,58 +316,34 @@ export default function Invoices() {
   if (loading && invoices.length === 0) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 10 }}>
-        <CircularProgress sx={{ color: "#1e3a5f" }} />
+        <CircularProgress sx={{ color: ember.orange }} />
       </Box>
     );
   }
 
   return (
     <Box sx={{ width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box" }}>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4" fontWeight={700} sx={{ color: "text.primary", letterSpacing: "-0.02em" }}>
-            Invoices
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Manage and track all invoices
-          </Typography>
-        </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          {draftCount > 0 && (
-            <Chip
-              label={`${draftCount} draft${draftCount === 1 ? "" : "s"} awaiting review`}
-              size="small"
-              onClick={() => navigate("/app/drafts")}
-              clickable
-              sx={{ fontWeight: 600, bgcolor: "#ede9fe", color: "#5b21b6" }}
-            />
-          )}
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => navigate("/app/invoices/new")}
-            sx={{
-              textTransform: "none",
-              fontWeight: 600,
-              px: 2.5,
-              bgcolor: "#1e3a5f",
-              boxShadow: "none",
-              "&:hover": { bgcolor: "#152a45", boxShadow: "none" },
-            }}
-          >
-            New Invoice
-          </Button>
-        </Box>
-      </Box>
+      <PageHeading
+        title="Money"
+        subtitle="Invoices, what's been paid and who still owes you"
+        actions={
+          <>
+            {draftCount > 0 && (
+              <Button variant="outlined" onClick={() => navigate("/app/drafts")} sx={{ minHeight: 44 }}>
+                {draftCount} draft{draftCount === 1 ? "" : "s"} to review
+              </Button>
+            )}
+            <Button variant="outlined" onClick={() => navigate("/app/quotes/new")} sx={{ minHeight: 44 }}>
+              New quote
+            </Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate("/app/invoices/new")} sx={{ minHeight: 44 }}>
+              New invoice
+            </Button>
+          </>
+        }
+      />
+
+      <MoneySummary />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -397,41 +368,31 @@ export default function Invoices() {
             <Paper
               key={gid}
               variant="outlined"
+              component="button"
+              type="button"
+              aria-pressed={active}
               onClick={() => toggleStatusFilter(gid)}
               sx={{
                 p: 2,
-                borderRadius: 2,
-                borderColor: active ? cfg.color : "divider",
-                borderWidth: active ? 2 : 1,
-                bgcolor: active ? cfg.bg : "background.paper",
+                borderRadius: "18px",
+                borderColor: active ? cfg.color : ember.border,
+                font: "inherit",
+                textAlign: "left",
+                color: "inherit",
                 display: "flex",
                 alignItems: "center",
-                gap: 2,
+                gap: 1.75,
                 cursor: "pointer",
                 transition: "border-color 0.15s ease",
                 "&:hover": { borderColor: cfg.color },
               }}
             >
-              <Box
-                sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: cfg.bg,
-                  color: cfg.color,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                {cfg.icon}
-              </Box>
+              <IconChip color={cfg.color} size={42}>{cfg.icon}</IconChip>
               <Box>
-                <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ textTransform: "uppercase", fontSize: "0.65rem", letterSpacing: "0.04em" }}>
+                <Typography sx={{ fontFamily: ember.mono, textTransform: "uppercase", fontSize: "0.68rem", letterSpacing: "0.1em", color: ember.textMuted }}>
                   {GROUP_LABELS[gid]}
                 </Typography>
-                <Typography variant="h6" fontWeight={700} sx={{ color: "text.primary", lineHeight: 1.2 }}>
+                <Typography sx={{ fontSize: "1.6rem", fontWeight: 500, color: "#fff", lineHeight: 1.2 }}>
                   {count}
                 </Typography>
               </Box>
@@ -473,7 +434,7 @@ export default function Invoices() {
             placeholder="Search invoices"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            sx={{ minWidth: 220, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "action.hover" } }}
+            sx={{ minWidth: 220, "& .MuiOutlinedInput-root": { borderRadius: 999 } }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -494,7 +455,7 @@ export default function Invoices() {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => navigate("/app/invoices/new")}
-            sx={{ mt: 2, bgcolor: "#1e3a5f", textTransform: "none" }}
+            sx={{ mt: 2 }}
           >
             Create your first invoice
           </Button>
@@ -519,7 +480,7 @@ export default function Invoices() {
           <TableContainer sx={{ width: "100%", overflowX: "auto" }}>
             <Table size="small" sx={{ minWidth: 900 }}>
               <TableHead>
-                <TableRow sx={{ bgcolor: "action.hover" }}>
+                <TableRow>
                   <TableCell padding="checkbox">
                     <Checkbox
                       size="small"
@@ -566,7 +527,14 @@ export default function Invoices() {
                     .map((t) => t.trim())
                     .filter(Boolean);
                   return (
-                    <TableRow key={inv.id} hover sx={{ "& td": { py: 1.25, verticalAlign: "middle", borderColor: "#f1f5f9" } }}>
+                    <TableRow
+                      key={inv.id}
+                      hover
+                      sx={{
+                        "& td": { py: 1.4, verticalAlign: "middle" },
+                        ...(groupOf(inv) === "overdue" ? { bgcolor: "rgba(255,77,28,0.06)" } : {}),
+                      }}
+                    >
                       <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           size="small"
@@ -578,8 +546,9 @@ export default function Invoices() {
                       </TableCell>
                       <TableCell>
                         <Typography
-                          fontWeight={600}
-                          sx={{ cursor: "pointer", color: "#1e3a5f" }}
+                          component="button"
+                          type="button"
+                          sx={{ cursor: "pointer", color: "#fff", fontFamily: ember.mono, fontSize: "0.8rem", bgcolor: "transparent", border: 0, p: 0, "&:hover": { color: ember.orangeText } }}
                           onClick={() => navigate(`/app/invoices/${inv.id}`)}
                           noWrap
                         >
@@ -587,11 +556,9 @@ export default function Invoices() {
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                          <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem", bgcolor: "#1e3a5f", flexShrink: 0 }}>
-                            {stringAvatar(name)}
-                          </Avatar>
-                          <Typography variant="body2" noWrap title={name}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
+                          <LetterAvatar name={name} size={30} />
+                          <Typography variant="body2" noWrap title={name} sx={{ color: "#fff" }}>
                             {name}
                           </Typography>
                         </Box>
@@ -615,7 +582,7 @@ export default function Invoices() {
                                 key={t + i}
                                 label={t}
                                 size="small"
-                                sx={{ height: 20, fontSize: "0.65rem", fontWeight: 600, bgcolor: tagColor(i), color: "#334155" }}
+                                sx={{ height: 20, fontSize: "0.65rem", fontWeight: 600, bgcolor: "rgba(255,255,255,0.05)", color: tagColor(i), border: "1px solid rgba(255,255,255,0.10)" }}
                               />
                             ))
                           )}
