@@ -25,7 +25,7 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     title: 'Design',
     suit: 'diamonds',
     kicker:
-      'Design is decision-making made visible, not decoration. Every color, typeface, and pixel argues for how a brand should be understood. We build branding, UI/UX, 3D/AI imagery, and product photography that make trust instant.',
+      'Design is decision-making made visible, not decoration. Every color, typeface, and pixel argues for how a brand should be understood. As a digital branding agency, we build branding, UI/UX, 3D/AI imagery, and product photography that make trust instant.',
     items: [
       'Brand identity',
       'UI/UX design',
@@ -39,7 +39,7 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     title: 'Development',
     suit: 'spades',
     kicker:
-      'Code is the part nobody sees, yet the part that holds everything together. We build for permanence, not just polish. Full-stack React and Node.js builds, advanced Shopify systems, SaaS products, and dashboards engineered to scale.',
+      'Code is the part nobody sees, yet the part that holds everything together. We build for permanence, not just polish. Web development in React and Node.js, Shopify and WordPress systems, SaaS products, and dashboards engineered to scale.',
     items: [
       'Landing pages',
       'Frontend builds',
@@ -53,7 +53,7 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
     title: 'Marketing',
     suit: 'hearts',
     kicker:
-      'Visibility without strategy is just noise. We treat attention as something earned, not chased. Meta Ads, social management, and content built around CTR, CPC, CPA, and ROAS, turning reach into results.',
+      'Visibility without strategy is just noise. Startups choose us as their digital marketing agency for startups because strategy, creative, and media sit in one team. Meta Ads, social management, SEO content, and reporting built around CTR, CPC, CPA, and ROAS, turning reach into results.',
     items: [
       'Campaign strategy',
       'Paid media',
@@ -79,4 +79,4 @@ export const EXPERTISE_CARDS: readonly ExpertiseCard[] = [
 ] as const;
 
 export const EXPERTISE_HERO_COPY =
-  'We hold the whole deck. Design, develop, market, manage, one team playing every hand from brief to shipped work.';
+  'One full service creative agency holding the whole deck. Design, develop, market, manage — one team from brief to shipped work.';

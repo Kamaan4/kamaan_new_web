@@ -8118,3 +8118,153 @@ html.case-study-lock body.case-study-page--case-ref {
     min-height: 0;
   }
 }
+
+/* Homepage audience + FAQ. Sits on the existing cream page, using the same type and card tones as We solve. */
+.home-help,
+.home-faq {
+  padding: clamp(72px, 8vw, 120px) clamp(24px, 5vw, 48px);
+  color: var(--black);
+}
+
+.home-faq {
+  padding-top: 0;
+}
+
+.home-help__title,
+.home-faq__title {
+  font-family: 'DM Sans', sans-serif;
+  font-size: clamp(40px, 6vw, 72px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--black);
+  margin: 0 0 clamp(16px, 2vw, 24px);
+}
+
+.home-help__intro {
+  max-width: 640px;
+  margin: 0 0 clamp(28px, 4vw, 40px);
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--gray-mid);
+}
+
+.home-help__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-help__card {
+  background: var(--we-solve-card);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 20px;
+  padding: clamp(24px, 2.5vw, 32px);
+}
+
+.home-help__index {
+  display: block;
+  margin-bottom: 16px;
+  color: var(--accent-orange);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.home-help__card h3 {
+  margin: 0 0 12px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--black);
+}
+
+.home-help__card p,
+.home-faq__item p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--gray-dark);
+}
+
+.home-help a,
+.home-faq a {
+  color: var(--black);
+  text-decoration-color: var(--accent-orange);
+  text-underline-offset: 3px;
+}
+
+.home-faq__list {
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.home-faq__item {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.home-faq__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: clamp(16px, 1.5vw, 20px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--black);
+  cursor: pointer;
+  list-style: none;
+}
+
+.home-faq__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-faq__item summary::after {
+  content: '+';
+  flex-shrink: 0;
+  color: var(--accent-orange);
+  font-weight: 400;
+  font-size: 1.4em;
+  line-height: 1;
+}
+
+.home-faq__item[open] summary::after {
+  content: '–';
+}
+
+.home-faq__item p {
+  max-width: 720px;
+  padding-bottom: 20px;
+}
+
+@media (max-width: 1100px) {
+  .home-help__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .home-help,
+  .home-faq {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+
+  .home-help {
+    padding-top: 60px;
+    padding-bottom: 48px;
+  }
+
+  .home-faq {
+    padding-bottom: 60px;
+  }
+
+  .home-help__grid {
+    grid-template-columns: 1fr;
+  }
+}

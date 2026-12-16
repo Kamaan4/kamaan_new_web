@@ -7,6 +7,7 @@ import { apiFetch, type OurWorksGalleryPayload, type TrustedFoundersPayload, typ
 import { resolveMediaUrl } from '@/lib/mediaUrl';
 import { worksDetailPath } from '@/lib/slugify';
 import { ExpertiseSection } from '@/components/ExpertiseSection';
+import { HomeAudienceSection, HomeFaqSection } from '@/components/HomeAudienceSections';
 import { OurWorksGallerySection } from '@/components/OurWorksGallerySection';
 import { SiteCta } from '@/components/SiteCta';
 import { TrustedFoundersSection } from '@/components/TrustedFoundersSection';
@@ -511,6 +512,13 @@ export function HomePage() {
 
         <TrustedFoundersSection title={trustedTitle} stat={trustedStat} videos={trustedFounderVideos} />
       </div>
+
+      {de ? null : (
+        <>
+          <HomeAudienceSection />
+          <HomeFaqSection />
+        </>
+      )}
 
       <SiteCta />
     </>
