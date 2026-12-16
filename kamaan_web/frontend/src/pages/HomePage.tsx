@@ -371,22 +371,24 @@ export function HomePage() {
 
       <section className="hero">
         <h1 className="reveal">
-          {siteSettings.home_hero_title.split('©').map((part, i) => {
-            if (i === 0) return <span key={i}>{part}</span>;
-            // Glue the © circle to the letters right after it ("©reative"), so a
-            // narrow phone screen can't break the line between them. A soft
-            // hyphen (­) in the copy is still allowed to break the word.
-            const glued = part.match(/^[^\s­]*/)?.[0] ?? '';
-            return (
-              <span key={i}>
-                <span className="hero-nowrap">
-                  <span className="copyright-c">©</span>
-                  {glued}
-                </span>
-                {part.slice(glued.length)}
-              </span>
-            );
-          })}
+          {de
+            ? siteSettings.home_hero_title.split('©').map((part, i) => {
+                if (i === 0) return <span key={i}>{part}</span>;
+                // Glue the © circle to the letters right after it ("©reative"), so a
+                // narrow phone screen can't break the line between them. A soft
+                // hyphen (­) in the copy is still allowed to break the word.
+                const glued = part.match(/^[^\s­]*/)?.[0] ?? '';
+                return (
+                  <span key={i}>
+                    <span className="hero-nowrap">
+                      <span className="copyright-c">©</span>
+                      {glued}
+                    </span>
+                    {part.slice(glued.length)}
+                  </span>
+                );
+              })
+            : 'Full-service digital agency for brands that want to scale'}
         </h1>
 
         <div className="ticker-wrap reveal">
