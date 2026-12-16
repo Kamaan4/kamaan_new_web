@@ -358,7 +358,7 @@ html[data-landing-page] body.is-gsap-fullscreen-active {
 
 .hero h1 {
   font-family: 'DM Sans', sans-serif;
-  font-size: clamp(52px, 8vw, 112px);
+  font-size: clamp(42px, 6.25vw, 88px);
   font-weight: 900;
   line-height: 1.0;
   letter-spacing: -3px;
